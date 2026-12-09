@@ -1,7 +1,7 @@
 // World: scene, map, collision queries, zone, frost walls, spawn points.
 import * as THREE from 'three';
 import { A } from './assets.js';
-import { RULES } from './config.js';
+import { RULES, ARENA } from './config.js';
 
 export const world = {
   scene: null, collision: null, walls: [],   // walls: {mesh, hp, ttl}
@@ -16,12 +16,12 @@ const tmpV = new THREE.Vector3();
 
 export function buildWorld() {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x0e1620);
-  scene.fog = new THREE.Fog(0x0e1620, 40, 140);
+  scene.background = new THREE.Color(0x9ab8d4);
+  scene.fog = new THREE.Fog(0x9ab8d4, 50, 200);
 
-  const hemi = new THREE.HemisphereLight(0xcfe8ff, 0x2a3140, 1.15);
+  const hemi = new THREE.HemisphereLight(0xdfefff, 0x4a5568, 1.7);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xfff2df, 1.6);
+  const sun = new THREE.DirectionalLight(0xfff2df, 2.3);
   sun.position.set(30, 60, 20);
   scene.add(sun);
 
@@ -31,6 +31,8 @@ export function buildWorld() {
   // collision mesh: invisible, used for all raycasts
   const col = A.gltf.collision.scene;
   col.visible = false;
+  // double-sided so downward rays cannot slip through faces wound the wrong way
+  col.traverse(o => { if (o.material) { o.material.side = THREE.DoubleSide; } });
   col.updateMatrixWorld(true);
   scene.add(col);
   world.collision = col;
@@ -53,25 +55,82 @@ export function buildWorld() {
 }
 
 function findSpawns() {
-  const c = world.center, b = world.bounds;
-  const sizeX = b.max.x - b.min.x, sizeZ = b.max.z - b.min.z;
+  const b = world.bounds;
+  // The map carries decorative geometry far outside the arena (stray ice
+  // chunks hundreds of units out, an iceberg underside far below), so raw
+  // bounds and even trimmed percentiles get fooled. Sample a ground grid,
+  // take the modal floor level, then keep only the LARGEST CONNECTED
+  // cluster of playable cells - that is the arena.
+  const N = 61;
+  const dx = (ARENA.x1 - ARENA.x0) / (N - 1), dz = (ARENA.z1 - ARENA.z0) / (N - 1);
+  const ys = new Array(N * N).fill(null);
+  const hist = new Map();
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    const y = groundAt(ARENA.x0 + i * dx, ARENA.z0 + j * dz, b.max.y + 5, 600);
+    ys[i * N + j] = y;
+    if (y !== null) { const k = Math.round(y / 2) * 2; hist.set(k, (hist.get(k) || 0) + 1); }
+  }
+  const floorY = hist.size ? [...hist.entries()].sort((p, q) => q[1] - p[1])[0][0] : 0;
+  const ok = (i, j) => { const y = ys[i * N + j]; return y !== null && Math.abs(y - floorY) <= 8; };
+  // largest connected component over playable cells
+  const label = new Int32Array(N * N).fill(-1);
+  let best = [], cur = 0;
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    if (!ok(i, j) || label[i * N + j] >= 0) continue;
+    const comp = [];
+    const stack = [[i, j]];
+    label[i * N + j] = cur;
+    while (stack.length) {
+      const [ci, cj] = stack.pop();
+      comp.push([ci, cj]);
+      for (const [ni, nj] of [[ci-1,cj],[ci+1,cj],[ci,cj-1],[ci,cj+1]]) {
+        if (ni < 0 || nj < 0 || ni >= N || nj >= N) continue;
+        if (ok(ni, nj) && label[ni * N + nj] < 0) { label[ni * N + nj] = cur; stack.push([ni, nj]); }
+      }
+    }
+    cur++;
+    if (comp.length > best.length) best = comp;
+  }
+  let sizeX, sizeZ;
+  const c = world.center;
+  if (best.length >= 8) {
+    const xs = best.map(([i]) => ARENA.x0 + i * dx);
+    const zs = best.map(([, j]) => ARENA.z0 + j * dz);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+    sizeX = x1 - x0 + dx; sizeZ = z1 - z0 + dz;
+    c.set((x0 + x1) / 2, floorY, (z0 + z1) / 2);
+    // spawn cells: rows near each z edge of the cluster, but only from
+    // ERODED cells (all 4 neighbours playable) so spawns never sit on a
+    // ledge or next to a collision hole
+    const inBest = new Set(best.map(([i, j]) => i * N + j));
+    const solid = best.filter(([i, j]) =>
+      inBest.has((i-1)*N+j) && inBest.has((i+1)*N+j) && inBest.has(i*N+j-1) && inBest.has(i*N+j+1));
+    const pool = solid.length >= 8 ? solid : best;
+    const zEdge = sizeZ * 0.15;
+    const blueCells = pool.filter(([, j]) => ARENA.z0 + j * dz <= z0 + zEdge);
+    const redCells = pool.filter(([, j]) => ARENA.z0 + j * dz >= z1 - zEdge);
+    const spread = (cellsArr) => {
+      const sorted = [...cellsArr].sort((p, q) => p[0] - q[0]);
+      const out = [];
+      for (let k = 0; k < 5 && sorted.length; k++) {
+        const [i, j] = sorted[Math.floor((k + 0.5) / 5 * sorted.length) % sorted.length];
+        const x = ARENA.x0 + i * dx, z = ARENA.z0 + j * dz;
+        const y = groundAt(x, z, floorY + 20, 40);
+        out.push(new THREE.Vector3(x, y !== null ? y : floorY, z));
+      }
+      return out;
+    };
+    world.spawns = { blue: spread(blueCells.length ? blueCells : pool), red: spread(redCells.length ? redCells : pool) };
+  } else {
+    sizeX = b.max.x - b.min.x; sizeZ = b.max.z - b.min.z;
+    c.y = floorY;
+    world.spawns = {
+      blue: [new THREE.Vector3(c.x, floorY, c.z - sizeZ * 0.35)],
+      red: [new THREE.Vector3(c.x, floorY, c.z + sizeZ * 0.35)],
+    };
+  }
   world.zone.cx = c.x; world.zone.cz = c.z;
   world.zone.r0 = Math.min(sizeX, sizeZ) * RULES.zoneStart * 0.5;
-
-  const candidates = { blue: [], red: [] };
-  const tryPoint = (x, z, out) => {
-    const y = groundAt(x, z, b.max.y + 5);
-    if (y !== null) out.push(new THREE.Vector3(x, y, z));
-  };
-  // sample along two opposite edges
-  for (let i = -2; i <= 2; i++) {
-    tryPoint(c.x + i * sizeX * 0.08, b.min.z + sizeZ * 0.12, candidates.blue);
-    tryPoint(c.x + i * sizeX * 0.08, b.max.z - sizeZ * 0.12, candidates.red);
-  }
-  // fallback
-  if (!candidates.blue.length) candidates.blue.push(new THREE.Vector3(c.x, c.y + 2, c.z - sizeZ * 0.35));
-  if (!candidates.red.length) candidates.red.push(new THREE.Vector3(c.x, c.y + 2, c.z + sizeZ * 0.35));
-  world.spawns = candidates;
 }
 
 // ---- collision queries ----
@@ -154,7 +213,7 @@ export function updateZone(dt) {
     z.r = Math.max(z.target, z.r - dt * (z.r0 * 0.5 / 12) * 2);
   }
   z.mesh.scale.set(z.r, 1, z.r);
-  z.mesh.position.set(z.cx, world.bounds.min.y + 15, z.cz);
+  z.mesh.position.set(z.cx, world.center.y + 15, z.cz);
 }
 export function inZone(pos) {
   const z = world.zone;

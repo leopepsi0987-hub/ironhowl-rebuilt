@@ -6,6 +6,7 @@ import { makeCharacter, playAnim, Mover } from './actors.js';
 import { Weapon, hitscan, applySpread, Effects } from './combat.js';
 import { Bot } from './bots.js';
 import { input, initInput, pollKeys, consumeLook, IS_TOUCH } from './input.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { ui } from './ui.js';
 import { RULES, WEAPONS, OPERATIVES, BOT_NAMES, damageAt, MOVE } from './config.js';
 
@@ -77,7 +78,8 @@ function spawnFighters() {
   const bs = world.spawns.blue;
   p.pos.copy(bs[0]);
   p.mover = new Mover(p.pos);
-  p.yaw = Math.atan2(world.center.x - p.pos.x, world.center.z - p.pos.z);
+  // camera forward is (-sin yaw, -cos yaw), so face the arena center this way
+  p.yaw = Math.atan2(-(world.center.x - p.pos.x), -(world.center.z - p.pos.z));
   G.fighters.push(p);
 
   // teammate bot
@@ -252,6 +254,11 @@ function menuScene() {
   const testMode = params.has('test');
   await loadAll(ui.showLoading, renderer, testMode, params.has('lite'));
   buildWorld();
+  world.scene.add(camera);   // so the view model (camera child) renders
+  // image-based lighting so metallic/textured materials do not render black
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  world.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  world.scene.environmentIntensity = 0.55;
   G.effects = new Effects(world.scene);
   ui.hideLoading();
   ui.showMenu(true);
@@ -447,6 +454,8 @@ if (TEST) {
   window.__G = G;
   window.__W = world;
   window.__CAM = camera;
+  window.__THREE = THREE;
+  window.__groundAt = groundAt;
   window.__input = input;
   window.__start = () => startMatch();
   window.__update = (dt) => frame(dt, false);

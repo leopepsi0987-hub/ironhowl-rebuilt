@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 import { A, playSound } from './assets.js';
 import { MOVE } from './config.js';
-import { groundAt, rayHit } from './world.js';
+import { groundAt, rayHit, world } from './world.js';
 
 const tmpDir = new THREE.Vector3();
 const tmpO = new THREE.Vector3();
@@ -43,6 +43,7 @@ export class Mover {
     this.crouched = false;
     this.height = MOVE.standH;
     this.landedAt = 0;
+    this.lastSafe = pos.clone();
   }
   heightNow() { return this.crouched ? MOVE.crouchH : MOVE.standH; }
 
@@ -113,8 +114,11 @@ export class Mover {
       if (wasAir && this.vel.y < -9) playSound('land', 0.35);
       this.vel.y = 0;
       this.grounded = true;
-    } else if (g === null && this.pos.y < -80) {
-      this.pos.y = 10; this.vel.set(0, 0, 0); // safety net
+      this.lastSafe.copy(this.pos);
+    } else if (g === null && this.pos.y < world.center.y - 60) {
+      // fell through a hole in the collision floor: back to last solid ground
+      this.pos.copy(this.lastSafe);
+      this.vel.set(0, 0, 0);
     } else if (this.vel.y > 0 || g === null || this.pos.y > g + 0.05) {
       this.grounded = false;
     }

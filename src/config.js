@@ -18,6 +18,11 @@ export const RULES = {
   zoneStart: 0.62, zoneFinal: 0.16,
 };
 
+// Playable area of the ice4v4 map, measured from the map itself: the map is a
+// giant circular ice crater (radius ~366) with the building cluster in the
+// middle. Spawns/zone are derived from ground samples inside this box only.
+export const ARENA = { x0: -180, x1: 100, z0: -50, z1: 130 };
+
 // mode / interval / cycle / pellets / spread(rad) / recoil / zoom / sound — from the original weapon table,
 // with hip-fire spread tightened ~30% so shots land without a scope (his #1 complaint).
 export const WEAPONS = {
