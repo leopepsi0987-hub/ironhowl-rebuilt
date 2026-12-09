@@ -10,7 +10,9 @@ const MODELS = {
   wall: 'models/frost_wall.glb',
   anims: 'models/operative-anims.glb',
   dances: 'models/operative-dances.glb',
-  pet: 'models/pet-carrot.glb',
+  pet_carrot: 'models/pets/carrot.glb',
+  pet_leminha: 'models/pets/leminha.glb',
+  pet_puppy: 'models/pets/puppy.glb',
   body: 'models/operative-body.glb',
   ember: 'models/operative-ember.glb',
   lumen: 'models/operative-lumen.glb',
@@ -25,7 +27,7 @@ const SOUNDS = ['rifle','carbine','smg','mg','shotgun','sniper','pistol','deagle
 
 // Test-only lite manifest (full quality, fewer assets) to fit small-memory
 // headless environments: game code falls back to these for unloaded ids.
-const LITE_MODELS = ['map', 'collision', 'wall', 'anims', 'body', 'ember', 'onyx'];
+const LITE_MODELS = ['map', 'collision', 'wall', 'anims', 'body', 'ember', 'onyx', 'pet_carrot'];
 const LITE_WEAPONS = ['ak47', 'm4a1', 'deagle'];
 const LITE_SOUNDS = ['rifle', 'carbine', 'pistol', 'kill', 'death', 'hurt', 'jump', 'land', 'spawn', 'dryfire', 'reload', 'hit'];
 

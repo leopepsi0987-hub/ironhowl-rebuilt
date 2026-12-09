@@ -83,3 +83,19 @@ export const BOT_TUNING = {
   strafeFlip: [0.6, 1.4],
   wallChance: 0.5,
 };
+
+// Companion pets shown in the lobby (and later beside you on Friend Island).
+export const PETS = [
+  { id: 'none',    name: 'NO PET',  model: null },
+  { id: 'carrot',  name: 'NIBBLES', model: 'pet_carrot' },
+  { id: 'leminha', name: 'LEMINHA', model: 'pet_leminha' },
+  { id: 'puppy',   name: 'PUPPY',   model: 'pet_puppy' },
+];
+
+// Game modes from the original. blue/red = team sizes this build can field.
+export const MODES = [
+  { id: 'duel',      name: 'FANG DUEL', map: 'FROSTLINE ARENA', desc: 'Pure 1v1. No backup, no excuses.', card: 'art/card-frostline.png', playable: true,  blue: 1, red: 1 },
+  { id: 'ironclash', name: 'IRONCLASH', map: 'FROSTLINE ARENA', desc: '2v2 squad fight on the ice.',    card: 'art/card-frostline.png', playable: true,  blue: 2, red: 2 },
+  { id: 'lasthowl',  name: 'LAST HOWL', map: 'VERDANT ISLE',    desc: 'Thirty fighters drop in. Loot, outrun the storm, be the last one standing.', card: 'art/card-verdant.jpg', playable: false },
+  { id: 'hangout',   name: 'HANG OUT',  map: 'FRIEND ISLAND',   desc: 'A chill place to connect and explore. No weapons, just good vibes.',        card: 'art/card-friend.jpg',  playable: false },
+];

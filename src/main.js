@@ -8,7 +8,7 @@ import { Bot } from './bots.js';
 import { input, initInput, pollKeys, consumeLook, IS_TOUCH } from './input.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { ui } from './ui.js';
-import { RULES, WEAPONS, OPERATIVES, BOT_NAMES, damageAt, MOVE } from './config.js';
+import { RULES, WEAPONS, OPERATIVES, BOT_NAMES, PETS, MODES, damageAt, MOVE } from './config.js';
 
 // ---------- renderer ----------
 const canvas = document.getElementById('game');
@@ -24,13 +24,16 @@ const camera = new THREE.PerspectiveCamera(78, innerWidth / innerHeight, 0.05, 4
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
+  if (lobby.cam) { lobby.cam.aspect = camera.aspect; lobby.cam.updateProjectionMatrix(); }
   renderer.setSize(innerWidth, innerHeight);
 });
 
 // ---------- state ----------
+let savedSel = {};
+try { savedSel = JSON.parse(localStorage.getItem('ih_sel') || '{}'); } catch (e) {}
 const G = {
   state: 'loading',          // loading | menu | countdown | live | roundEnd | matchEnd
-  sel: { op: 'body', wep: 'ak47' },
+  sel: { op: savedSel.op || 'body', wep: savedSel.wep || 'ak47', pet: savedSel.pet || 'carrot', mode: savedSel.mode || 'ironclash' },
   fighters: [], bots: [],
   player: null,
   score: { blue: 0, red: 0 },
@@ -93,14 +96,18 @@ function spawnFighters() {
   attachWeapon(p.char, G.sel.wep);
   G.fighters.push(p);
 
-  // teammate bot
-  const mate = makeBotFighter('MATE', 'blue', OPERATIVES[Math.floor(Math.random() * OPERATIVES.length)].id, 'm4a1');
-  mate.pos.copy(bs[Math.min(1, bs.length - 1)]).x += 2;
-  G.fighters.push(mate); G.bots.push(new Bot(mate));
+  const mode = MODES.find(m => m.id === G.sel.mode) || MODES[1];
+
+  // teammate bots
+  for (let i = 1; i < mode.blue; i++) {
+    const mate = makeBotFighter(BOT_NAMES.blue[i - 1] || 'MATE', 'blue', OPERATIVES[Math.floor(Math.random() * OPERATIVES.length)].id, 'm4a1');
+    mate.pos.copy(bs[Math.min(i, bs.length - 1)]).x += 2;
+    G.fighters.push(mate); G.bots.push(new Bot(mate));
+  }
 
   const rs = world.spawns.red;
   const enemyPool = ['ak47', 'mp40', 'scar', 'ump', 'm1014', 'kar98k'];
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; i < mode.red; i++) {
     const op = OPERATIVES[Math.floor(Math.random() * OPERATIVES.length)].id;
     const e = makeBotFighter(BOT_NAMES.red[i] || 'FOE' + i, 'red', op, enemyPool[Math.floor(Math.random() * enemyPool.length)]);
     e.pos.copy(rs[Math.min(i, rs.length - 1)]).x += i * 2 - 1;
@@ -135,7 +142,7 @@ function startMatch() {
   musicStop();
   ui.showMenu(false);
   ui.showHud(true);
-  if (G.menuChar) { world.scene.remove(G.menuChar.group); G.menuChar = null; }
+  // lobby scene stays alive in the background; we just stop rendering it
   startRound();
 }
 
@@ -251,15 +258,77 @@ function playerShoot() {
   w.onShot();
 }
 
-// ---------- menu scene ----------
+// ---------- lobby scene (original-style dark studio + character + pet) ----------
+const lobby = { scene: null, cam: null, char: null, pet: null, petBaseY: 0 };
+function buildLobbyScene() {
+  const s = new THREE.Scene();
+  s.background = new THREE.Color(0x070b12);
+  s.fog = new THREE.Fog(0x070b12, 9, 26);
+  const ground = new THREE.Mesh(
+    new THREE.CircleGeometry(16, 48),
+    new THREE.MeshStandardMaterial({ color: 0x131924, roughness: 0.5, metalness: 0.15 })
+  );
+  ground.rotation.x = -Math.PI / 2;
+  s.add(ground);
+  // faint emissive floor ring for depth
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(2.4, 2.55, 48),
+    new THREE.MeshBasicMaterial({ color: 0x1c3a4d, side: THREE.DoubleSide })
+  );
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.01;
+  s.add(ring);
+  s.add(new THREE.AmbientLight(0x53677f, 0.35));
+  s.add(new THREE.HemisphereLight(0x8fb6d9, 0x141a26, 0.25));
+  const key = new THREE.SpotLight(0xfff1dd, 700, 30, Math.PI / 5, 0.45, 1.6);
+  key.position.set(2.5, 6.5, 4.5);
+  s.add(key);
+  const rim = new THREE.PointLight(0x38bdf8, 120, 20, 1.8);
+  rim.position.set(-2.5, 2.6, -2.5);
+  s.add(rim);
+  const warm = new THREE.PointLight(0xf59e0b, 60, 16, 1.9);
+  warm.position.set(3.5, 1.2, -1.5);
+  s.add(warm);
+  lobby.scene = s;
+  lobby.cam = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.05, 100);
+}
+
 function menuScene() {
-  if (G.menuChar) world.scene.remove(G.menuChar.group);
-  G.menuChar = makeCharacter(G.sel.op);
-  const c = world.center;
-  const gy = groundAt(c.x, c.z, world.bounds.max.y + 5);
-  G.menuChar.group.position.set(c.x, gy !== null ? gy : c.y, c.z);
-  world.scene.add(G.menuChar.group);
-  playAnim(G.menuChar, 'breathing_idle');
+  // (re)spawn the lobby character + pet from current selection
+  if (lobby.char) lobby.scene.remove(lobby.char.group);
+  lobby.char = makeCharacter(G.sel.op);
+  lobby.char.group.position.set(0, 0, 0);
+  lobby.char.group.rotation.y = 0; // model faces +Z, toward the camera
+  lobby.scene.add(lobby.char.group);
+  playAnim(lobby.char, 'breathing_idle');
+  attachWeapon(lobby.char, G.sel.wep);
+
+  if (lobby.pet) { lobby.scene.remove(lobby.pet); lobby.pet = null; }
+  const petDef = PETS.find(pt => pt.id === G.sel.pet);
+  if (petDef && petDef.model && A.gltf[petDef.model]) {
+    const pet = A.gltf[petDef.model].scene.clone(true);
+    const box = new THREE.Box3().setFromObject(pet);
+    const size = box.getSize(new THREE.Vector3());
+    pet.scale.multiplyScalar(0.42 / Math.max(size.x, size.y, size.z));
+    const box2 = new THREE.Box3().setFromObject(pet);
+    pet.position.set(0.95, -box2.min.y, -0.15);
+    lobby.petBaseY = pet.position.y;
+    lobby.scene.add(pet);
+    lobby.pet = pet;
+  }
+}
+
+function lobbyFrame(dt) {
+  if (lobby.char) lobby.char.mixer.update(dt);
+  const t = performance.now() / 1000;
+  if (lobby.pet) {
+    lobby.pet.position.y = lobby.petBaseY + Math.sin(t * 2.2) * 0.03;
+    lobby.pet.rotation.y = Math.sin(t * 0.6) * 0.5;
+  }
+  // slow cinematic sway
+  const a = Math.sin(t * 0.12) * 0.22;
+  lobby.cam.position.set(Math.sin(a) * 3.0, 1.5 + Math.sin(t * 0.2) * 0.05, Math.cos(a) * 3.0);
+  lobby.cam.lookAt(0, 0.95, 0);
+  renderer.render(lobby.scene, lobby.cam);
 }
 
 // ---------- boot ----------
@@ -279,14 +348,26 @@ function menuScene() {
   world.scene.environmentIntensity = 0.8;
   G.effects = new Effects(world.scene);
   ui.hideLoading();
+  G.state = 'menu';
   ui.showMenu(true);
-  ui.buildMenu(G.sel, () => { if (G.state === 'menu') menuScene(); });
+  buildLobbyScene();
+  const saveSel = () => { try { localStorage.setItem('ih_sel', JSON.stringify(G.sel)); } catch (e) {} };
+  const lobbyActions = {
+    dances: A.danceClips.map(c => c.name),
+    onOp: () => { saveSel(); if (G.state === 'menu') menuScene(); },
+    onWep: () => { saveSel(); if (G.state === 'menu') menuScene(); },
+    onPet: () => { saveSel(); if (G.state === 'menu') menuScene(); },
+    onMode: () => { saveSel(); ui.buildLobby(G.sel, lobbyActions); },
+    onDance: (name) => { if (lobby.char) playAnim(lobby.char, name); },
+    onPlay: () => { audioUnlock(); startMatch(); },
+    onSetting: (k, v) => {
+      if (k === 'sens') G.sens = v;
+      if (k === 'assist') G.assist = v;
+      if (k === 'music') { G.musicOn = v; if (!v) musicStop(); else if (G.state === 'menu') musicStart(); }
+    },
+  };
+  ui.buildLobby(G.sel, lobbyActions);
   menuScene();
-
-  document.getElementById('sens').oninput = (e) => { G.sens = e.target.value / 100; };
-  document.getElementById('assist').onchange = (e) => { G.assist = e.target.checked; };
-  document.getElementById('music').onchange = (e) => { G.musicOn = e.target.checked; if (!G.musicOn) musicStop(); else if (G.state === 'menu') musicStart(); };
-  document.getElementById('playbtn').onclick = () => { audioUnlock(); startMatch(); };
   addEventListener('pointerdown', audioUnlock, { once: true });
   addEventListener('touchstart', audioUnlock, { once: true });
 
@@ -309,14 +390,7 @@ function frame(dt, doRender) {
   const p = G.player;
 
   if (G.state === 'menu') {
-    if (G.menuChar) {
-      G.menuChar.mixer.update(dt);
-      const t = performance.now() / 1000 * 0.25;
-      const gp = G.menuChar.group.position;
-      camera.position.set(gp.x + Math.sin(t) * 4.2, gp.y + 1.7, gp.z + Math.cos(t) * 4.2);
-      camera.lookAt(gp.x, gp.y + 1.1, gp.z);
-    }
-    if (doRender) renderer.render(world.scene, camera);
+    if (doRender) lobbyFrame(dt);
     return;
   }
 
@@ -404,9 +478,9 @@ function frame(dt, doRender) {
       camera.rotateY(p.yaw);
       camera.rotateX(p.pitch + p.recoilP);
       if (THIRD_PERSON) {
-        const back = input.ads ? 1.7 : 3.6;
-        const up = (input.ads ? 1.45 : 1.7) - eyeH;
-        const side = input.ads ? 0.45 : 0.7;
+        const back = input.ads ? 1.35 : 2.5;
+        const up = (input.ads ? 1.3 : 1.55) - eyeH;
+        const side = input.ads ? 0.42 : 0.65;
         const eye = new THREE.Vector3(p.pos.x, p.pos.y + eyeH, p.pos.z);
         const off = new THREE.Vector3(side, up, back).applyQuaternion(camera.quaternion);
         const desired = eye.clone().add(off);
@@ -497,6 +571,7 @@ function frame(dt, doRender) {
 const TEST = new URLSearchParams(location.search).has('test');
 if (TEST) {
   window.__G = G;
+  window.__LOBBY = lobby;
   window.__W = world;
   window.__CAM = camera;
   window.__THREE = THREE;
@@ -504,5 +579,8 @@ if (TEST) {
   window.__input = input;
   window.__start = () => startMatch();
   window.__update = (dt) => frame(dt, false);
-  window.__render = () => renderer.render(world.scene, camera);
+  window.__render = () => {
+    if (G.state === 'menu') { lobbyFrame(0.016); }
+    else renderer.render(world.scene, camera);
+  };
 }
