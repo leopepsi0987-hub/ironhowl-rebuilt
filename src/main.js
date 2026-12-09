@@ -247,7 +247,7 @@ function menuScene() {
 
 // ---------- boot ----------
 (async () => {
-  await loadAll(ui.showLoading);
+  await loadAll(ui.showLoading, renderer);
   buildWorld();
   G.effects = new Effects(world.scene);
   ui.hideLoading();
@@ -264,7 +264,7 @@ function menuScene() {
 
   initInput(canvas, { canLock: () => G.state === 'live' || G.state === 'countdown' });
   if (G.musicOn) { /* starts after first gesture */ }
-  requestAnimationFrame(loop);
+  if (!new URLSearchParams(location.search).has('test')) requestAnimationFrame(loop);
 })();
 
 // ---------- frame loop ----------
@@ -274,6 +274,10 @@ const lookSensBase = 0.0023;
 function loop() {
   requestAnimationFrame(loop);
   const dt = Math.min(clock.getDelta(), 0.05);
+  frame(dt, true);
+}
+
+function frame(dt, doRender) {
   const p = G.player;
 
   if (G.state === 'menu') {
@@ -284,7 +288,7 @@ function loop() {
       camera.position.set(gp.x + Math.sin(t) * 4.2, gp.y + 1.7, gp.z + Math.cos(t) * 4.2);
       camera.lookAt(gp.x, gp.y + 1.1, gp.z);
     }
-    renderer.render(world.scene, camera);
+    if (doRender) renderer.render(world.scene, camera);
     return;
   }
 
@@ -431,4 +435,15 @@ function loop() {
   }
 
   renderer.render(world.scene, camera);
+}
+
+// ---------- test hooks (headless verification; harmless in production) ----------
+const TEST = new URLSearchParams(location.search).has('test');
+if (TEST) {
+  renderer.setPixelRatio(0.35);
+  window.__G = G;
+  window.__input = input;
+  window.__start = () => startMatch();
+  window.__update = (dt) => frame(dt, false);
+  window.__render = () => renderer.render(world.scene, camera);
 }

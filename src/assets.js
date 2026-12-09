@@ -1,6 +1,8 @@
 // Asset loading: GLBs + sounds, with progress callback.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const MODELS = {
   map: 'models/ice4v4.glb',
@@ -23,8 +25,13 @@ const SOUNDS = ['rifle','carbine','smg','mg','shotgun','sniper','pistol','deagle
 
 export const A = { gltf: {}, weapons: {}, clips: {}, danceClips: [], sounds: {}, music: null };
 
-export async function loadAll(onProgress) {
+export async function loadAll(onProgress, renderer) {
   const loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);
+  if (renderer) {
+    const ktx2 = new KTX2Loader().setTranscoderPath('vendor/basis/').detectSupport(renderer);
+    loader.setKTX2Loader(ktx2);
+  }
   const total = Object.keys(MODELS).length + WEAPON_MODELS.length + SOUNDS.length + 1;
   let done = 0;
   const tick = (label) => { done++; onProgress(done / total, label); };
