@@ -1,7 +1,7 @@
 // Ironhowl Rebuilt — main game orchestration.
 import * as THREE from 'three';
 import { loadAll, A, audioUnlock, playSound, musicStart, musicStop, musicSet } from './assets.js';
-import { buildWorld, world, deployWall, updateWalls, zoneStart, zoneReset, updateZone, inZone, groundAt } from './world.js';
+import { buildWorld, world, deployWall, updateWalls, zoneStart, zoneReset, updateZone, inZone, groundAt, rayHit } from './world.js';
 import { makeCharacter, playAnim, Mover } from './actors.js';
 import { Weapon, hitscan, applySpread, Effects } from './combat.js';
 import { Bot } from './bots.js';
@@ -49,8 +49,9 @@ function makePlayer() {
   };
 }
 
-// view model
+// view model (only used for a first-person view; hidden in third person)
 let viewModel = null, viewBase = new THREE.Vector3(0.28, -0.26, -0.5), vmKick = 0;
+const THIRD_PERSON = true;
 function weaponModel(wepId) { return A.weapons[wepId] || A.weapons.ak47 || Object.values(A.weapons)[0]; }
 function setViewModel(wepId) {
   if (viewModel) camera.remove(viewModel);
@@ -64,6 +65,7 @@ function setViewModel(wepId) {
   const s = 0.85 / Math.max(size.x, size.y, size.z);
   viewModel.scale.multiplyScalar(s);
   viewModel.position.copy(viewBase);
+  viewModel.visible = !THIRD_PERSON;
   camera.add(viewModel);
 }
 
@@ -80,6 +82,11 @@ function spawnFighters() {
   p.mover = new Mover(p.pos);
   // camera forward is (-sin yaw, -cos yaw), so face the arena center this way
   p.yaw = Math.atan2(-(world.center.x - p.pos.x), -(world.center.z - p.pos.z));
+  // third-person body
+  p.char = makeCharacter(G.sel.op);
+  world.scene.add(p.char.group);
+  playAnim(p.char, 'breathing_idle');
+  attachWeapon(p.char, G.sel.wep);
   G.fighters.push(p);
 
   // teammate bot
@@ -97,17 +104,20 @@ function spawnFighters() {
   }
 }
 
-function makeBotFighter(name, team, opId, wepId) {
-  const char = makeCharacter(opId);
-  world.scene.add(char.group);
-  playAnim(char, 'breathing_idle');
-  // weapon in right hand-ish: attach scaled clone to character
+function attachWeapon(char, wepId) {
   const w = weaponModel(wepId).clone(true);
   const box = new THREE.Box3().setFromObject(w);
   const size = box.getSize(new THREE.Vector3());
   w.scale.multiplyScalar(1.1 / Math.max(size.x, size.y, size.z));
   const hand = char.inner.getObjectByName('RightHand');
   if (hand) { w.rotation.set(Math.PI / 2, 0, 0); hand.add(w); }
+}
+
+function makeBotFighter(name, team, opId, wepId) {
+  const char = makeCharacter(opId);
+  world.scene.add(char.group);
+  playAnim(char, 'breathing_idle');
+  attachWeapon(char, wepId);
   return {
     name, team, isPlayer: false,
     pos: new THREE.Vector3(), height: MOVE.standH, radius: MOVE.radius,
@@ -255,10 +265,14 @@ function menuScene() {
   await loadAll(ui.showLoading, renderer, testMode, params.has('lite'));
   buildWorld();
   world.scene.add(camera);   // so the view model (camera child) renders
+  // soft fill that follows the camera so the player's back is not in shadow
+  const fill = new THREE.PointLight(0xd8ecff, 30, 12, 1.6);
+  fill.position.set(0.4, 0.8, 1.2);
+  camera.add(fill);
   // image-based lighting so metallic/textured materials do not render black
   const pmrem = new THREE.PMREMGenerator(renderer);
   world.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  world.scene.environmentIntensity = 0.55;
+  world.scene.environmentIntensity = 0.8;
   G.effects = new Effects(world.scene);
   ui.hideLoading();
   ui.showMenu(true);
@@ -367,12 +381,40 @@ function frame(dt, doRender) {
         } else ui.zoneTint(false);
       }
 
-      // camera
+      // third-person body follows the mover
+      if (p.char) {
+        p.char.group.position.copy(p.pos);
+        p.char.group.rotation.y = p.yaw + Math.PI;
+        const hSpeed = Math.hypot(p.mover.vel.x, p.mover.vel.z);
+        if (!p.alive) { /* death anim handled in damageFighter */ }
+        else if (!p.mover.grounded) playAnim(p.char, 'rifle_jump');
+        else if (p.mover.crouched) playAnim(p.char, hSpeed > 1 ? 'crouch_walk' : 'crouch_idle');
+        else if (hSpeed > 1) playAnim(p.char, input.sprint && !input.ads ? 'run_unarmed' : 'rifle_run');
+        else playAnim(p.char, 'rifle_aiming_idle');
+        p.char.mixer.update(dt);
+      }
+
+      // camera: third-person boom over the right shoulder, wall-clamped
       const eyeH = p.height - MOVE.eyeOff;
-      camera.position.set(p.pos.x, p.pos.y + eyeH, p.pos.z);
       camera.rotation.set(0, 0, 0);
       camera.rotateY(p.yaw);
       camera.rotateX(p.pitch + p.recoilP);
+      if (THIRD_PERSON) {
+        const back = input.ads ? 1.7 : 3.6;
+        const up = (input.ads ? 1.45 : 1.7) - eyeH;
+        const side = input.ads ? 0.45 : 0.7;
+        const eye = new THREE.Vector3(p.pos.x, p.pos.y + eyeH, p.pos.z);
+        const off = new THREE.Vector3(side, up, back).applyQuaternion(camera.quaternion);
+        const desired = eye.clone().add(off);
+        const dir = desired.clone().sub(eye);
+        const len = dir.length();
+        dir.normalize();
+        const hit = rayHit(eye, dir, len + 0.3);
+        if (hit) desired.copy(eye).addScaledVector(dir, Math.max(0.35, hit.distance - 0.3));
+        camera.position.copy(desired);
+      } else {
+        camera.position.set(p.pos.x, p.pos.y + eyeH, p.pos.z);
+      }
 
       // fov / ads
       const targetFov = 78 / (input.ads ? p.weapon.def.zoom : 1);
