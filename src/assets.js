@@ -23,13 +23,13 @@ const MODELS = {
 
 const WEAPON_MODELS = ['ak47','m4a1','scar','mp40','ump','m1014','spas12','awm','kar98k','m249','deagle','knife'];
 
-const SOUNDS = ['rifle','carbine','smg','mg','shotgun','sniper','pistol','deagle','knife','dryfire','reload','pump','kill','death','hurt','hurt2','jump','land','spawn','victory','buy','hit'];
+const SOUNDS = ['rifle','carbine','smg','mg','shotgun','sniper','pistol','deagle','knife','dryfire','reload','pump','kill','death','hurt','hurt2','jump','land','spawn','victory','buy','hit','click'];
 
 // Test-only lite manifest (full quality, fewer assets) to fit small-memory
 // headless environments: game code falls back to these for unloaded ids.
 const LITE_MODELS = ['map', 'collision', 'wall', 'anims', 'body', 'ember', 'onyx', 'pet_carrot'];
 const LITE_WEAPONS = ['ak47', 'm4a1', 'deagle'];
-const LITE_SOUNDS = ['rifle', 'carbine', 'pistol', 'kill', 'death', 'hurt', 'jump', 'land', 'spawn', 'dryfire', 'reload', 'hit'];
+const LITE_SOUNDS = ['rifle', 'carbine', 'pistol', 'kill', 'death', 'hurt', 'jump', 'land', 'spawn', 'dryfire', 'reload', 'hit', 'click'];
 
 export const A = { gltf: {}, weapons: {}, clips: {}, danceClips: [], sounds: {}, music: null };
 
@@ -60,7 +60,7 @@ export async function loadAll(onProgress, renderer, sequential = false, lite = f
     jobs.push(() => fetch(`audio/${s}.mp3`).then(r => r.arrayBuffer()).then(buf => { A.sounds[s] = buf; tick(s); })
       .catch(() => { A.sounds[s] = null; tick(s); }));
   }
-  if (!lite) jobs.push(() => fetch('audio/lobby.wav').then(r => r.arrayBuffer()).then(buf => { A.music = buf; tick('music'); })
+  if (!lite) jobs.push(() => fetch('audio/lobby.mp3').then(r => r.arrayBuffer()).then(buf => { A.music = buf; tick('music'); })
     .catch(() => { A.music = null; tick('music'); }));
 
   if (sequential) {

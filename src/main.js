@@ -405,8 +405,14 @@ function lobbyFrame(dt) {
   };
   ui.buildLobby(G.sel, lobbyActions);
   menuScene();
-  addEventListener('pointerdown', audioUnlock, { once: true });
-  addEventListener('touchstart', audioUnlock, { once: true });
+  const firstGesture = () => { audioUnlock(); if (G.musicOn && G.state === 'menu') musicStart(); };
+  addEventListener('pointerdown', firstGesture, { once: true });
+  addEventListener('touchstart', firstGesture, { once: true });
+  // lobby UI click blips (menu only, not in-match)
+  document.addEventListener('click', (e) => {
+    if (G.state !== 'menu') return;
+    if (e.target.closest && e.target.closest('#menu button, #sheet button, #sheet .pick')) playSound('click', 0.5);
+  });
 
   initInput(canvas, { canLock: () => G.state === 'live' || G.state === 'countdown' });
   if (G.musicOn) { /* starts after first gesture */ }
