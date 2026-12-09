@@ -12,9 +12,11 @@ import { RULES, WEAPONS, OPERATIVES, BOT_NAMES, damageAt, MOVE } from './config.
 
 // ---------- renderer ----------
 const canvas = document.getElementById('game');
-const TESTMODE = new URLSearchParams(location.search).has('test');
-// real GPUs get MSAA; the headless software renderer can't afford it
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: !TESTMODE, powerPreference: 'high-performance' });
+const URLQ = new URLSearchParams(location.search);
+const TESTMODE = URLQ.has('test');
+const HQ = URLQ.has('hq'); // real-GPU test captures (cloud browser): full quality
+// real GPUs get MSAA; the local headless software renderer can't afford it
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !TESTMODE || HQ, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;

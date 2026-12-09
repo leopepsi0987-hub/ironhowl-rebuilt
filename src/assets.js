@@ -70,8 +70,8 @@ export async function loadAll(onProgress, renderer, sequential = false, lite = f
   // full-quality textures: max anisotropy so ground/walls stay sharp at grazing angles
   if (renderer) {
     // software-rendered test runs can't afford 16-tap filtering; real GPUs get max
-    const isTest = new URLSearchParams(location.search).has('test');
-    const maxAniso = isTest ? 4 : renderer.capabilities.getMaxAnisotropy();
+    const q = new URLSearchParams(location.search);
+    const maxAniso = (q.has('test') && !q.has('hq')) ? 4 : renderer.capabilities.getMaxAnisotropy();
     const seen = new Set();
     const bump = (root) => root && root.traverse && root.traverse(o => {
       const mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
