@@ -292,7 +292,7 @@ function menuScene() {
 
   initInput(canvas, { canLock: () => G.state === 'live' || G.state === 'countdown' });
   if (G.musicOn) { /* starts after first gesture */ }
-  if (!new URLSearchParams(location.search).has('test')) requestAnimationFrame(loop);
+  if (!URLQ.has('test') || URLQ.has('hq')) requestAnimationFrame(loop);
 })();
 
 // ---------- frame loop ----------
