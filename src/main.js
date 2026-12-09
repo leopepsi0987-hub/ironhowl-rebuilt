@@ -288,6 +288,33 @@ function buildLobbyScene() {
   const warm = new THREE.PointLight(0xf59e0b, 60, 16, 1.9);
   warm.position.set(3.5, 1.2, -1.5);
   s.add(warm);
+  // falling snow: one Points cloud, recycled flakes (cheap on phones)
+  const SNOW_N = 650;
+  const pos = new Float32Array(SNOW_N * 3);
+  const spd = new Float32Array(SNOW_N);
+  for (let i = 0; i < SNOW_N; i++) {
+    pos[i * 3] = (Math.random() * 2 - 1) * 8;
+    pos[i * 3 + 1] = Math.random() * 9;
+    pos[i * 3 + 2] = (Math.random() * 2 - 1) * 8;
+    spd[i] = 0.5 + Math.random() * 0.9;
+  }
+  const snowGeo = new THREE.BufferGeometry();
+  snowGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const cv = document.createElement('canvas'); cv.width = cv.height = 32;
+  const g2 = cv.getContext('2d');
+  const grad = g2.createRadialGradient(16, 16, 0, 16, 16, 16);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.5, 'rgba(230,240,255,0.7)');
+  grad.addColorStop(1, 'rgba(230,240,255,0)');
+  g2.fillStyle = grad; g2.fillRect(0, 0, 32, 32);
+  const snow = new THREE.Points(snowGeo, new THREE.PointsMaterial({
+    map: new THREE.CanvasTexture(cv), color: 0xe6f0ff, size: 0.055,
+    sizeAttenuation: true, transparent: true, opacity: 0.9, depthWrite: false,
+  }));
+  snow.frustumCulled = false;
+  s.add(snow);
+  lobby.snow = snow;
+  lobby.snowSpd = spd;
   lobby.scene = s;
   lobby.cam = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.05, 100);
 }
@@ -323,6 +350,16 @@ function lobbyFrame(dt) {
   if (lobby.pet) {
     lobby.pet.position.y = lobby.petBaseY + Math.sin(t * 2.2) * 0.03;
     lobby.pet.rotation.y = Math.sin(t * 0.6) * 0.5;
+  }
+  // snow fall + drift
+  if (lobby.snow) {
+    const arr = lobby.snow.geometry.attributes.position.array;
+    for (let i = 0; i < lobby.snowSpd.length; i++) {
+      arr[i * 3 + 1] -= lobby.snowSpd[i] * dt;
+      arr[i * 3] += Math.sin(t * 0.8 + i * 1.7) * dt * 0.12;
+      if (arr[i * 3 + 1] < 0) arr[i * 3 + 1] = 9;
+    }
+    lobby.snow.geometry.attributes.position.needsUpdate = true;
   }
   // slow cinematic sway
   const a = Math.sin(t * 0.12) * 0.22;
