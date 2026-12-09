@@ -12,7 +12,9 @@ import { RULES, WEAPONS, OPERATIVES, BOT_NAMES, damageAt, MOVE } from './config.
 
 // ---------- renderer ----------
 const canvas = document.getElementById('game');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+const TESTMODE = new URLSearchParams(location.search).has('test');
+// real GPUs get MSAA; the headless software renderer can't afford it
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !TESTMODE, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -492,7 +494,6 @@ function frame(dt, doRender) {
 // ---------- test hooks (headless verification; harmless in production) ----------
 const TEST = new URLSearchParams(location.search).has('test');
 if (TEST) {
-  renderer.setPixelRatio(0.35);
   window.__G = G;
   window.__W = world;
   window.__CAM = camera;

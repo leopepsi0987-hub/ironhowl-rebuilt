@@ -67,6 +67,23 @@ export async function loadAll(onProgress, renderer, sequential = false, lite = f
     await Promise.all(jobs.map(j => j()));
   }
 
+  // full-quality textures: max anisotropy so ground/walls stay sharp at grazing angles
+  if (renderer) {
+    // software-rendered test runs can't afford 16-tap filtering; real GPUs get max
+    const isTest = new URLSearchParams(location.search).has('test');
+    const maxAniso = isTest ? 4 : renderer.capabilities.getMaxAnisotropy();
+    const seen = new Set();
+    const bump = (root) => root && root.traverse && root.traverse(o => {
+      const mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+      for (const m of mats) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap']) {
+        const t = m[k];
+        if (t && !seen.has(t)) { seen.add(t); t.anisotropy = maxAniso; t.needsUpdate = true; }
+      }
+    });
+    for (const g of Object.values(A.gltf)) bump(g.scene);
+    for (const w of Object.values(A.weapons)) bump(w);
+  }
+
   A.clips = {};
   for (const c of A.gltf.anims.animations) A.clips[c.name] = c;
   A.danceClips = A.gltf.dances ? A.gltf.dances.animations : [];
