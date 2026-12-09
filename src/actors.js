@@ -1,0 +1,122 @@
+// Fighters: skinned operative characters (player body + bots), movement physics, animation control.
+import * as THREE from 'three';
+import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
+import { A, playSound } from './assets.js';
+import { MOVE } from './config.js';
+import { groundAt, rayHit } from './world.js';
+
+const tmpDir = new THREE.Vector3();
+const tmpO = new THREE.Vector3();
+
+export function makeCharacter(opId) {
+  const src = A.gltf[opId] || A.gltf.body;
+  const obj = skClone(src.scene);
+  obj.traverse((n) => { if (n.isMesh) { n.frustumCulled = false; } });
+  const group = new THREE.Group();
+  group.add(obj);
+  const mixer = new THREE.AnimationMixer(obj);
+  const actions = {};
+  for (const [name, clip] of Object.entries(A.clips)) actions[name] = mixer.clipAction(clip);
+  for (const clip of A.danceClips) actions['dance:' + clip.name] = mixer.clipAction(clip);
+  return { group, inner: obj, mixer, actions, current: null };
+}
+
+export function playAnim(ch, name, fade = 0.18, once = false) {
+  const a = ch.actions[name];
+  if (!a || ch.current === name) return;
+  const prev = ch.actions[ch.current];
+  a.reset();
+  a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity);
+  a.clampWhenFinished = once;
+  if (prev) { a.crossFadeFrom(prev, fade, false); }
+  a.play();
+  ch.current = name;
+}
+
+// capsule-based mover with acceleration, friction, coyote time and jump buffering
+export class Mover {
+  constructor(pos) {
+    this.pos = pos.clone();
+    this.vel = new THREE.Vector3();
+    this.grounded = false;
+    this.coyote = 0; this.jumpBuf = 0;
+    this.crouched = false;
+    this.height = MOVE.standH;
+    this.landedAt = 0;
+  }
+  heightNow() { return this.crouched ? MOVE.crouchH : MOVE.standH; }
+
+  update(dt, wishX, wishZ, sprint, wantCrouch, jump, speedMul = 1) {
+    this.crouched = wantCrouch;
+    const speed = (this.crouched ? MOVE.crouch : sprint ? MOVE.sprint : MOVE.walk) * speedMul;
+
+    // horizontal accel toward wish velocity
+    const hv = new THREE.Vector3(wishX, 0, wishZ);
+    if (hv.lengthSq() > 1) hv.normalize();
+    hv.multiplyScalar(speed);
+    const accel = this.grounded ? MOVE.accel : MOVE.airAccel;
+    this.vel.x = THREE.MathUtils.damp(this.vel.x, hv.x, accel / speed * 4, dt);
+    this.vel.z = THREE.MathUtils.damp(this.vel.z, hv.z, accel / speed * 4, dt);
+    if (this.grounded && hv.lengthSq() < 0.01) {
+      const f = Math.max(0, 1 - MOVE.friction * dt);
+      this.vel.x *= f; this.vel.z *= f;
+    }
+
+    // timers
+    this.coyote -= dt; this.jumpBuf -= dt;
+    if (jump) this.jumpBuf = MOVE.jumpBuffer;
+    if (this.grounded) this.coyote = MOVE.coyote;
+    if (this.jumpBuf > 0 && this.coyote > 0) {
+      this.vel.y = MOVE.jumpVel;
+      this.grounded = false; this.coyote = 0; this.jumpBuf = 0;
+      playSound('jump', 0.4);
+    }
+    this.vel.y -= MOVE.gravity * dt;
+    if (this.vel.y < -40) this.vel.y = -40;
+
+    // integrate + resolve against collision mesh
+    const nx = this.pos.x + this.vel.x * dt;
+    const nz = this.pos.z + this.vel.z * dt;
+    const h = this.heightNow();
+
+    // wall check at knee and chest height
+    const step = Math.hypot(this.vel.x * dt, this.vel.z * dt);
+    if (step > 1e-5) {
+      tmpDir.set(this.vel.x, 0, this.vel.z).normalize();
+      for (const hy of [0.35, h * 0.7]) {
+        tmpO.set(this.pos.x, this.pos.y + hy, this.pos.z);
+        const hit = rayHit(tmpO, tmpDir, MOVE.radius + step + 0.05);
+        if (hit) {
+          // try step-up: is there ground just above the blocker?
+          const gUp = groundAt(nx + tmpDir.x * 0.15, nz + tmpDir.z * 0.15, this.pos.y + MOVE.stepUp + 0.4, 3);
+          if (gUp !== null && gUp - this.pos.y <= MOVE.stepUp && this.grounded) {
+            this.pos.y = gUp; continue;
+          }
+          // slide along wall
+          const n = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : tmpDir.clone().negate();
+          n.y = 0; n.normalize();
+          const vDot = this.vel.x * n.x + this.vel.z * n.z;
+          if (vDot < 0) { this.vel.x -= n.x * vDot; this.vel.z -= n.z * vDot; }
+          break;
+        }
+      }
+    }
+    this.pos.x += this.vel.x * dt;
+    this.pos.z += this.vel.z * dt;
+    this.pos.y += this.vel.y * dt;
+
+    // ground snap
+    const g = groundAt(this.pos.x, this.pos.z, this.pos.y + Math.max(0.5, MOVE.stepUp), 8);
+    const wasAir = !this.grounded;
+    if (g !== null && this.pos.y <= g + 0.02 && this.vel.y <= 0.01) {
+      this.pos.y = g;
+      if (wasAir && this.vel.y < -9) playSound('land', 0.35);
+      this.vel.y = 0;
+      this.grounded = true;
+    } else if (g === null && this.pos.y < -80) {
+      this.pos.y = 10; this.vel.set(0, 0, 0); // safety net
+    } else if (this.vel.y > 0 || g === null || this.pos.y > g + 0.05) {
+      this.grounded = false;
+    }
+  }
+}

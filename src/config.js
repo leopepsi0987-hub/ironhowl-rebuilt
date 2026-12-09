@@ -1,0 +1,80 @@
+// Ironhowl Rebuilt — data tables (recovered from the original game's own code)
+
+export const MOVE = {
+  walk: 8, sprint: 12.5, crouch: 4.5, adsMul: 0.55,
+  accel: 60, airAccel: 16, friction: 9,
+  jumpVel: 8.6, gravity: 24, coyote: 0.12, jumpBuffer: 0.14,
+  stepUp: 0.6, radius: 0.38, standH: 1.72, crouchH: 1.25, eyeOff: 0.12,
+};
+
+export const RULES = {
+  hp: 200, roundsToWin: 5, roundSeconds: 90, buySeconds: 8,
+  wallLifetime: 22, wallCooldown: 14, wallHp: 500,
+  zone: [ // gentler than the original's 40 dps melt
+    { delay: 25, shrink: 12, dps: 6 },
+    { delay: 12, shrink: 10, dps: 12 },
+    { delay: 10, shrink: 8, dps: 20 },
+  ],
+  zoneStart: 0.62, zoneFinal: 0.16,
+};
+
+// mode / interval / cycle / pellets / spread(rad) / recoil / zoom / sound — from the original weapon table,
+// with hip-fire spread tightened ~30% so shots land without a scope (his #1 complaint).
+export const WEAPONS = {
+  ak47:   { name: 'VYPR-7',        cls: 'Assault', mode: 'auto',   interval: 0.100, cycle: 0,    shots: 1, spread: 0.010, recoil: 1.15, zoom: 1.4, mag: 30, reload: 2.1, sound: 'rifle' },
+  m4a1:   { name: 'CARBINE-9',     cls: 'Assault', mode: 'auto',   interval: 0.075, cycle: 0,    shots: 1, spread: 0.007, recoil: 0.85, zoom: 1.4, mag: 30, reload: 2.0, sound: 'carbine' },
+  scar:   { name: 'RAVEN AR',      cls: 'Assault', mode: 'burst',  interval: 0.060, cycle: 0.30, shots: 3, spread: 0.008, recoil: 1.0,  zoom: 1.4, mag: 30, reload: 2.0, sound: 'rifle' },
+  mp40:   { name: 'SPITTER',       cls: 'SMG',     mode: 'auto',   interval: 0.055, cycle: 0,    shots: 1, spread: 0.016, recoil: 0.7,  zoom: 1.25, mag: 40, reload: 1.8, sound: 'smg' },
+  ump:    { name: 'HUSK SMG',      cls: 'SMG',     mode: 'auto',   interval: 0.070, cycle: 0,    shots: 1, spread: 0.013, recoil: 0.65, zoom: 1.25, mag: 30, reload: 1.8, sound: 'smg' },
+  m1014:  { name: 'BREACHER',      cls: 'Shotgun', mode: 'single', interval: 0,     cycle: 0.30, shots: 6, spread: 0.042, recoil: 1.6,  zoom: 1.1, mag: 7,  reload: 2.4, sound: 'shotgun' },
+  spas12: { name: 'SCATTERGUN 12', cls: 'Shotgun', mode: 'pump',   interval: 0,     cycle: 0.85, shots: 6, spread: 0.050, recoil: 2.0,  zoom: 1.1, mag: 6,  reload: 2.6, sound: 'shotgun' },
+  awm:    { name: 'LONGFANG',      cls: 'Sniper',  mode: 'bolt',   interval: 0,     cycle: 1.55, shots: 1, spread: 0.0005, recoil: 2.4, zoom: 6.5, mag: 5,  reload: 2.8, sound: 'sniper' },
+  kar98k: { name: 'IRONSIGHT B',   cls: 'Sniper',  mode: 'bolt',   interval: 0,     cycle: 1.25, shots: 1, spread: 0.001, recoil: 2.1,  zoom: 5.2, mag: 5,  reload: 2.6, sound: 'sniper' },
+  m249:   { name: 'MAULER LMG',    cls: 'Heavy',   mode: 'auto',   interval: 0.080, cycle: 0,    shots: 1, spread: 0.019, recoil: 1.05, zoom: 1.2, mag: 100, reload: 3.4, sound: 'mg' },
+  deagle: { name: 'HANDCANNON .50',cls: 'Pistol',  mode: 'single', interval: 0,     cycle: 0.42, shots: 1, spread: 0.002, recoil: 1.7,  zoom: 1.5, mag: 7,  reload: 1.7, sound: 'deagle' },
+  knife:  { name: 'COMBAT KNIFE',  cls: 'Melee',   mode: 'melee',  interval: 0,     cycle: 0.45, shots: 1, spread: 0,     recoil: 0.3,  zoom: 1,   mag: 0,  reload: 0,   sound: 'knife' },
+};
+
+// damage: [far, close] for body and head; range = 20 + stat/100*180 m, falloff begins at falloffStart of it
+export const DAMAGE = {
+  ak47:   { body: [22, 45],  head: [62, 110],  falloffStart: 0.35, rangeStat: 72 },
+  m4a1:   { body: [20, 41],  head: [55, 100],  falloffStart: 0.38, rangeStat: 70 },
+  scar:   { body: [19, 39],  head: [52, 95],   falloffStart: 0.38, rangeStat: 68 },
+  mp40:   { body: [13, 33],  head: [37, 62],   falloffStart: 0.28, rangeStat: 42 },
+  ump:    { body: [12, 31],  head: [35, 58],   falloffStart: 0.28, rangeStat: 46 },
+  m1014:  { body: [10, 26],  head: [18, 44],   falloffStart: 0.22, rangeStat: 20 },
+  spas12: { body: [11, 30],  head: [20, 50],   falloffStart: 0.22, rangeStat: 22 },
+  awm:    { body: [120, 200],head: [300, 400], falloffStart: 0.75, rangeStat: 96 },
+  kar98k: { body: [95, 150], head: [220, 300], falloffStart: 0.70, rangeStat: 90 },
+  m249:   { body: [17, 35],  head: [45, 80],   falloffStart: 0.32, rangeStat: 64 },
+  deagle: { body: [40, 72],  head: [100, 160], falloffStart: 0.30, rangeStat: 38 },
+  knife:  { body: [90, 110], head: [150, 200], falloffStart: 1,    rangeStat: 2 },
+};
+
+export function damageAt(wid, dist, head) {
+  const d = DAMAGE[wid]; if (!d) return 10;
+  const range = 20 + (d.rangeStat / 100) * 180;
+  const a = range * d.falloffStart;
+  const o = dist <= a ? 0 : Math.min(1, (dist - a) / (range - a));
+  const [far, close] = head ? d.head : d.body;
+  return Math.max(1, Math.round(close + (far - close) * o));
+}
+
+export const OPERATIVES = [
+  { id: 'body',  name: 'HOWL',  role: 'FROSTLINE VANGUARD' },
+  { id: 'ember', name: 'EMBER', role: 'FLAME ASSAULT' },
+  { id: 'lumen', name: 'LUMEN', role: 'WALL WARDEN' },
+  { id: 'nyx',   name: 'NYX',   role: 'NIGHT RECON' },
+  { id: 'onyx',  name: 'ONYX',  role: 'HEAVY BREACH' },
+  { id: 'vireo', name: 'VIREO', role: 'SKIRMISHER' },
+];
+
+export const BOT_NAMES = { blue: ['ASHWOLF'], red: ['RAZORFANG', 'COLDSNAP'] };
+export const BOT_TUNING = {
+  reaction: 0.35,      // s before first shot after spotting
+  aimErr: 0.055,       // radians of aim error
+  burstOn: [0.25, 0.6],
+  burstOff: [0.3, 0.8],
+  strafeFlip: [0.6, 1.4],
+  wallChance: 0.5,
+};

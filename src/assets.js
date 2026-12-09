@@ -1,0 +1,87 @@
+// Asset loading: GLBs + sounds, with progress callback.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const MODELS = {
+  map: 'models/ice4v4.glb',
+  collision: 'models/ice4v4-collision.glb',
+  wall: 'models/frost_wall.glb',
+  anims: 'models/operative-anims.glb',
+  dances: 'models/operative-dances.glb',
+  pet: 'models/pet-carrot.glb',
+  body: 'models/operative-body.glb',
+  ember: 'models/operative-ember.glb',
+  lumen: 'models/operative-lumen.glb',
+  nyx: 'models/operative-nyx.glb',
+  onyx: 'models/operative-onyx.glb',
+  vireo: 'models/operative-vireo.glb',
+};
+
+const WEAPON_MODELS = ['ak47','m4a1','scar','mp40','ump','m1014','spas12','awm','kar98k','m249','deagle','knife'];
+
+const SOUNDS = ['rifle','carbine','smg','mg','shotgun','sniper','pistol','deagle','knife','dryfire','reload','pump','kill','death','hurt','hurt2','jump','land','spawn','victory','buy','hit'];
+
+export const A = { gltf: {}, weapons: {}, clips: {}, danceClips: [], sounds: {}, music: null };
+
+export async function loadAll(onProgress) {
+  const loader = new GLTFLoader();
+  const total = Object.keys(MODELS).length + WEAPON_MODELS.length + SOUNDS.length + 1;
+  let done = 0;
+  const tick = (label) => { done++; onProgress(done / total, label); };
+
+  const loadGltf = (url) => new Promise((res, rej) => loader.load(url, res, undefined, rej));
+
+  const jobs = [];
+  for (const [key, url] of Object.entries(MODELS)) {
+    jobs.push(loadGltf(url).then(g => { A.gltf[key] = g; tick(key); }));
+  }
+  for (const w of WEAPON_MODELS) {
+    jobs.push(loadGltf(`models/weapons/${w}.glb`).then(g => { A.weapons[w] = g.scene; tick(w); }));
+  }
+  for (const s of SOUNDS) {
+    jobs.push(fetch(`audio/${s}.mp3`).then(r => r.arrayBuffer()).then(buf => { A.sounds[s] = buf; tick(s); })
+      .catch(() => { A.sounds[s] = null; tick(s); }));
+  }
+  jobs.push(fetch('audio/lobby.wav').then(r => r.arrayBuffer()).then(buf => { A.music = buf; tick('music'); })
+    .catch(() => { A.music = null; tick('music'); }));
+
+  await Promise.all(jobs);
+
+  A.clips = {};
+  for (const c of A.gltf.anims.animations) A.clips[c.name] = c;
+  A.danceClips = A.gltf.dances.animations;
+}
+
+// ---- sound playback (WebAudio, unlocks on first gesture) ----
+let ctx = null;
+const buffers = {};
+export function audioUnlock() {
+  if (!ctx) {
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    for (const [k, buf] of Object.entries(A.sounds)) {
+      if (buf) ctx.decodeAudioData(buf.slice(0), (ab) => { buffers[k] = ab; });
+    }
+    if (A.music) ctx.decodeAudioData(A.music.slice(0), (ab) => { buffers.__music = ab; });
+  }
+  if (ctx.state === 'suspended') ctx.resume();
+}
+export function playSound(name, vol = 1, rate = 1) {
+  if (!ctx || !buffers[name]) return;
+  const src = ctx.createBufferSource();
+  src.buffer = buffers[name];
+  src.playbackRate.value = rate;
+  const g = ctx.createGain(); g.gain.value = vol;
+  src.connect(g).connect(ctx.destination);
+  src.start();
+}
+let musicNode = null, musicGain = null;
+export function musicStart(vol = 0.35) {
+  if (!ctx || !buffers.__music || musicNode) return;
+  musicNode = ctx.createBufferSource();
+  musicNode.buffer = buffers.__music; musicNode.loop = true;
+  musicGain = ctx.createGain(); musicGain.gain.value = vol;
+  musicNode.connect(musicGain).connect(ctx.destination);
+  musicNode.start();
+}
+export function musicStop() { if (musicNode) { try { musicNode.stop(); } catch (e) {} musicNode = null; } }
+export function musicSet(vol) { if (musicGain) musicGain.gain.value = vol; }
