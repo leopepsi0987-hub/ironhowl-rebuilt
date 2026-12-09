@@ -23,40 +23,53 @@ const WEAPON_MODELS = ['ak47','m4a1','scar','mp40','ump','m1014','spas12','awm',
 
 const SOUNDS = ['rifle','carbine','smg','mg','shotgun','sniper','pistol','deagle','knife','dryfire','reload','pump','kill','death','hurt','hurt2','jump','land','spawn','victory','buy','hit'];
 
+// Test-only lite manifest (full quality, fewer assets) to fit small-memory
+// headless environments: game code falls back to these for unloaded ids.
+const LITE_MODELS = ['map', 'collision', 'wall', 'anims', 'body', 'ember', 'onyx'];
+const LITE_WEAPONS = ['ak47', 'm4a1', 'deagle'];
+const LITE_SOUNDS = ['rifle', 'carbine', 'pistol', 'kill', 'death', 'hurt', 'jump', 'land', 'spawn', 'dryfire', 'reload', 'hit'];
+
 export const A = { gltf: {}, weapons: {}, clips: {}, danceClips: [], sounds: {}, music: null };
 
-export async function loadAll(onProgress, renderer) {
+export async function loadAll(onProgress, renderer, sequential = false, lite = false) {
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
   if (renderer) {
     const ktx2 = new KTX2Loader().setTranscoderPath('vendor/basis/').detectSupport(renderer);
     loader.setKTX2Loader(ktx2);
   }
-  const total = Object.keys(MODELS).length + WEAPON_MODELS.length + SOUNDS.length + 1;
+  const modelEntries = Object.entries(MODELS).filter(([k]) => !lite || LITE_MODELS.includes(k));
+  const weaponIds = WEAPON_MODELS.filter(w => !lite || LITE_WEAPONS.includes(w));
+  const soundIds = SOUNDS.filter(s => !lite || LITE_SOUNDS.includes(s));
+  const total = modelEntries.length + weaponIds.length + soundIds.length + (lite ? 0 : 1);
   let done = 0;
-  const tick = (label) => { done++; onProgress(done / total, label); };
+  const tick = (label) => { done++; console.log('[load] ' + done + '/' + total + ' ' + label); onProgress(done / total, label); };
 
-  const loadGltf = (url) => new Promise((res, rej) => loader.load(url, res, undefined, rej));
+  const loadGltf = (url) => { console.log('[load] start ' + url); return new Promise((res, rej) => loader.load(url, res, undefined, rej)); };
 
   const jobs = [];
-  for (const [key, url] of Object.entries(MODELS)) {
-    jobs.push(loadGltf(url).then(g => { A.gltf[key] = g; tick(key); }));
+  for (const [key, url] of modelEntries) {
+    jobs.push(() => loadGltf(url).then(g => { A.gltf[key] = g; tick(key); }));
   }
-  for (const w of WEAPON_MODELS) {
-    jobs.push(loadGltf(`models/weapons/${w}.glb`).then(g => { A.weapons[w] = g.scene; tick(w); }));
+  for (const w of weaponIds) {
+    jobs.push(() => loadGltf(`models/weapons/${w}.glb`).then(g => { A.weapons[w] = g.scene; tick(w); }));
   }
-  for (const s of SOUNDS) {
-    jobs.push(fetch(`audio/${s}.mp3`).then(r => r.arrayBuffer()).then(buf => { A.sounds[s] = buf; tick(s); })
+  for (const s of soundIds) {
+    jobs.push(() => fetch(`audio/${s}.mp3`).then(r => r.arrayBuffer()).then(buf => { A.sounds[s] = buf; tick(s); })
       .catch(() => { A.sounds[s] = null; tick(s); }));
   }
-  jobs.push(fetch('audio/lobby.wav').then(r => r.arrayBuffer()).then(buf => { A.music = buf; tick('music'); })
+  if (!lite) jobs.push(() => fetch('audio/lobby.wav').then(r => r.arrayBuffer()).then(buf => { A.music = buf; tick('music'); })
     .catch(() => { A.music = null; tick('music'); }));
 
-  await Promise.all(jobs);
+  if (sequential) {
+    for (const j of jobs) await j();
+  } else {
+    await Promise.all(jobs.map(j => j()));
+  }
 
   A.clips = {};
   for (const c of A.gltf.anims.animations) A.clips[c.name] = c;
-  A.danceClips = A.gltf.dances.animations;
+  A.danceClips = A.gltf.dances ? A.gltf.dances.animations : [];
 }
 
 // ---- sound playback (WebAudio, unlocks on first gesture) ----

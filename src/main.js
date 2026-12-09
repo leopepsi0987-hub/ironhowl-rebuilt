@@ -11,7 +11,7 @@ import { RULES, WEAPONS, OPERATIVES, BOT_NAMES, damageAt, MOVE } from './config.
 
 // ---------- renderer ----------
 const canvas = document.getElementById('game');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -50,9 +50,10 @@ function makePlayer() {
 
 // view model
 let viewModel = null, viewBase = new THREE.Vector3(0.28, -0.26, -0.5), vmKick = 0;
+function weaponModel(wepId) { return A.weapons[wepId] || A.weapons.ak47 || Object.values(A.weapons)[0]; }
 function setViewModel(wepId) {
   if (viewModel) camera.remove(viewModel);
-  const src = A.weapons[wepId];
+  const src = weaponModel(wepId);
   viewModel = src.clone(true);
   viewModel.scale.setScalar(0.5);
   // normalize: lay roughly horizontal in front of camera
@@ -99,7 +100,7 @@ function makeBotFighter(name, team, opId, wepId) {
   world.scene.add(char.group);
   playAnim(char, 'breathing_idle');
   // weapon in right hand-ish: attach scaled clone to character
-  const w = A.weapons[wepId].clone(true);
+  const w = weaponModel(wepId).clone(true);
   const box = new THREE.Box3().setFromObject(w);
   const size = box.getSize(new THREE.Vector3());
   w.scale.multiplyScalar(1.1 / Math.max(size.x, size.y, size.z));
@@ -247,7 +248,9 @@ function menuScene() {
 
 // ---------- boot ----------
 (async () => {
-  await loadAll(ui.showLoading, renderer);
+  const params = new URLSearchParams(location.search);
+  const testMode = params.has('test');
+  await loadAll(ui.showLoading, renderer, testMode, params.has('lite'));
   buildWorld();
   G.effects = new Effects(world.scene);
   ui.hideLoading();
@@ -442,6 +445,8 @@ const TEST = new URLSearchParams(location.search).has('test');
 if (TEST) {
   renderer.setPixelRatio(0.35);
   window.__G = G;
+  window.__W = world;
+  window.__CAM = camera;
   window.__input = input;
   window.__start = () => startMatch();
   window.__update = (dt) => frame(dt, false);

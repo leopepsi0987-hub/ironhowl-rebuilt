@@ -1,0 +1,28 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<script type="importmap">{ "imports": {
+  "three": "./vendor/three.module.js",
+  "three/addons/loaders/GLTFLoader.js": "./vendor/loaders/GLTFLoader.js",
+  "three/addons/loaders/KTX2Loader.js": "./vendor/loaders/KTX2Loader.js",
+  "three/addons/libs/meshopt_decoder.module.js": "./vendor/libs/meshopt_decoder.module.js"
+} }</script></head><body>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+const log = (m) => console.log('[probe] ' + m);
+const files = ['models/ice4v4.glb','models/ice4v4-collision.glb','models/frost_wall.glb','models/operative-anims.glb','models/operative-dances.glb','models/pet-carrot.glb','models/operative-body.glb','models/operative-ember.glb','models/operative-lumen.glb','models/operative-nyx.glb','models/operative-onyx.glb','models/operative-vireo.glb','models/weapons/ak47.glb','models/weapons/m4a1.glb','models/weapons/scar.glb','models/weapons/mp40.glb','models/weapons/ump.glb','models/weapons/m1014.glb','models/weapons/spas12.glb','models/weapons/awm.glb','models/weapons/kar98k.glb','models/weapons/m249.glb','models/weapons/deagle.glb','models/weapons/knife.glb'];
+try {
+  const renderer = new THREE.WebGLRenderer();
+  const loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);
+  loader.setKTX2Loader(new KTX2Loader().setTranscoderPath('vendor/basis/').detectSupport(renderer));
+  const load = (u) => new Promise((res, rej) => loader.load(u, res, undefined, rej));
+  for (const f of files) {
+    const t0 = performance.now();
+    log('start ' + f);
+    await Promise.race([load(f), new Promise((_, rej) => setTimeout(() => rej(new Error('TIMEOUT 60s')), 60000))]).then(() => log('ok ' + f + ' ' + Math.round(performance.now()-t0) + 'ms')).catch(e => log('FAIL ' + f + ' ' + e.message));
+  }
+  log('ALL DONE');
+} catch (e) { console.log('[probe] ERROR: ' + (e.message || e)); }
+</script></body></html>
