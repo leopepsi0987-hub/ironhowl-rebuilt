@@ -87,39 +87,88 @@ export function finishCinderSkin(gun, wear) {
 
 // The snake is one animated strip in the model's coordinate space, plus a head
 // mesh riding the end of the same path. Everything inherits the model's motion.
-function headTexture() {
-  const W = 320, H = 200, c = document.createElement('canvas'); c.width = W; c.height = H;
+export function headTexture() {
+  const W = 640, H = 400, c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d');
-  const body = () => {
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const shape = () => {
     g.beginPath();
-    g.moveTo(8, 70); g.quadraticCurveTo(70, 50, 120, 38);          // neck up to brow
-    g.quadraticCurveTo(190, 30, 262, 78);                           // top of snout
-    g.quadraticCurveTo(300, 96, 304, 104);                          // nose tip
-    g.quadraticCurveTo(296, 116, 262, 118);                         // upper lip back
-    g.lineTo(196, 124);                                             // mouth line
-    g.quadraticCurveTo(150, 168, 96, 160);                          // jaw
-    g.quadraticCurveTo(50, 150, 8, 132); g.closePath();
+    g.moveTo(0, 150); g.bezierCurveTo(60, 120, 120, 84, 200, 72);   // neck to brow
+    g.bezierCurveTo(300, 60, 400, 80, 500, 128);                     // crown to snout
+    g.bezierCurveTo(540, 146, 560, 160, 566, 176);                   // nose
+    g.bezierCurveTo(560, 192, 540, 200, 506, 204);                   // upper lip
+    g.bezierCurveTo(440, 214, 380, 222, 320, 232);                   // mouth line
+    g.bezierCurveTo(260, 300, 160, 330, 80, 314);                    // jaw
+    g.bezierCurveTo(40, 304, 14, 282, 0, 262); g.closePath();
   };
-  g.shadowColor = 'rgba(255,20,60,.95)'; g.shadowBlur = 16;
-  body();
-  const gr = g.createLinearGradient(0, 30, 0, 170);
-  gr.addColorStop(0, '#4a0b18'); gr.addColorStop(.5, '#220610'); gr.addColorStop(1, '#0a0206');
-  g.fillStyle = gr; g.fill();
-  g.shadowBlur = 0; g.lineWidth = 5; g.strokeStyle = '#e01a3e'; g.stroke();
-  // scale ridges
-  g.save(); body(); g.clip(); g.strokeStyle = 'rgba(255,70,100,.35)'; g.lineWidth = 2;
-  for (let x = 20; x < 200; x += 26) { g.beginPath(); g.arc(x, 150, 34, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); }
+  // forked tongue first (behind the head)
+  g.strokeStyle = '#a3112a'; g.lineWidth = 5; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(520, 206); g.quadraticCurveTo(580, 214, 606, 206); g.stroke();
+  g.lineWidth = 3.5;
+  g.beginPath(); g.moveTo(606, 206); g.lineTo(634, 190); g.moveTo(606, 206); g.lineTo(634, 224); g.stroke();
+  // base skin: warm near-black on top, lighter belly-scale jaw
+  shape();
+  const sk = g.createLinearGradient(0, 70, 0, 330);
+  sk.addColorStop(0, '#1d0a0d'); sk.addColorStop(.45, '#2f0f14'); sk.addColorStop(.62, '#3d1a1a'); sk.addColorStop(1, '#6b3a30');
+  g.fillStyle = sk; g.fill();
+  g.save(); shape(); g.clip();
+  // overlapping scales, rows follow the head
+  for (let row = 0; row < 14; row++) {
+    for (let col = 0; col < 30; col++) {
+      const x = col * 22 + (row % 2) * 11 - 6 + rnd() * 2, y = 70 + row * 17 + col * -0.55;
+      const sh = .75 + rnd() * .5;
+      const gr = g.createRadialGradient(x - 2, y - 3, 1, x, y, 13);
+      gr.addColorStop(0, `rgba(150,52,48,${.5 * sh})`); gr.addColorStop(.6, `rgba(70,18,22,${.35 * sh})`); gr.addColorStop(1, 'rgba(6,1,3,.75)');
+      g.fillStyle = gr;
+      g.beginPath(); g.ellipse(x, y, 11.5, 9, 0, 0, Math.PI * 2); g.fill();
+    }
+  }
+  // dorsal sheen along the crown and snout
+  const sheen = g.createLinearGradient(0, 70, 0, 150);
+  sheen.addColorStop(0, 'rgba(255,120,110,.30)'); sheen.addColorStop(1, 'rgba(255,120,110,0)');
+  g.fillStyle = sheen; g.fillRect(0, 60, W, 100);
+  // underside shadow
+  const sh2 = g.createLinearGradient(0, 200, 0, 330);
+  sh2.addColorStop(0, 'rgba(0,0,0,0)'); sh2.addColorStop(1, 'rgba(0,0,0,.45)'); g.fillStyle = sh2; g.fillRect(0, 200, W, 130);
+  // labial plates along the mouth
+  g.strokeStyle = 'rgba(15,3,6,.85)'; g.lineWidth = 2.2;
+  for (let x = 330; x < 556; x += 20) { g.beginPath(); g.moveTo(x, 232 - (x - 330) * .1); g.lineTo(x + 5, 206 - (x - 330) * .03); g.stroke(); }
+  // ventral plates on jaw
+  g.strokeStyle = 'rgba(30,8,10,.7)'; g.lineWidth = 2;
+  for (let x = 30; x < 330; x += 18) { g.beginPath(); g.moveTo(x, 300 - Math.abs(x - 150) * .1); g.quadraticCurveTo(x + 10, 262, x + 5, 238 + (x < 150 ? 20 : 0)); g.stroke(); }
+  // dark eye stripe running back from the eye
+  g.fillStyle = 'rgba(8,2,4,.65)'; g.beginPath(); g.moveTo(250, 150); g.quadraticCurveTo(160, 176, 70, 226); g.quadraticCurveTo(160, 190, 262, 176); g.closePath(); g.fill();
+  // brow ridge
+  g.strokeStyle = 'rgba(8,2,4,.9)'; g.lineWidth = 7; g.beginPath(); g.moveTo(254, 128); g.quadraticCurveTo(300, 112, 350, 136); g.stroke();
+  // heat pit + nostril
+  g.fillStyle = '#050102'; g.beginPath(); g.ellipse(498, 168, 7, 4, -.4, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.ellipse(430, 190, 5, 3.4, -.3, 0, Math.PI * 2); g.fill();
+  // mouth line
+  g.strokeStyle = 'rgba(4,0,2,.95)'; g.lineWidth = 3.4; g.beginPath(); g.moveTo(320, 232); g.bezierCurveTo(380, 222, 440, 214, 560, 190); g.stroke();
   g.restore();
-  // brow ridge + eye with slit pupil
-  g.strokeStyle = '#ff3b5c'; g.lineWidth = 6; g.beginPath(); g.moveTo(138, 62); g.quadraticCurveTo(168, 54, 204, 74); g.stroke();
-  g.fillStyle = '#ff2a44'; g.shadowColor = '#ff2a44'; g.shadowBlur = 12;
-  g.beginPath(); g.ellipse(172, 82, 17, 12, -.28, 0, Math.PI * 2); g.fill();
-  g.shadowBlur = 0; g.fillStyle = '#ffd0a0'; g.beginPath(); g.ellipse(172, 82, 8, 7, -.28, 0, Math.PI * 2); g.fill();
-  g.fillStyle = '#080002'; g.beginPath(); g.ellipse(173, 82, 2.6, 8, -.28, 0, Math.PI * 2); g.fill();
-  // nostril + fang
-  g.fillStyle = '#ff5070'; g.beginPath(); g.arc(274, 96, 3.5, 0, Math.PI * 2); g.fill();
-  g.fillStyle = '#f4e8e8'; g.beginPath(); g.moveTo(236, 119); g.lineTo(244, 119); g.lineTo(240, 142); g.closePath(); g.fill();
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  // fang
+  g.fillStyle = '#e8dcd2'; g.beginPath(); g.moveTo(470, 210); g.lineTo(484, 207); g.lineTo(474, 246); g.closePath(); g.fill();
+  // eye: amber iris with slit pupil and catchlight
+  const ex = 300, ey = 168;
+  g.save(); g.shadowColor = 'rgba(255,60,40,.8)'; g.shadowBlur = 14;
+  const ir = g.createRadialGradient(ex - 4, ey - 5, 2, ex, ey, 22);
+  ir.addColorStop(0, '#ffd27a'); ir.addColorStop(.5, '#e0661a'); ir.addColorStop(1, '#6d1208');
+  g.fillStyle = ir; g.beginPath(); g.ellipse(ex, ey, 22, 18, -.25, 0, Math.PI * 2); g.fill(); g.restore();
+  g.strokeStyle = '#120305'; g.lineWidth = 3; g.beginPath(); g.ellipse(ex, ey, 22, 18, -.25, 0, Math.PI * 2); g.stroke();
+  g.fillStyle = '#050001'; g.beginPath(); g.ellipse(ex + 1, ey, 4.6, 16, -.25, 0, Math.PI * 2); g.fill();
+  g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.arc(ex - 9, ey - 8, 3.4, 0, Math.PI * 2); g.fill();
+  // soft crimson edge light (thin, not an outline) on the top contour only
+  g.save(); shape(); g.clip(); g.strokeStyle = 'rgba(210,30,60,.55)'; g.lineWidth = 6; g.filter = 'blur(2px)';
+  g.beginPath(); g.moveTo(0, 150); g.bezierCurveTo(60, 120, 120, 84, 200, 72); g.bezierCurveTo(300, 60, 400, 80, 500, 128); g.bezierCurveTo(540, 146, 560, 160, 566, 176); g.stroke(); g.restore();
+  // fade the neck into the coil so there is no hard sticker edge
+  g.globalCompositeOperation = 'destination-out';
+  const fade = g.createLinearGradient(0, 0, 95, 0); fade.addColorStop(0, 'rgba(0,0,0,1)'); fade.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = fade; g.fillRect(0, 0, 95, H);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const m = document.createElement('canvas'); m.width = W; m.height = H;
+  const mg = m.getContext('2d'); mg.translate(W, 0); mg.scale(-1, 1); mg.drawImage(c, 0, 0);
+  const tl = new THREE.CanvasTexture(m); tl.colorSpace = THREE.SRGBColorSpace; tl.anisotropy = 4;
+  return { right: t, left: tl };
 }
 
 const Z_AXIS = new THREE.Vector3(0, 0, 1);
@@ -186,22 +235,23 @@ export function makeCinderCurl(gun, camera) {
   }
   const bodyMat = new THREE.MeshStandardMaterial({
     map: scaleTexture(), color: 0xffffff, roughness: .38, metalness: .25,
-    emissive: 0x4a0612, emissiveIntensity: .55,
+    emissive: 0x4a0612, emissiveIntensity: .28,
   });
   bodyMat.onBeforeCompile = sh => {   // fresnel ember rim: crimson edge glow, dark center
     sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>',
       `#include <emissivemap_fragment>
        float rim = pow(1.0 - clamp(dot(normalize(vViewPosition), normalize(vNormal)), 0.0, 1.0), 2.4);
-       totalEmissiveRadiance += vec3(.85, .03, .12) * rim * .9;`);
+       totalEmissiveRadiance += vec3(.85, .03, .12) * rim * .6;`);
   };
   const body = makeTube(bodyMat);
   
   const len2 = len;
   // head: ONE flat sprite (no extra geometry or lights). Drawn pointing right, then
   // turned on screen to follow the snake's direction of travel.
-  const head = new THREE.Sprite(new THREE.SpriteMaterial({ map: headTexture(), transparent: true, depthWrite: false, sizeAttenuation: true }));
-  head.center.set(.22, .5);
-  head.scale.set(len * .27, len * .17, 1);
+  const headTex = headTexture();
+  const head = new THREE.Sprite(new THREE.SpriteMaterial({ map: headTex.right, transparent: true, depthWrite: false, sizeAttenuation: true }));
+  head.center.set(.10, .45);
+  head.scale.set(len * .26, len * .1625, 1);
   const glow = { intensity: 0 };
   head.visible = false;
   head.renderOrder = 5;
@@ -241,7 +291,7 @@ export function makeCinderCurl(gun, camera) {
     A.copy(head.position); gun.localToWorld(A); A.project(camera);
     B2.copy(head.position).addScaledVector(F, len * .1); gun.localToWorld(B2); B2.project(camera);
     const dx = (B2.x - A.x) * camera.aspect, dy = B2.y - A.y;
-    if (dx >= 0) { head.scale.x = Math.abs(head.scale.x); head.material.rotation = Math.atan2(dy, dx); }
-    else { head.scale.x = -Math.abs(head.scale.x); head.material.rotation = Math.atan2(dy, dx) - Math.PI; }
+    if (dx >= 0) { head.material.map = headTex.right; head.center.set(.10, .45); head.material.rotation = Math.atan2(dy, dx); }
+    else { head.material.map = headTex.left; head.center.set(.90, .45); head.material.rotation = Math.atan2(dy, dx) - Math.PI; }
   } };
 }
