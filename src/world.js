@@ -74,6 +74,7 @@ function placeCars(scene) {
     const g = A.gltf[k];
     if (!g) return;
     const car = g.scene.clone(true);
+    car.name = 'prop_' + k;
     const ang = i * (Math.PI / 2) + 0.4;
     const r = 10 + (i % 2) * 7;
     const x = base.x + Math.cos(ang) * r, z = base.z + Math.sin(ang) * r;
