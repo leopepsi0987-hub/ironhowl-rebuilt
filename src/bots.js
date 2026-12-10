@@ -10,8 +10,9 @@ const tmp = new THREE.Vector3();
 const tmp2 = new THREE.Vector3();
 
 export class Bot {
-  constructor(fighter) {
+  constructor(fighter, opts = {}) {
     this.f = fighter;              // shared fighter entity (pos, hp, team, weapon, char)
+    this.T = opts.br ? BOT_TUNING.br : BOT_TUNING;
     this.mover = new Mover(fighter.pos);
     this.state = 'seek';
     this.target = null;
@@ -53,7 +54,7 @@ export class Bot {
       this.target = best;
     }
 
-    const T = BOT_TUNING;
+    const T = this.T;
     let wx = 0, wz = 0, sprint = false, jump = false;
 
     if (this.target && this.target.alive) {
@@ -147,7 +148,7 @@ export class Bot {
     tmp2.set(e.pos.x, e.pos.y + e.height * (Math.random() < 0.18 ? 0.92 : 0.6), e.pos.z);
     const dir = tmp2.sub(tmp).normalize();
     // aim error shrinks while target is still, grows with target speed
-    const err = BOT_TUNING.aimErr * (0.7 + Math.random() * 0.8);
+    const err = this.T.aimErr * (0.7 + Math.random() * 0.8);
     dir.x += (Math.random() - 0.5) * err * 2;
     dir.y += (Math.random() - 0.5) * err;
     dir.z += (Math.random() - 0.5) * err * 2;

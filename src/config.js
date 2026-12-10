@@ -105,6 +105,8 @@ export const BOT_TUNING = {
   burstOff: [0.3, 0.8],
   strafeFlip: [0.6, 1.4],
   wallChance: 0.5,
+  // battle royale: slower, sloppier fights so the lobby doesn't evaporate in a minute
+  br: { reaction: 0.8, aimErr: 0.115, burstOn: [0.12, 0.3], burstOff: [0.8, 1.6], strafeFlip: [0.5, 1.1], wallChance: 0.4 },
 };
 
 // Companion pets shown in the lobby (and later beside you on Friend Island).

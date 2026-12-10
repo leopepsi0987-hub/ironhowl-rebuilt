@@ -121,7 +121,7 @@ function spawnFighters() {
       const e = makeBotFighter(BOT_NAMES.red[i % BOT_NAMES.red.length] + '-' + (i + 1), 'e' + i, op, brPool[Math.floor(Math.random() * brPool.length)] || 'ak47');
       e.pos.copy(spots[i + 1]);
       e.hp = Math.round(RULES.hp * 1.0);
-      G.fighters.push(e); G.bots.push(new Bot(e));
+      G.fighters.push(e); G.bots.push(new Bot(e, { br: true }));
     }
     return;
   }
@@ -805,7 +805,9 @@ function frame(dt, doRender) {
           const end = hit ? hit.point : origin.clone().addScaledVector(dir, 120);
           G.effects.tracer(origin, end);
           if (hit && hit.fighter) {
-            damageFighter(hit.fighter, damageAt(botF.weapon.id, hit.dist, hit.head), botF, hit.head);
+            // in BR, bot-vs-bot damage is damped so fights breathe
+            const damp = curMode().br && !hit.fighter.isPlayer ? 0.55 : 1;
+            damageFighter(hit.fighter, damageAt(botF.weapon.id, hit.dist, hit.head) * damp, botF, hit.head);
           }
         },
       });
