@@ -87,6 +87,7 @@ export function finishCinderSkin(gun, wear) {
 
 // The snake is one animated strip in the model's coordinate space, plus a head
 // mesh riding the end of the same path. Everything inherits the model's motion.
+const Z_AXIS = new THREE.Vector3(0, 0, 1);
 export function makeCinderCurl(gun, camera) {
   const box = new THREE.Box3().setFromObject(gun, true);
   const c = box.getCenter(new THREE.Vector3()), d = box.getSize(new THREE.Vector3());
@@ -159,22 +160,31 @@ export function makeCinderCurl(gun, camera) {
   const body = buildStrip(1.0, false);
   const halo = buildStrip(1.0, true);
 
-  // head: flattened wedge with a forked tongue hint and glowing eyes
+  // head: skull + tapered snout + lower jaw + side-mounted glowing eyes + forked tongue
   const head = new THREE.Group();
-  const skullMat = new THREE.MeshStandardMaterial({
-    color: 0x1a0508, roughness: .5, metalness: .1,
-    emissive: 0x9a0522, emissiveIntensity: .8,
-  });
-  const skull = new THREE.Mesh(new THREE.ConeGeometry(len * .06, len * .19, 7), skullMat);
-  skull.geometry.rotateX(Math.PI / 2);            // point along +Z
-  skull.scale.set(1.15, .62, 1);                  // flatten top-down like a viper head
-  head.add(skull);
-  const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff1838 });
+  const skullMat = new THREE.MeshStandardMaterial({ color: 0x24060b, roughness: .45, metalness: .15, emissive: 0x5a0212, emissiveIntensity: .35 });
+  const L = len * .06;
+  const add = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1, rx = 0) => {
+    const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.rotation.x = rx; head.add(m); return m;
+  };
+  add(new THREE.SphereGeometry(L, 14, 10), skullMat, 0, 0, -L * .1, .8, .62, 1.45);          // skull
+  const snout = new THREE.Mesh(new THREE.ConeGeometry(L * .68, L * 2.4, 10), skullMat);
+  snout.geometry.rotateX(Math.PI / 2); snout.position.set(0, -L * .12, L * 2.0); snout.scale.set(.9, .7, 1); head.add(snout);
+  const jaw = new THREE.Mesh(new THREE.ConeGeometry(L * .5, L * 1.35, 8), skullMat);
+  jaw.geometry.rotateX(Math.PI / 2); jaw.position.set(0, -L * .6, L * 1.7); jaw.rotation.x = .24; jaw.scale.set(.8, .5, 1); head.add(jaw);
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff2a3c });
+  const pupilMat = new THREE.MeshBasicMaterial({ color: 0x14000a });
   for (const sx of [-1, 1]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(len * .013, 8, 6), eyeMat);
-    eye.position.set(sx * len * .036, len * .018, len * .05);
-    head.add(eye);
+    add(new THREE.SphereGeometry(L * .34, 10, 8), eyeMat, sx * L * .62, L * .2, L * .42, 1, 1.05, 1.3);
+    add(new THREE.SphereGeometry(L * .12, 8, 6), pupilMat, sx * L * .82, L * .2, L * .48, .5, 1.5, .8);
   }
+  const tongue = new THREE.MeshBasicMaterial({ color: 0xc4102c });
+  for (const sx of [-1, 1]) {
+    const f = new THREE.Mesh(new THREE.BoxGeometry(L * .07, L * .06, L * .7), tongue);
+    f.position.set(sx * L * .12, -L * .55, L * 3.7); f.rotation.y = sx * .35; head.add(f);
+  }
+  const stem = new THREE.Mesh(new THREE.BoxGeometry(L * .08, L * .06, L * .9), tongue);
+  stem.position.set(0, -L * .55, L * 3.3); head.add(stem);
   const glow = new THREE.PointLight(0xa4031f, 0, len * 2.6, 1.8);
   head.add(glow);
   head.visible = false;
@@ -212,8 +222,8 @@ export function makeCinderCurl(gun, camera) {
     // head rides the path end, facing along the direction of travel
     pathPoint(1, t, P0); pathPoint(.965, t, P1);
     F.subVectors(P0, P1).normalize();
-    head.position.copy(P0).addScaledVector(F, len * .018);
-    head.lookAt(head.position.clone().add(F));
-    glow.intensity = len * (5.5 + 2.5 * Math.sin(t * 6.5));
+    head.position.copy(P0).addScaledVector(F, len * .03);
+    head.quaternion.setFromUnitVectors(Z_AXIS, F);   // F is gun-local, so no world lookAt
+    glow.intensity = len * (2.2 + 1.0 * Math.sin(t * 6.5));
   } };
 }
