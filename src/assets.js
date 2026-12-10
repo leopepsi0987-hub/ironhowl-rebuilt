@@ -7,6 +7,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 // ---- asset registry ----
 const WEAPON_IDS = ['ak47','m4a1','scar','mp40','ump','m1014','spas12','awm','kar98k','m249','deagle','knife'];
 const SOUND_IDS = ['rifle','carbine','smg','mg','shotgun','sniper','pistol','deagle','knife','dryfire','reload','pump','kill','death','hurt','hurt2','jump','land','spawn','victory','buy','hit','click'];
+const CAR_IDS = ['corvette','gtr','monster','truck70'];
 const DEFS = {
   map:       { url: 'models/ice4v4.glb', kind: 'gltf' },
   collision: { url: 'models/ice4v4-collision.glb', kind: 'gltf' },
@@ -37,6 +38,7 @@ const DEFS = {
 };
 for (const w of WEAPON_IDS) DEFS[w] = { url: `models/weapons/${w}.glb`, kind: 'weapon' };
 for (const s of SOUND_IDS) DEFS['snd_' + s] = { url: `audio/${s}.mp3`, kind: 'sound', snd: s };
+for (const c of CAR_IDS) DEFS['car_' + c] = { url: `models/cars/${c}.glb`, kind: 'gltf' };
 
 const PET_KEY = { carrot: 'pet_carrot', leminha: 'pet_leminha', puppy: 'pet_puppy' };
 
@@ -50,7 +52,7 @@ export function lobbyList(sel) {
 }
 export function matchList(sel, mapKey) {
   const l = ['wall', 'ak47', 'm4a1', 'deagle'];
-  if (mapKey === 'verdant') l.push('verdant', 'verdantcol'); else if (mapKey === 'friend') l.push('friend', 'friendcol'); else if (mapKey === 'outpost') l.push('outpost', 'outpostcol'); else l.push('map', 'collision');
+  if (mapKey === 'verdant') l.push('verdant', 'verdantcol'); else if (mapKey === 'friend') l.push('friend', 'friendcol', ...CAR_IDS.map(c => 'car_' + c)); else if (mapKey === 'outpost') l.push('outpost', 'outpostcol'); else l.push('map', 'collision');
   for (const s of SOUND_IDS) l.push('snd_' + s);
   if (sel.wep && !l.includes(sel.wep)) l.push(sel.wep);
   if (sel.op && sel.op !== 'body' && DEFS[sel.op] && !l.includes(sel.op)) l.push(sel.op);

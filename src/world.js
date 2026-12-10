@@ -62,7 +62,34 @@ export function buildWorld(mapId = 'frostline') {
   scene.add(world.zone.mesh);
 
   findSpawns(cfg);
+  if (mapId === 'friend') placeCars(scene);
   return scene;
+}
+
+// parked cars near the hangout spawn (props only, no driving)
+const CAR_KEYS = ['car_corvette', 'car_gtr', 'car_monster', 'car_truck70'];
+function placeCars(scene) {
+  const base = world.spawns.blue[0] || world.center;
+  CAR_KEYS.forEach((k, i) => {
+    const g = A.gltf[k];
+    if (!g) return;
+    const car = g.scene.clone(true);
+    const ang = i * (Math.PI / 2) + 0.4;
+    const r = 10 + (i % 2) * 7;
+    const x = base.x + Math.cos(ang) * r, z = base.z + Math.sin(ang) * r;
+    const gy = groundAt(x, z, base.y + 20, 80);
+    car.position.set(x, 0, z);
+    car.rotation.y = ang + Math.PI / 2;
+    // normalize: real-car footprint ~4.6m long, wheels on the ground
+    const bb = new THREE.Box3().setFromObject(car);
+    const size = bb.getSize(new THREE.Vector3());
+    const longest = Math.max(size.x, size.z) || 4.6;
+    const s = 4.6 / longest;
+    if (s < 0.5 || s > 2) car.scale.setScalar(s);
+    const bb2 = new THREE.Box3().setFromObject(car);
+    car.position.y = (gy !== null ? gy : base.y) - bb2.min.y;
+    scene.add(car);
+  });
 }
 
 function findSpawns(cfg) {
