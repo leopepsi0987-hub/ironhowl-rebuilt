@@ -31,6 +31,73 @@ function cardGrid(box, cards) {
   box.appendChild(grid);
 }
 
+
+// ---- offline wallet + ownership (local only, no real money) ----
+const CATALOG = {
+  skin: [
+    { id: 'gold-ak', name: 'GOLD AK47', sub: 'LEGENDARY · VYPR-7', price: 200, img: 'art/weapons/ak47.png' },
+    { id: 'carbon-ak', name: 'CARBON AK47', sub: 'RARE · VYPR-7', price: 80, img: 'art/weapons/ak47.png' },
+    { id: 'magma-ak', name: 'MAGMA AK47', sub: 'LEGENDARY · VYPR-7', price: 240, img: 'art/weapons/ak47.png' },
+    { id: 'tiger-m4', name: 'TIGER M4A1', sub: 'RARE · CARBINE-9', price: 90, img: 'art/weapons/m4a1.png' },
+  ],
+  op: [
+    { id: 'vireo', name: 'VIREO', sub: 'SKIRMISHER', price: 400, img: 'art/characters/character-vireo.jpg' },
+    { id: 'ember', name: 'EMBER', sub: 'FLAME ASSAULT', price: 500, img: 'art/characters/character-ember.jpg' },
+    { id: 'lumen', name: 'LUMEN', sub: 'WALL WARDEN', price: 500, img: 'art/characters/character-lumen.jpg' },
+    { id: 'nyx', name: 'NYX', sub: 'NIGHT RECON', price: 600, img: 'art/characters/character-nyx.jpg' },
+    { id: 'onyx', name: 'ONYX', sub: 'HEAVY BREACH', price: 600, img: 'art/characters/character-onyx.jpg' },
+  ],
+  dance: [],   // filled from available clips, 200 each
+  pet: [
+    { id: 'leminha', name: 'LEMINHA', sub: 'Lobby companion', price: 300, img: 'art/pets/leminha.png' },
+    { id: 'puppy', name: 'PUPPY', sub: 'Lobby companion', price: 300, img: 'art/pets/puppy.png' },
+  ],
+  car: [
+    { id: 'corvette', name: 'CORVETTE', sub: 'Drivable on Friend Island', price: 800, img: 'art/cars/car-corvette.jpg' },
+    { id: 'truck70', name: 'TRUCK 70', sub: 'Drivable on Friend Island', price: 900, img: 'art/cars/car-truck70.jpg' },
+    { id: 'monster', name: 'MONSTER', sub: 'Drivable on Friend Island', price: 1000, img: 'art/cars/car-monster.jpg' },
+    { id: 'gtr', name: 'GTR', sub: 'Drivable on Friend Island', price: 1200, img: 'art/cars/car-gtr.jpg' },
+  ],
+};
+
+export const wallet = loadWallet();
+function loadWallet() {
+  try {
+    const w = JSON.parse(localStorage.getItem('ih_wallet') || 'null');
+    if (w && typeof w.coins === 'number') return w;
+  } catch (e) {}
+  return { coins: 1500, owned: { skin: [], op: [], dance: [], pet: [], car: [] } };
+}
+function saveWallet() { try { localStorage.setItem('ih_wallet', JSON.stringify(wallet)); } catch (e) {} }
+export function owns(kind, id) { return wallet.owned[kind] && wallet.owned[kind].includes(id); }
+
+function syncCoins() { const el = document.getElementById('coins'); if (el) el.textContent = wallet.coins; }
+
+function buyItem(kind, item, sel, actions, refresh) {
+  if (owns(kind, item.id)) return;
+  if (wallet.coins < item.price) { ui.toast('NOT ENOUGH COINS'); return; }
+  wallet.coins -= item.price;
+  wallet.owned[kind] = wallet.owned[kind] || [];
+  wallet.owned[kind].push(item.id);
+  saveWallet();
+  syncCoins();
+  ui.toast('BOUGHT ' + item.name + ' — IN YOUR BACKPACK');
+  refresh();
+}
+
+function tabs(box, names, current, onPick) {
+  const row = document.createElement('div');
+  row.className = 'tabs';
+  for (const n of names) {
+    const b = document.createElement('button');
+    b.className = 'tab' + (n === current ? ' on' : '');
+    b.textContent = n;
+    b.onclick = () => onPick(n);
+    row.appendChild(b);
+  }
+  box.appendChild(row);
+}
+
 export const ui = {
   showLoading(p, label) {
     $('loadbar').firstElementChild.style.width = Math.round(p * 100) + '%';
@@ -56,6 +123,7 @@ export const ui = {
 
   // Lobby wiring. sel = {op, wep, pet, mode}; actions = {onOp,onWep,onPet,onDance,onMode,onPlay,onSetting,dances}
   buildLobby(sel, actions) {
+    syncCoins();
     const op = OPERATIVES.find(o => o.id === sel.op);
     $('opname').textContent = op.name;
     $('oprole').textContent = op.role;
@@ -107,57 +175,80 @@ export const ui = {
     });
   },
 
-  openPanel(key, sel, actions) {
+  openPanel(key, sel, actions, section) {
+    const OP_ART = { body: 'howl', ember: 'ember', lumen: 'lumen', nyx: 'nyx', onyx: 'onyx', vireo: 'vireo' };
+
+    const sections = {
+      backpack: ['CHARACTERS', 'WEAPONS', 'DANCES', 'PETS', 'CARS', 'SKINS'],
+      shop: ['SKINS', 'CHARACTERS', 'DANCES', 'PETS', 'CARS'],
+    };
+
+    const renderBackpack = (box, sec) => {
+      if (sec === 'CHARACTERS') {
+        const ops = OPERATIVES.filter(o => o.id === 'body' || owns('op', o.id));
+        cardGrid(box, ops.map(o => ({
+          img: `art/characters/character-${OP_ART[o.id]}.jpg`, title: o.name, sub: o.role, sel: sel.op === o.id,
+          onPick: () => { sel.op = o.id; actions.onOp(); this.openPanel('backpack', sel, actions, sec); this.syncLobbyNames(sel); },
+        })));
+      } else if (sec === 'WEAPONS') {
+        cardGrid(box, Object.entries(WEAPONS).filter(([id]) => id !== 'knife').map(([id, w]) => ({
+          img: `art/weapons/${id}.png`, title: w.name, sub: `${w.cls} · MAG ${w.mag}`, sel: sel.wep === id,
+          onPick: () => { sel.wep = id; actions.onWep(); this.openPanel('backpack', sel, actions, sec); },
+        })));
+      } else if (sec === 'DANCES') {
+        const owned = actions.dances.filter((n, i) => i < 2 || owns('dance', n));
+        cardGrid(box, owned.map(n => ({
+          title: n.replace(/_/g, ' ').toUpperCase(), sub: 'Tap to preview',
+          onPick: () => actions.onDance(n),
+        })));
+      } else if (sec === 'PETS') {
+        const pets = PETS.filter(pt => pt.id === 'none' || pt.id === 'carrot' || owns('pet', pt.id));
+        cardGrid(box, pets.map(pt => ({
+          img: pt.id === 'none' ? '' : `art/pets/${pt.id}.png`, title: pt.name, sub: pt.id === 'none' ? 'Go alone' : 'Lobby companion', sel: sel.pet === pt.id,
+          onPick: () => { sel.pet = pt.id; actions.onPet(); this.openPanel('backpack', sel, actions, sec); },
+        })));
+      } else if (sec === 'CARS') {
+        const cars = CATALOG.car.filter(c => owns('car', c.id));
+        if (!cars.length) { box.insertAdjacentHTML('beforeend', '<p style="color:#9ca3af;font-size:13px">No cars yet — get one in the SHOP.</p>'); }
+        cardGrid(box, cars.map(c => ({ img: c.img, title: c.name, sub: c.sub, tag: 'OWNED' })));
+      } else if (sec === 'SKINS') {
+        const skins = CATALOG.skin.filter(s => owns('skin', s.id));
+        if (!skins.length) { box.insertAdjacentHTML('beforeend', '<p style="color:#9ca3af;font-size:13px">No skins yet — get one in the SHOP.</p>'); }
+        cardGrid(box, skins.map(s => ({ img: s.img, title: s.name, sub: s.sub, tag: 'OWNED' })));
+      }
+    };
+
+    const renderShop = (box, sec) => {
+      const kind = { SKINS: 'skin', CHARACTERS: 'op', DANCES: 'dance', PETS: 'pet', CARS: 'car' }[sec];
+      let items = CATALOG[kind];
+      if (kind === 'dance') items = actions.dances.slice(2).map(n => ({ id: n, name: n.replace(/_/g, ' ').toUpperCase(), sub: 'Dance move', price: 200, img: '' }));
+      items = items.filter(it => !owns(kind, it.id));
+      if (!items.length) { box.insertAdjacentHTML('beforeend', '<p style="color:#9ca3af;font-size:13px">You own everything here. Nice.</p>'); return; }
+      cardGrid(box, items.map(it => ({
+        img: it.img, title: it.name, sub: it.sub,
+        tag: `<span class="buyprice">🪙 ${it.price}</span>`,
+        onPick: () => buyItem(kind, it, sel, actions, () => this.openPanel('shop', sel, actions, sec)),
+      })));
+    };
+
+    if (key === 'backpack' || key === 'shop') {
+      const secs = sections[key];
+      const sec = section && secs.includes(section) ? section : secs[0];
+      sheet(key === 'backpack' ? 'BACKPACK — YOUR STUFF' : 'SHOP — SPEND COINS', (box) => {
+        box.insertAdjacentHTML('beforeend', `<p style="color:#fbbf24;font-size:12px;font-weight:800;margin-bottom:10px">🪙 ${wallet.coins} COINS</p>`);
+        tabs(box, secs, sec, (n) => this.openPanel(key, sel, actions, n));
+        if (key === 'backpack') renderBackpack(box, sec); else renderShop(box, sec);
+      });
+      return;
+    }
+
     const rebuild = (title, note) => sheet(title, (box) => {
       const d = document.createElement('div');
       d.innerHTML = `<p style="color:#9ca3af;font-size:13px;line-height:1.6">${note}</p>`;
       box.appendChild(d);
     });
-    switch (key) {
-      case 'characters':
-        sheet('CHARACTERS', (box) => cardGrid(box, OPERATIVES.map(o => ({
-          img: `art/characters/${OP_ART[o.id]}.jpg`, title: o.name, sub: o.role, sel: sel.op === o.id,
-          onPick: () => { sel.op = o.id; actions.onOp(); this.openPanel('characters', sel, actions); this.syncLobbyNames(sel); },
-        }))));
-        break;
-      case 'loadout':
-        sheet('LOADOUT — PRIMARY', (box) => cardGrid(box, Object.entries(WEAPONS).filter(([id]) => id !== 'knife').map(([id, w]) => ({
-          img: `art/weapons/${id}.png`, title: w.name, sub: `${w.cls} · MAG ${w.mag}`, sel: sel.wep === id,
-          onPick: () => { sel.wep = id; actions.onWep(); this.openPanel('loadout', sel, actions); },
-        }))));
-        break;
-      case 'pet':
-        sheet('PET', (box) => cardGrid(box, PETS.map(p => ({
-          img: p.id === 'none' ? '' : `art/pets/${p.id}.png`, title: p.name, sub: p.id === 'none' ? 'Go alone' : 'Lobby companion', sel: sel.pet === p.id,
-          onPick: () => { sel.pet = p.id; actions.onPet(); this.openPanel('pet', sel, actions); },
-        }))));
-        break;
-      case 'dances':
-        sheet('DANCES', (box) => cardGrid(box, actions.dances.map(n => ({
-          title: n.replace(/_/g, ' ').toUpperCase(), sub: 'Tap to preview',
-          onPick: () => actions.onDance(n),
-        }))));
-        break;
-      case 'garage':
-        sheet('GARAGE', (box) => {
-          cardGrid(box, ['corvette', 'gtr', 'monster', 'truck70'].map(c => ({
-            img: `art/cars/car-${c}.jpg`, title: c.toUpperCase(), tag: 'DRIVABLE ON FRIEND ISLAND — IN REBUILD', soon: true,
-          })));
-        });
-        break;
-      case 'store':
-        sheet('STORE — GUN SKINS', (box) => cardGrid(box, [
-          { img: 'art/weapons/ak47.png', title: 'GOLD AK47', sub: 'LEGENDARY · VYPR-7 · 💎 200' },
-          { img: 'art/weapons/ak47.png', title: 'CARBON AK47', sub: 'RARE · VYPR-7 · 💎 80' },
-          { img: 'art/weapons/ak47.png', title: 'MAGMA AK47', sub: 'LEGENDARY · VYPR-7 · 💎 240' },
-          { img: 'art/weapons/m4a1.png', title: 'TIGER M4A1', sub: 'RARE · CARBINE-9 · 💎 90' },
-        ].map(c => ({ ...c, soon: true, tag: 'STORE IN REBUILD' }))));
-        break;
-      case 'vault': rebuild('VAULT', 'Your owned skins, crates and items will live here. In rebuild.'); break;
-      case 'armory': rebuild('ARMORY', 'Attachments and weapon upgrades. In rebuild.'); break;
-      case 'friends': rebuild('FRIENDS', 'Friends, invites and squads ran on the original online services. Local squad play comes first, online later.'); break;
-      case 'chat': rebuild('CHAT', 'Chat arrives with online play. For now: bots only, and they never trash talk.'); break;
-    }
+    if (key === 'friends') rebuild('FRIENDS', 'Friends, invites and squads ran on the original online services. Local squad play comes first, online later.');
+    else if (key === 'chat') rebuild('CHAT', 'Chat arrives with online play. For now: bots only, and they never trash talk.');
   },
 
   syncLobbyNames(sel) {
