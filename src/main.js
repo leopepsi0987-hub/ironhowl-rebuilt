@@ -1,6 +1,6 @@
 // Ironhowl Rebuilt — main game orchestration.
 import * as THREE from 'three';
-import { loadAll, A, audioUnlock, playSound, musicStart, musicStop, musicSet } from './assets.js';
+import { loadAll, loadLobby, ensureKeys, isLoaded, matchList, A, audioUnlock, playSound, musicStart, musicStop, musicSet } from './assets.js';
 import { buildWorld, world, deployWall, updateWalls, zoneStart, zoneReset, updateZone, inZone, groundAt, rayHit } from './world.js';
 import { makeCharacter, playAnim, Mover } from './actors.js';
 import { Weapon, hitscan, applySpread, Effects } from './combat.js';
@@ -60,10 +60,11 @@ function makePlayer() {
 // view model (only used for a first-person view; hidden in third person)
 let viewModel = null, viewBase = new THREE.Vector3(0.28, -0.26, -0.5), vmKick = 0;
 const THIRD_PERSON = true;
-function weaponModel(wepId) { return A.weapons[wepId] || A.weapons.ak47 || Object.values(A.weapons)[0]; }
+function weaponModel(wepId) { return A.weapons[wepId] || A.weapons.ak47 || Object.values(A.weapons)[0] || null; }
 function setViewModel(wepId) {
-  if (viewModel) camera.remove(viewModel);
+  if (viewModel) { camera.remove(viewModel); viewModel = null; }
   const src = weaponModel(wepId);
+  if (!src) return;
   viewModel = src.clone(true);
   viewModel.scale.setScalar(0.5);
   // normalize: lay roughly horizontal in front of camera
@@ -107,7 +108,8 @@ function spawnFighters() {
   }
 
   const rs = world.spawns.red;
-  const enemyPool = ['ak47', 'mp40', 'scar', 'ump', 'm1014', 'kar98k'];
+  let enemyPool = ['ak47', 'mp40', 'scar', 'ump', 'm1014', 'kar98k'].filter(w => A.weapons[w]);
+  if (!enemyPool.length) enemyPool = Object.keys(A.weapons).length ? Object.keys(A.weapons) : ['ak47'];
   for (let i = 0; i < mode.red; i++) {
     const op = OPERATIVES[Math.floor(Math.random() * OPERATIVES.length)].id;
     const e = makeBotFighter(BOT_NAMES.red[i] || 'FOE' + i, 'red', op, enemyPool[Math.floor(Math.random() * enemyPool.length)]);
@@ -117,7 +119,9 @@ function spawnFighters() {
 }
 
 function attachWeapon(char, wepId) {
-  const w = weaponModel(wepId).clone(true);
+  const wm = weaponModel(wepId);
+  if (!wm) return;
+  const w = wm.clone(true);
   const box = new THREE.Box3().setFromObject(w);
   const size = box.getSize(new THREE.Vector3());
   w.scale.multiplyScalar(1.1 / Math.max(size.x, size.y, size.z));
@@ -440,11 +444,11 @@ function lobbyFrame(dt) {
   renderer.render(lobby.scene, lobby.cam);
 }
 
-// ---------- boot ----------
-(async () => {
-  const params = new URLSearchParams(location.search);
-  const testMode = params.has('test');
-  await loadAll(ui.showLoading, renderer, testMode, params.has('lite'));
+// deferred match world: built on first START, not at boot
+let worldBuilt = false;
+function ensureWorld() {
+  if (worldBuilt) return;
+  worldBuilt = true;
   buildWorld();
   world.scene.add(camera);   // so the view model (camera child) renders
   // soft fill that follows the camera so the player's back is not in shadow
@@ -456,19 +460,70 @@ function lobbyFrame(dt) {
   world.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   world.scene.environmentIntensity = 0.8;
   G.effects = new Effects(world.scene);
+}
+
+const PET_KEYS = new Set(['pet_carrot', 'pet_leminha', 'pet_puppy']);
+const DEFS_PET_OK = (k) => PET_KEYS.has(k);
+
+// ---------- boot ----------
+(async () => {
+  const params = new URLSearchParams(location.search);
+  const testMode = params.has('test');
+  if (testMode || params.has('lite')) {
+    // headless capture path: small fixed set, world built up front
+    await loadAll(ui.showLoading, renderer, testMode, true);
+    ensureWorld();
+  } else {
+    // light first load: lobby only (character + pet + music + bg)
+    await loadLobby(ui.showLoading, renderer, G.sel);
+  }
   ui.hideLoading();
   G.state = 'menu';
   ui.showMenu(true);
   buildLobbyScene();
   const saveSel = () => { try { localStorage.setItem('ih_sel', JSON.stringify(G.sel)); } catch (e) {} };
+  let lastOp = G.sel.op, lastWep = G.sel.wep, lastPet = G.sel.pet;
   const lobbyActions = {
-    dances: A.danceClips.map(c => c.name),
-    onOp: () => { saveSel(); if (G.state === 'menu') menuScene(); },
-    onWep: () => { saveSel(); if (G.state === 'menu') menuScene(); },
-    onPet: () => { saveSel(); if (G.state === 'menu') menuScene(); },
+    get dances() { return A.danceClips.map(c => c.name); },
+    onOp: async () => {
+      if (G.sel.op !== 'body' && !isLoaded(G.sel.op)) {
+        const ok = await ensureKeys([G.sel.op], { title: G.sel.op.toUpperCase() + ' · CHARACTER' });
+        if (!ok) { G.sel.op = lastOp; ui.buildLobby(G.sel, lobbyActions); return; }
+      }
+      lastOp = G.sel.op; saveSel(); if (G.state === 'menu') menuScene();
+    },
+    onWep: async () => {
+      if (!isLoaded(G.sel.wep)) {
+        const ok = await ensureKeys([G.sel.wep], { title: (WEAPONS[G.sel.wep] ? WEAPONS[G.sel.wep].name : G.sel.wep.toUpperCase()) });
+        if (!ok) { G.sel.wep = lastWep; ui.buildLobby(G.sel, lobbyActions); return; }
+      }
+      lastWep = G.sel.wep; saveSel(); if (G.state === 'menu') menuScene();
+    },
+    onPet: async () => {
+      const pk = (G.sel.pet && G.sel.pet !== 'none') ? 'pet_' + G.sel.pet : null;
+      if (pk && DEFS_PET_OK(pk) && !isLoaded(pk)) {
+        const ok = await ensureKeys([pk], { title: G.sel.pet.toUpperCase() + ' · PET' });
+        if (!ok) { G.sel.pet = lastPet; ui.buildLobby(G.sel, lobbyActions); return; }
+      }
+      lastPet = G.sel.pet; saveSel(); if (G.state === 'menu') menuScene();
+    },
     onMode: () => { saveSel(); ui.buildLobby(G.sel, lobbyActions); },
-    onDance: (name) => { if (lobby.char) playAnim(lobby.char, name); },
-    onPlay: () => { audioUnlock(); startMatch(); },
+    onDance: async (name) => {
+      if (!isLoaded('dances')) {
+        const ok = await ensureKeys(['dances'], { title: 'DANCE PACK' });
+        if (!ok) return;
+        ui.buildLobby(G.sel, lobbyActions);
+        if (G.state === 'menu') menuScene();
+      }
+      if (lobby.char) playAnim(lobby.char, name);
+    },
+    onPlay: async () => {
+      audioUnlock();
+      const ok = await ensureKeys(matchList(G.sel), { title: 'MATCH PACK' });
+      if (!ok) return;
+      ensureWorld();
+      startMatch();
+    },
     onSetting: (k, v) => {
       if (k === 'sens') G.sens = v;
       if (k === 'assist') G.assist = v;
