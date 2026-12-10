@@ -87,6 +87,41 @@ export function finishCinderSkin(gun, wear) {
 
 // The snake is one animated strip in the model's coordinate space, plus a head
 // mesh riding the end of the same path. Everything inherits the model's motion.
+function headTexture() {
+  const W = 320, H = 200, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  const body = () => {
+    g.beginPath();
+    g.moveTo(8, 70); g.quadraticCurveTo(70, 50, 120, 38);          // neck up to brow
+    g.quadraticCurveTo(190, 30, 262, 78);                           // top of snout
+    g.quadraticCurveTo(300, 96, 304, 104);                          // nose tip
+    g.quadraticCurveTo(296, 116, 262, 118);                         // upper lip back
+    g.lineTo(196, 124);                                             // mouth line
+    g.quadraticCurveTo(150, 168, 96, 160);                          // jaw
+    g.quadraticCurveTo(50, 150, 8, 132); g.closePath();
+  };
+  g.shadowColor = 'rgba(255,20,60,.95)'; g.shadowBlur = 16;
+  body();
+  const gr = g.createLinearGradient(0, 30, 0, 170);
+  gr.addColorStop(0, '#4a0b18'); gr.addColorStop(.5, '#220610'); gr.addColorStop(1, '#0a0206');
+  g.fillStyle = gr; g.fill();
+  g.shadowBlur = 0; g.lineWidth = 5; g.strokeStyle = '#e01a3e'; g.stroke();
+  // scale ridges
+  g.save(); body(); g.clip(); g.strokeStyle = 'rgba(255,70,100,.35)'; g.lineWidth = 2;
+  for (let x = 20; x < 200; x += 26) { g.beginPath(); g.arc(x, 150, 34, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); }
+  g.restore();
+  // brow ridge + eye with slit pupil
+  g.strokeStyle = '#ff3b5c'; g.lineWidth = 6; g.beginPath(); g.moveTo(138, 62); g.quadraticCurveTo(168, 54, 204, 74); g.stroke();
+  g.fillStyle = '#ff2a44'; g.shadowColor = '#ff2a44'; g.shadowBlur = 12;
+  g.beginPath(); g.ellipse(172, 82, 17, 12, -.28, 0, Math.PI * 2); g.fill();
+  g.shadowBlur = 0; g.fillStyle = '#ffd0a0'; g.beginPath(); g.ellipse(172, 82, 8, 7, -.28, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#080002'; g.beginPath(); g.ellipse(173, 82, 2.6, 8, -.28, 0, Math.PI * 2); g.fill();
+  // nostril + fang
+  g.fillStyle = '#ff5070'; g.beginPath(); g.arc(274, 96, 3.5, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#f4e8e8'; g.beginPath(); g.moveTo(236, 119); g.lineTo(244, 119); g.lineTo(240, 142); g.closePath(); g.fill();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
 const Z_AXIS = new THREE.Vector3(0, 0, 1);
 
 function scaleTexture() {
@@ -135,7 +170,7 @@ export function makeCinderCurl(gun, camera) {
     return out;
   }
 
-  const SEG = 140, RAD = 10;
+  const SEG = 90, RAD = 7;
   function makeTube(material) {
     const pos = new THREE.BufferAttribute(new Float32Array((SEG + 1) * (RAD + 1) * 3), 3).setUsage(THREE.DynamicDrawUsage);
     const uv = [], index = [];
@@ -160,41 +195,19 @@ export function makeCinderCurl(gun, camera) {
        totalEmissiveRadiance += vec3(.85, .03, .12) * rim * .9;`);
   };
   const body = makeTube(bodyMat);
-  const haloMat = new THREE.MeshBasicMaterial({ color: 0x8c0720, transparent: true, opacity: .13, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.BackSide });
-  const halo = makeTube(haloMat);
+  
   const len2 = len;
-  // head: skull + tapered snout + lower jaw + side-mounted glowing eyes + forked tongue
-  const head = new THREE.Group();
-  const skullMat = new THREE.MeshStandardMaterial({ color: 0x24060b, roughness: .45, metalness: .15, emissive: 0x5a0212, emissiveIntensity: .35 });
-  const L = len * .06;
-  const add = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1, rx = 0) => {
-    const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.rotation.x = rx; head.add(m); return m;
-  };
-  add(new THREE.SphereGeometry(L, 14, 10), skullMat, 0, 0, -L * .1, .8, .62, 1.45);          // skull
-  const snout = new THREE.Mesh(new THREE.ConeGeometry(L * .68, L * 2.4, 10), skullMat);
-  snout.geometry.rotateX(Math.PI / 2); snout.position.set(0, -L * .12, L * 2.0); snout.scale.set(.9, .7, 1); head.add(snout);
-  const jaw = new THREE.Mesh(new THREE.ConeGeometry(L * .5, L * 1.35, 8), skullMat);
-  jaw.geometry.rotateX(Math.PI / 2); jaw.position.set(0, -L * .6, L * 1.7); jaw.rotation.x = .24; jaw.scale.set(.8, .5, 1); head.add(jaw);
-  const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff2a3c });
-  const pupilMat = new THREE.MeshBasicMaterial({ color: 0x14000a });
-  for (const sx of [-1, 1]) {
-    add(new THREE.SphereGeometry(L * .34, 10, 8), eyeMat, sx * L * .62, L * .2, L * .42, 1, 1.05, 1.3);
-    add(new THREE.SphereGeometry(L * .12, 8, 6), pupilMat, sx * L * .82, L * .2, L * .48, .5, 1.5, .8);
-  }
-  const tongue = new THREE.MeshBasicMaterial({ color: 0xc4102c });
-  for (const sx of [-1, 1]) {
-    const f = new THREE.Mesh(new THREE.BoxGeometry(L * .07, L * .06, L * .7), tongue);
-    f.position.set(sx * L * .12, -L * .55, L * 3.7); f.rotation.y = sx * .35; head.add(f);
-  }
-  const stem = new THREE.Mesh(new THREE.BoxGeometry(L * .08, L * .06, L * .9), tongue);
-  stem.position.set(0, -L * .55, L * 3.3); head.add(stem);
-  const glow = new THREE.PointLight(0xa4031f, 0, len * 2.6, 1.8);
-  head.add(glow);
-  head.add(glow);
+  // head: ONE flat sprite (no extra geometry or lights). Drawn pointing right, then
+  // turned on screen to follow the snake's direction of travel.
+  const head = new THREE.Sprite(new THREE.SpriteMaterial({ map: headTexture(), transparent: true, depthWrite: false, sizeAttenuation: true }));
+  head.center.set(.22, .5);
+  head.scale.set(len * .27, len * .17, 1);
+  const glow = { intensity: 0 };
   head.visible = false;
+  head.renderOrder = 5;
   gun.add(head);
 
-  const P = new THREE.Vector3(), P1 = new THREE.Vector3(), P2 = new THREE.Vector3(), T = new THREE.Vector3(), N = new THREE.Vector3(), B = new THREE.Vector3(), Q = new THREE.Vector3(), F = new THREE.Vector3();
+  const A = new THREE.Vector3(), B2 = new THREE.Vector3(), P = new THREE.Vector3(), P1 = new THREE.Vector3(), P2 = new THREE.Vector3(), T = new THREE.Vector3(), N = new THREE.Vector3(), B = new THREE.Vector3(), Q = new THREE.Vector3(), F = new THREE.Vector3();
   const sm = THREE.MathUtils.smoothstep;
   function fill(tube, t, radMul) {
     N.set(0, 1, 0);
@@ -217,14 +230,18 @@ export function makeCinderCurl(gun, camera) {
   }
   let t = 0;
   return { ribbon: body.mesh, update(dt, visible) {
-    body.mesh.visible = halo.mesh.visible = head.visible = visible;
+    body.mesh.visible = head.visible = visible;
     if (!visible) { glow.intensity = 0; return; }
     t += dt;
-    fill(body, t, 1); fill(halo, t, 1.9);
+    fill(body, t, 1);
     pathPoint(1, t, P); pathPoint(.97, t, P1);
     F.subVectors(P, P1).normalize();
-    head.position.copy(P).addScaledVector(F, len * .03);
-    head.quaternion.setFromUnitVectors(Z_AXIS, F);
-    glow.intensity = len * (2.2 + 1.0 * Math.sin(t * 6.5));
+    head.position.copy(P).addScaledVector(F, len * .02);
+    // screen-space heading of the snake at the head
+    A.copy(head.position); gun.localToWorld(A); A.project(camera);
+    B2.copy(head.position).addScaledVector(F, len * .1); gun.localToWorld(B2); B2.project(camera);
+    const dx = (B2.x - A.x) * camera.aspect, dy = B2.y - A.y;
+    if (dx >= 0) { head.scale.x = Math.abs(head.scale.x); head.material.rotation = Math.atan2(dy, dx); }
+    else { head.scale.x = -Math.abs(head.scale.x); head.material.rotation = Math.atan2(dy, dx) - Math.PI; }
   } };
 }
