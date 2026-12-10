@@ -8,7 +8,7 @@ export const MOVE = {
 };
 
 export const RULES = {
-  hp: 200, roundsToWin: 5, roundSeconds: 90, buySeconds: 8,
+  hp: 200, roundsToWin: 4, roundSeconds: 90, buySeconds: 8,   // Free Fire clash-squad rules: first to 4
   wallLifetime: 22, wallCooldown: 14, wallHp: 500,
   zone: [ // gentler than the original's 40 dps melt
     { delay: 25, shrink: 12, dps: 6 },
@@ -74,7 +74,7 @@ export const OPERATIVES = [
   { id: 'vireo', name: 'VIREO', role: 'SKIRMISHER' },
 ];
 
-export const BOT_NAMES = { blue: ['ASHWOLF'], red: ['RAZORFANG', 'COLDSNAP'] };
+export const BOT_NAMES = { blue: ['ASHWOLF', 'FROSTPAW', 'ICEFANG'], red: ['RAZORFANG', 'COLDSNAP', 'DUSKHOWL', 'GRIMJAW'] };
 export const BOT_TUNING = {
   reaction: 0.35,      // s before first shot after spotting
   aimErr: 0.055,       // radians of aim error
@@ -95,7 +95,8 @@ export const PETS = [
 // Game modes from the original. blue/red = team sizes this build can field.
 export const MODES = [
   { id: 'duel',      name: 'FANG DUEL', map: 'FROSTLINE ARENA', desc: 'Pure 1v1. No backup, no excuses.', card: 'art/card-frostline.jpg', playable: true,  blue: 1, red: 1 },
-  { id: 'ironclash', name: 'IRONCLASH', map: 'FROSTLINE ARENA', desc: '2v2 squad fight on the ice.',    card: 'art/card-frostline.jpg', playable: true,  blue: 2, red: 2 },
+  { id: 'lonewolf2', name: 'LONE WOLF', map: 'VERDANT ISLE', desc: '4v4 in the jungle. Second Lone Wolf map — coming with the isle.', card: 'art/card-verdant.jpg', playable: false, blue: 4, red: 4 },
+  { id: 'lonewolf', name: 'LONE WOLF', map: 'FROSTLINE ARENA', desc: '4v4 squad fight on the ice. First to 4 rounds takes it.', card: 'art/card-frostline.jpg', playable: true,  blue: 4, red: 4 },
   { id: 'lasthowl',  name: 'LAST HOWL', map: 'VERDANT ISLE',    desc: 'Thirty fighters drop in. Loot, outrun the storm, be the last one standing.', card: 'art/card-verdant.jpg', playable: false },
   { id: 'hangout',   name: 'HANG OUT',  map: 'FRIEND ISLAND',   desc: 'A chill place to connect and explore. No weapons, just good vibes.',        card: 'art/card-friend.jpg',  playable: false },
 ];

@@ -34,7 +34,7 @@ let savedSel = {};
 try { savedSel = JSON.parse(localStorage.getItem('ih_sel') || '{}'); } catch (e) {}
 const G = {
   state: 'loading',          // loading | menu | countdown | live | roundEnd | matchEnd
-  sel: { op: savedSel.op || 'body', wep: savedSel.wep || 'ak47', pet: savedSel.pet || 'carrot', mode: savedSel.mode || 'ironclash' },
+  sel: { op: savedSel.op || 'body', wep: savedSel.wep || 'ak47', pet: savedSel.pet || 'carrot', mode: (savedSel.mode === 'ironclash' ? 'lonewolf' : savedSel.mode) || 'lonewolf' },
   fighters: [], bots: [],
   player: null,
   score: { blue: 0, red: 0 },
