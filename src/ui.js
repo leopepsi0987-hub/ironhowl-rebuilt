@@ -146,10 +146,47 @@ export const ui = {
     $('touch').style.display = show && touch ? 'block' : 'none';
     // hangout has no combat: hide fire/ads/reload/wall/swap on touch
     for (const id of ['btnFire', 'btnAds', 'btnReload', 'btnWall', 'btnSwap']) {
-      const b = $(id); if (b) b.style.display = hangout ? 'none' : 'flex';
+      const b = $(id); if (b) b.style.display = hangout ? 'none' : (id === 'btnSwap' ? 'grid' : 'flex');
     }
     $('deskhint').style.display = show && !touch ? 'block' : 'none';
     if (!show) document.exitPointerLock && document.exitPointerLock();
+  },
+
+  touchModes(running, wall, valid) {
+    const layer = $('touch');
+    if (!layer || !$('btnRun')) return;
+    const pressed = String(!!wall), run = String(!!running);
+    if ($('btnRun').getAttribute('aria-pressed') !== run) $('btnRun').setAttribute('aria-pressed', run);
+    if ($('btnWall').getAttribute('aria-pressed') !== pressed) {
+      $('btnWall').setAttribute('aria-pressed', pressed);
+      layer.classList.toggle('wall-mode', !!wall);
+      $('btnFire').textContent = wall ? 'PLACE' : 'FIRE';
+    }
+    if (wall) {
+      const hint = valid ? 'FROST WALL · TAP PLACE' : 'FROST WALL · BLOCKED';
+      if ($('wallprompt').textContent !== hint) $('wallprompt').textContent = hint;
+    }
+  },
+  touchSlots(active, backup, wallCd) {
+    const slot = $('btnSwap');
+    if (!slot || !$('slotActive')) return;
+    const setText = (id, t) => { const el = $(id); if (el.textContent !== t) el.textContent = t; };
+    const setIcon = (id, weapon) => {
+      const el = $(id); const key = weapon?.id || '';
+      if (el.dataset.weapon === key) return;
+      el.dataset.weapon = key;
+      if (key) el.src = `art/weapons/${key}.webp`; else el.removeAttribute('src');
+    };
+    setIcon('slotActive', active); setIcon('slotBackup', backup);
+    setText('slotAmmo', Number.isFinite(active.reserve) ? `${active.ammo} / ${active.reserve}` : `${active.ammo}`);
+    setText('slotName', active.def.name);
+    const label = backup ? `Switch to ${backup.def.name}` : 'No backup weapon';
+    if (slot.getAttribute('aria-label') !== label) slot.setAttribute('aria-label', label);
+    slot.disabled = !backup;
+    const wall = $('btnWall'), sec = Math.ceil(wallCd);
+    wall.disabled = sec > 0;
+    const t = sec > 0 ? `${sec}s` : 'WALL';
+    if (wall.lastElementChild.textContent !== t) wall.lastElementChild.textContent = t;
   },
 
   toast(msg, ms = 2200) {

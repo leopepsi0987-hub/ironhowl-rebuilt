@@ -229,15 +229,42 @@ export function losClear(a, b) {
 }
 
 // ---- frost walls ----
-export function deployWall(pos, yaw) {
-  const mesh = A.gltf.wall.scene.clone(true);
+function wallPoint(pos, yaw) {
+  const px = pos.x + Math.sin(yaw) * 2.2;
+  const pz = pos.z + Math.cos(yaw) * 2.2;
+  const gy = groundAt(px, pz, pos.y + 3);
+  return { px, pz, gy };
+}
+function setWallPose(mesh, pos, yaw, point) {
   mesh.scale.setScalar(1.6);
   mesh.rotation.y = yaw;
-  // sit on ground in front of the deployer
-  const fwd = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
-  const px = pos.x + fwd.x * 2.2, pz = pos.z + fwd.z * 2.2;
-  const gy = groundAt(px, pz, pos.y + 3);
-  mesh.position.set(px, (gy !== null ? gy : pos.y) + 1.0, pz);
+  mesh.position.set(point.px, (point.gy ?? pos.y) + 1, point.pz);
+}
+let wallGhost = null;
+export function clearWallPreview() {
+  if (!wallGhost) return;
+  wallGhost.removeFromParent();
+  wallGhost.material.dispose();
+  wallGhost = null;
+}
+export function previewWall(pos, yaw) {
+  const point = wallPoint(pos, yaw);
+  const valid = point.gy !== null && Math.abs(point.gy - pos.y) < 1.25 && !rayHit(
+    new THREE.Vector3(pos.x, pos.y + .75, pos.z), new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)), 2.2);
+  if (!wallGhost) {
+    const material = new THREE.MeshBasicMaterial({transparent: true, opacity: .49, depthWrite: false});
+    wallGhost = A.gltf.wall.scene.clone(true);
+    wallGhost.traverse(o => { if (o.isMesh) o.material = material; });
+    wallGhost.material = material;
+    world.scene.add(wallGhost);
+  }
+  wallGhost.material.color.setHex(valid ? 0x62bbff : 0xf57b81);
+  setWallPose(wallGhost, pos, yaw, point);
+  return valid;
+}
+export function deployWall(pos, yaw) {
+  const mesh = A.gltf.wall.scene.clone(true);
+  setWallPose(mesh, pos, yaw, wallPoint(pos, yaw));
   world.scene.add(mesh);
   world.walls.push({ mesh, ttl: RULES.wallLifetime });
   return mesh;

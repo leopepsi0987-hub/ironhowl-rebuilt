@@ -4,7 +4,7 @@ export const IS_TOUCH = ('ontouchstart' in window) || navigator.maxTouchPoints >
 export const input = {
   move: { x: 0, y: 0 },          // -1..1, y forward
   lookDX: 0, lookDY: 0,          // accumulated pixels this frame
-  fire: false, ads: false, sprint: false, crouch: false,
+  autoRun: false, wallSelectPressed: false, wallCancelPressed: false, placeWallPressed: false, fire: false, ads: false, sprint: false, crouch: false,
   jumpPressed: false,            // edge, consumed by player
   reloadPressed: false, wallPressed: false, swapPressed: false, pausePressed: false,
 };
@@ -36,6 +36,7 @@ export function initInput(canvas, opts = {}) {
     canvas.addEventListener('mouseup', (e) => { if (e.button === 0) input.fire = false; });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   } else {
+    document.body.classList.add('touch-controls');
     setupTouch();
   }
 }
@@ -68,6 +69,7 @@ function setupTouch() {
       if (isBtn(t.target)) continue;
       if (t.target.closest && t.target.closest('.sheet, #menu, .card, button')) continue; // let UI taps through
       if (t.clientX < window.innerWidth * 0.45 && joyId === null) {
+        input.autoRun = false;
         joyId = t.identifier; joyCX = t.clientX; joyCY = t.clientY;
         joy.style.display = 'block';
         joy.style.left = (joyCX - 60) + 'px'; joy.style.top = (joyCY - 60) + 'px';
@@ -112,12 +114,15 @@ function setupTouch() {
     const u = (e) => { el.classList.remove('on'); up && up(); };
     el.addEventListener('touchend', u); el.addEventListener('touchcancel', u);
   };
-  bind('btnFire', () => { input.fire = true; }, () => { input.fire = false; });
+  bind('btnFire', () => { if (document.getElementById('touch').classList.contains('wall-mode')) input.placeWallPressed = true; else input.fire = true; }, () => { input.fire = false; });
   bind('btnAds', () => { input.ads = !input.ads; if (!input.ads) document.getElementById('btnAds').classList.remove('on'); });
   bind('btnJump', () => { input.jumpPressed = true; });
-  bind('btnCrouch', () => { input.crouch = !input.crouch; if (!input.crouch) document.getElementById('btnCrouch').classList.remove('on'); });
+  bind('btnCrouch', () => { input.autoRun = false; input.crouch = !input.crouch; if (!input.crouch) document.getElementById('btnCrouch').classList.remove('on'); });
   bind('btnReload', () => { input.reloadPressed = true; });
-  bind('btnWall', () => { input.wallPressed = true; });
+  bind('btnWall', () => { input.wallSelectPressed = true; });
+  bind('btnWallCancel', () => { input.wallCancelPressed = true; });
+  bind('btnRun', () => { input.autoRun = !input.autoRun; if (input.autoRun) input.crouch = false; });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) input.autoRun = false; });
   bind('btnSwap', () => { input.swapPressed = true; });
   bind('btnMenu', () => { input.pausePressed = true; });
 }

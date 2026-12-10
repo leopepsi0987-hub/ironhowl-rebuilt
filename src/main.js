@@ -1,7 +1,7 @@
 // Ironhowl Rebuilt — main game orchestration.
 import * as THREE from 'three';
 import { loadAll, loadLobby, ensureKeys, isLoaded, matchList, A, audioUnlock, playSound, musicStart, musicStop, musicSet, WEAPON_IDS } from './assets.js';
-import { buildWorld, world, deployWall, updateWalls, zoneStart, zoneReset, updateZone, inZone, groundAt, rayHit, brSpawnPoints, placeCars } from './world.js';
+import { buildWorld, world, deployWall, previewWall, clearWallPreview, updateWalls, zoneStart, zoneReset, updateZone, inZone, groundAt, rayHit, brSpawnPoints, placeCars } from './world.js';
 import { makeCharacter, playAnim, Mover } from './actors.js';
 import { Weapon, hitscan, applySpread, Effects } from './combat.js';
 import { Bot } from './bots.js';
@@ -269,7 +269,14 @@ function startMatch() {
   startRound();
 }
 
+function resetTouchModes() {
+  input.autoRun = input.wallSelectPressed = input.wallCancelPressed = input.placeWallPressed = input.fire = false;
+  if (G.player) G.player.wallMode = false;
+  clearWallPreview();
+  ui.touchModes(false, false, false);
+}
 function startRound() {
+  resetTouchModes();
   const mode = curMode();
   spawnFighters();
   for (const w of [...world.walls]) { world.scene.remove(w.mesh); }
@@ -297,6 +304,7 @@ function endRound(winner) {
   }
   zoneReset();
   if (G.score.blue >= RULES.roundsToWin || G.score.red >= RULES.roundsToWin) {
+    resetTouchModes();
     G.state = 'matchEnd';
     const won = G.score.blue > G.score.red;
     ui.banner(won ? 'VICTORY' : 'DEFEAT', `${G.score.blue} — ${G.score.red}`, 0);
@@ -304,6 +312,7 @@ function endRound(winner) {
     boardSubmit();
     setTimeout(backToMenu, 5000);
   } else {
+    resetTouchModes();
     G.state = 'roundEnd';
     G.countT = 4;
   }
@@ -311,11 +320,13 @@ function endRound(winner) {
 
 function togglePause(on) {
   if (G.state !== 'live' && G.state !== 'countdown') on = false;
+  if (on) resetTouchModes();
   G.paused = on;
   document.getElementById('pausemenu').style.display = on ? 'flex' : 'none';
 }
 
 function backToMenu() {
+  resetTouchModes();
   G.paused = false;
   const pm = document.getElementById('pausemenu'); if (pm) pm.style.display = 'none';
   G.state = 'menu';
@@ -339,6 +350,7 @@ function boardSubmit() {
 }
 
 function brEnd(won, place) {
+  resetTouchModes();
   if (G.state === 'matchEnd') return;
   G.state = 'matchEnd';
   G.placement = place;
@@ -357,6 +369,7 @@ function damageFighter(victim, amount, killer, head) {
   if (victim.isPlayer) { ui.damageFlash(); playSound(Math.random() < 0.5 ? 'hurt' : 'hurt2', 0.4); }
   if (victim.hp <= 0) {
     victim.hp = 0; victim.alive = false;
+    if (victim.isPlayer) resetTouchModes();
     ui.killfeed(killer.name, killer.team, victim.name, victim.team, head);
     if (killer.isPlayer) { playSound('kill', 0.6); G.playerKills = (G.playerKills || 0) + 1; }
     if (victim.isPlayer) { playSound('death', 0.6); ui.banner('ELIMINATED', 'watching your teammate', 0); }
@@ -837,10 +850,11 @@ function frame(dt, doRender) {
 
       // move (camera-relative)
       const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
-      const wx = input.move.x * cos - input.move.y * sin;
-      const wz = -input.move.x * sin - input.move.y * cos;
+      const forward = input.autoRun ? 1 : input.move.y;
+      const wx = input.move.x * cos - forward * sin;
+      const wz = -input.move.x * sin - forward * cos;
       const speedMul = input.ads ? MOVE.adsMul : 1;
-      p.mover.update(dt, wx, wz, input.sprint && !input.ads, input.crouch, input.jumpPressed, speedMul);
+      p.mover.update(dt, wx, wz, (input.sprint || input.autoRun) && !input.ads, input.crouch, input.jumpPressed, speedMul);
       p.pos.copy(p.mover.pos);
       p.height = p.mover.heightNow();
       p.weapon.update(dt);
@@ -849,6 +863,19 @@ function frame(dt, doRender) {
       // actions
       if (input.reloadPressed) p.weapon.startReload();
       if (input.swapPressed) swapWeapons(p);
+      const wallReady = p.wallCd <= 0 && !curMode().hangout;
+      if (input.wallSelectPressed && wallReady) { p.wallMode = !p.wallMode; input.fire = false; }
+      if (input.wallCancelPressed || input.swapPressed || input.reloadPressed || !wallReady) p.wallMode = false;
+      const validWall = p.wallMode && previewWall(p.pos, p.yaw + Math.PI);
+      if (validWall && input.placeWallPressed) {
+        deployWall(p.pos, p.yaw + Math.PI);
+        p.wallCd = RULES.wallCooldown;
+        p.wallMode = false;
+        playSound('buy', 0.4);
+      }
+      if (!p.wallMode) clearWallPreview();
+      if (IS_TOUCH) ui.touchModes(input.autoRun, p.wallMode, validWall);
+      input.wallSelectPressed = input.wallCancelPressed = input.placeWallPressed = false;
       if (input.wallPressed && p.wallCd <= 0 && !curMode().hangout) {
         deployWall(p.pos, p.yaw + Math.PI);
         p.wallCd = RULES.wallCooldown;
@@ -857,11 +884,11 @@ function frame(dt, doRender) {
       if (G.state === 'live' && !curMode().hangout) {
         const def = p.weapon.def;
         const semiOk = !p._fireHeld || (def.mode === 'burst' && p.weapon.burstLeft > 0);
-        if (input.fire && p.weapon.canFire() && (def.mode === 'auto' || semiOk)) {
+        if (!p.wallMode && input.fire && p.weapon.canFire() && (def.mode === 'auto' || semiOk)) {
           if (def.mode === 'burst' && p.weapon.burstLeft === 0) p.weapon.startBurst();
           playerShoot();
         }
-        if (input.fire && p.weapon.def.mag > 0 && p.weapon.ammo === 0 && p.weapon.reloading <= 0) p.weapon.startReload();
+        if (!p.wallMode && input.fire && p.weapon.def.mag > 0 && p.weapon.ammo === 0 && p.weapon.reloading <= 0) p.weapon.startReload();
       }
       p._fireHeld = input.fire;
       // edge-triggered inputs are consumed each frame (latching these kept the
@@ -987,6 +1014,7 @@ function frame(dt, doRender) {
   // ---- HUD ----
   if (p && G.state !== 'menu') {
     const hg = curMode().hangout;
+    if (IS_TOUCH && !hg) ui.touchSlots(p.weapon, p.backup, p.wallCd);
     ui.hud(p.hp, RULES.hp, hg ? '' : (Number.isFinite(p.weapon.reserve) ? p.weapon.ammo + ' / ' + p.weapon.reserve : p.weapon.ammo), hg ? 0 : p.weapon.def.mag, hg ? '' : p.weapon.def.name, hg ? null : p.wallCd, G.score.blue, G.score.red, G.state === 'live' ? G.roundT : G.countT);
   }
 
