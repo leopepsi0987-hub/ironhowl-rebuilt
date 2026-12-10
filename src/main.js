@@ -192,6 +192,7 @@ function attachWeapon(char, wepId) {
     w.rotation.set(Math.PI / 2, 0, 0);
     w.position.set(0, 0.05 / k, 0.02 / k);
   }
+  w.userData.handWeapon = true;
   hand.add(w);
 }
 
@@ -199,7 +200,10 @@ function attachWeapon(char, wepId) {
 function reattachHandWeapon(p) {
   const hand = p.char && p.char.inner.getObjectByName('RightHand');
   if (!hand) return;
-  for (const ch of [...hand.children]) hand.remove(ch);
+  // remove only the attached gun: the hand's own children are the rig's
+  // finger bones, and detaching them leaves their skinned vertices frozen in
+  // place, which rendered as a long spike from the weapon (Fares's report)
+  for (const ch of [...hand.children]) if (ch.userData.handWeapon) hand.remove(ch);
   attachWeapon(p.char, p.weapon.id);
 }
 function swapWeapons(p) {
