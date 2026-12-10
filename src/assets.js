@@ -5,7 +5,7 @@ import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 // ---- asset registry ----
-const WEAPON_IDS = ['ak47','m4a1','scar','mp40','ump','m1014','spas12','awm','kar98k','m249','deagle','knife'];
+export const WEAPON_IDS = ['ak47','m4a1','scar','mp40','ump','m1014','spas12','awm','kar98k','m249','deagle','knife'];
 const SOUND_IDS = ['rifle','carbine','smg','mg','shotgun','sniper','pistol','deagle','knife','dryfire','reload','pump','kill','death','hurt','hurt2','jump','land','spawn','victory','buy','hit','click'];
 const CAR_IDS = ['corvette','gtr','monster','truck70'];
 const DEFS = {
@@ -53,7 +53,10 @@ export function lobbyList(sel) {
 }
 export function matchList(sel, mapKey) {
   const l = ['wall', 'ak47', 'm4a1', 'deagle'];
-  if (mapKey === 'verdant') l.push('verdant', 'verdantcol'); else if (mapKey === 'friend') l.push('friend', 'friendcol', ...CAR_IDS.map(c => 'car_' + c)); else if (mapKey === 'outpost') l.push('outpost', 'outpostcol'); else l.push('map', 'collision');
+  if (mapKey === 'verdant') l.push('verdant', 'verdantcol');
+  // weapon crates use already-loaded gun models, so they add no download
+  if (mapKey === 'verdant') l.push('ammo_light', 'ammo_heavy', 'ammo_pistol', 'ammo_shotgun', 'ammo_sniper');
+  else if (mapKey === 'friend') l.push('friend', 'friendcol', ...CAR_IDS.map(c => 'car_' + c)); else if (mapKey === 'outpost') l.push('outpost', 'outpostcol'); else l.push('map', 'collision');
   for (const s of SOUND_IDS) l.push('snd_' + s);
   if (sel.wep && !l.includes(sel.wep)) l.push(sel.wep);
   if (sel.op && sel.op !== 'body' && DEFS[sel.op] && !l.includes(sel.op)) l.push(sel.op);
@@ -93,7 +96,31 @@ function bumpAniso(root) {
 }
 function refreshClips() {
   A.clips = {};
-  if (A.gltf.anims) for (const c of A.gltf.anims.animations) A.clips[c.name] = c;
+  // looping locomotion clips carry baked-in root motion: the visual character
+  // drifted up to ~2 m ahead of its physics position, then snapped back every
+  // loop (his "walking snaps back" report). Strip the net linear drift from
+  // the Hips position track and keep the bob and sway. One-shot clips
+  // (deaths, jumps, transitions) keep their root motion.
+  const LOCO = new Set(['walking', 'rifle_run', 'run_unarmed', 'run_backwards', 'walking_backwards',
+    'crouch_walk', 'strafe', 'strafe_left', 'strafe_right', 'strafe_2', 'firing_rifle_walking',
+    'walk_unarmed', 'walk_forward_rifle', 'pistol_walk', 'walk_backward_unarmed', 'run_backward_unarmed',
+    'prone_crawl', 'prone_forward', 'breathing_idle', 'rifle_aiming_idle', 'crouch_idle',
+    'crouch_idle_unarmed', 'melee_idle', 'prone_idle']);
+  for (const clip of A.gltf.anims ? A.gltf.anims.animations : []) {
+    if (LOCO.has(clip.name)) {
+      for (const tr of clip.tracks) {
+        if (!tr.name.endsWith('.position') || tr.name.split('.')[0] !== 'Hips') continue;
+        const times = tr.times, v = tr.values, n = times.length, T = times[n - 1] - times[0];
+        if (T <= 0) continue;
+        for (let a = 0; a < 3; a++) {
+          const drift = v[(n - 1) * 3 + a] - v[a];
+          if (Math.abs(drift) < 20) continue;   // rig centimeters: only real travel, not sway
+          for (let i = 0; i < n; i++) v[i * 3 + a] -= drift * (times[i] - times[0]) / T;
+        }
+      }
+    }
+    A.clips[clip.name] = clip;
+  }
   A.danceClips = A.gltf.dances ? A.gltf.dances.animations : [];
 }
 

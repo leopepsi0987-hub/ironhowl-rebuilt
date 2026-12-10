@@ -1,6 +1,6 @@
 // Ironhowl Rebuilt — main game orchestration.
 import * as THREE from 'three';
-import { loadAll, loadLobby, ensureKeys, isLoaded, matchList, A, audioUnlock, playSound, musicStart, musicStop, musicSet } from './assets.js';
+import { loadAll, loadLobby, ensureKeys, isLoaded, matchList, A, audioUnlock, playSound, musicStart, musicStop, musicSet, WEAPON_IDS } from './assets.js';
 import { buildWorld, world, deployWall, updateWalls, zoneStart, zoneReset, updateZone, inZone, groundAt, rayHit, brSpawnPoints, placeCars } from './world.js';
 import { makeCharacter, playAnim, Mover } from './actors.js';
 import { Weapon, hitscan, applySpread, Effects } from './combat.js';
@@ -53,7 +53,7 @@ function makePlayer() {
     pos: new THREE.Vector3(), height: MOVE.standH, radius: MOVE.radius,
     hp: RULES.hp, alive: true,
     yaw: 0, pitch: 0, recoilP: 0,
-    mover: null, weapon: new Weapon(G.sel.wep),
+    mover: null, weapon: new Weapon(G.sel.wep), backup: null,
     wallCd: 0, char: null, lastDmgDir: 0,
   };
 }
@@ -98,7 +98,10 @@ function spawnFighters() {
   playAnim(p.char, 'breathing_idle');
   const mode = curMode();
   // hangout is weapon-free: no gun in hand, no crosshair, no walls
-  if (!mode.hangout) attachWeapon(p.char, G.sel.wep);
+  if (!mode.hangout) {
+    attachWeapon(p.char, G.sel.wep);
+    p.backup = new Weapon(G.sel.wep === 'deagle' ? 'ump' : 'deagle');  // second slot: SWAP button / Q
+  }
   attachPack(p.char, G.sel.pack);
   G.fighters.push(p);
 
@@ -116,6 +119,7 @@ function spawnFighters() {
     p.pos.copy(spots[0]);
     p.mover.pos.copy(spots[0]);
     p.weapon.reserve = p.weapon.def.mag * 2;
+    if (p.backup) p.backup.reserve = p.backup.def.mag * 2;
     spawnCrates(28);
     p.yaw = Math.atan2(-(world.center.x - p.pos.x), -(world.center.z - p.pos.z));
     const brPool = ['ak47', 'mp40', 'scar', 'ump', 'm1014', 'kar98k', 'm4a1', 'spas12'].filter(w => A.weapons[w]);
@@ -189,6 +193,24 @@ function attachWeapon(char, wepId) {
     w.position.set(0, 0.05 / k, 0.02 / k);
   }
   hand.add(w);
+}
+
+// swap to the backup slot: rebuild the hand model and view model
+function reattachHandWeapon(p) {
+  const hand = p.char && p.char.inner.getObjectByName('RightHand');
+  if (!hand) return;
+  for (const ch of [...hand.children]) hand.remove(ch);
+  attachWeapon(p.char, p.weapon.id);
+}
+function swapWeapons(p) {
+  if (!p.backup || !p.alive) return;
+  const t = p.weapon; p.weapon = p.backup; p.backup = t;
+  p.weapon.reloading = 0;                     // swapping cancels a reload in progress
+  p.weapon.cd = Math.max(p.weapon.cd, 0.4);   // short draw time
+  reattachHandWeapon(p);
+  setViewModel(p.weapon.id);
+  playSound('click', 0.6);
+  ui.banner(p.weapon.def.name, '', 700);
 }
 
 // wearable backpack on the spine; same 0.01 rig-scale compensation as the gun
@@ -582,15 +604,25 @@ function clearCrates() { for (const c of crates) c.mesh.parent && c.mesh.parent.
 function spawnCrates(n) {
   clearCrates();
   const keys = ['ammo_light', 'ammo_heavy', 'ammo_pistol', 'ammo_shotgun', 'ammo_sniper'].filter(k => A.gltf[k]);
-  if (!keys.length) return;
-  const spots = brSpawnPoints(n);
+  // ground loot: real weapons on the island, classic BR
+  const wpool = WEAPON_IDS.filter(w => w !== 'knife' && A.weapons[w]).sort(() => Math.random() - 0.5);
+  const nWep = Math.min(10, wpool.length);
+  const spots = brSpawnPoints(n + nWep);
   spots.forEach((s, i) => {
-    const mesh = A.gltf[keys[i % keys.length]].scene.clone(true);
+    let mesh, wep = null;
+    if (i < nWep) {
+      wep = wpool[i];
+      mesh = A.weapons[wep].clone(true);
+      mesh.rotation.z = Math.PI / 2;
+    } else {
+      if (!keys.length) return;
+      mesh = A.gltf[keys[(i - nWep) % keys.length]].scene.clone(true);
+    }
     const bb = new THREE.Box3().setFromObject(mesh); const sz = bb.getSize(new THREE.Vector3());
-    mesh.scale.setScalar(0.7 / Math.max(sz.x, sz.y, sz.z, 0.01));
-    mesh.position.set(s.x, s.y + 0.5, s.z);
+    mesh.scale.setScalar(0.8 / Math.max(sz.x, sz.y, sz.z, 0.01));
+    mesh.position.set(s.x, s.y + 0.6, s.z);
     world.scene.add(mesh);
-    crates.push({ mesh, base: s.y + 0.5 });
+    crates.push({ mesh, base: s.y + 0.6, wep });
   });
 }
 function updateCrates(dt) {
@@ -601,9 +633,19 @@ function updateCrates(dt) {
     c.mesh.rotation.y += dt * 1.5; c.mesh.position.y = c.base + Math.sin(t + i) * 0.12;
     const dx = c.mesh.position.x - p.pos.x, dz = c.mesh.position.z - p.pos.z;
     if (dx * dx + dz * dz < 6.25 && Math.abs(c.mesh.position.y - p.pos.y) < 3) {
-      p.weapon.reserve += p.weapon.def.mag * 2;
-      playSound('buy', 0.5);
-      ui.banner('AMMO +' + p.weapon.def.mag * 2, '', 500);
+      if (c.wep && p.weapon.id !== c.wep && (!p.backup || p.backup.id !== c.wep)) {
+        const nw = new Weapon(c.wep);
+        if (curMode().br) nw.reserve = nw.def.mag * 2;
+        p.weapon = nw;
+        reattachHandWeapon(p);
+        setViewModel(c.wep);
+        playSound('buy', 0.6);
+        ui.banner('PICKED UP ' + nw.def.name, '', 900);
+      } else {
+        p.weapon.reserve += p.weapon.def.mag * 2;
+        playSound('buy', 0.5);
+        ui.banner('AMMO +' + p.weapon.def.mag * 2, '', 500);
+      }
       c.mesh.parent.remove(c.mesh); crates.splice(i, 1);
     }
   }
@@ -802,6 +844,7 @@ function frame(dt, doRender) {
 
       // actions
       if (input.reloadPressed) p.weapon.startReload();
+      if (input.swapPressed) swapWeapons(p);
       if (input.wallPressed && p.wallCd <= 0 && !curMode().hangout) {
         deployWall(p.pos, p.yaw + Math.PI);
         p.wallCd = RULES.wallCooldown;
@@ -957,6 +1000,8 @@ if (TEST) {
   window.__groundAt = groundAt;
   window.__input = input;
   window.__start = () => startMatch();
+  window.__crates = crates;
+  window.__spawnCrates = spawnCrates;
   window.__update = (dt) => frame(dt, false);
   window.__bgRate = (r) => { if (lobby.bgVideo) lobby.bgVideo.playbackRate = r; };
   window.__render = (dt = 0.016) => {
