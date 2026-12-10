@@ -519,13 +519,13 @@ function buildLobbyScene() {
   // daylight-ish rig to match the sunny jungle backdrop
   s.add(new THREE.AmbientLight(0xa8c4a0, 0.5));
   s.add(new THREE.HemisphereLight(0xcfe8ff, 0x3d5a2e, 0.75));
-  const key = new THREE.SpotLight(0xfff3d0, 560, 34, Math.PI / 4.6, 0.55, 1.6);
+  const key = new THREE.SpotLight(0xfff7e7, 260, 34, Math.PI / 4.6, 0.55, 1.6);
   key.position.set(3.5, 7, 5);
   s.add(key);
-  const rim = new THREE.PointLight(0xffe9b8, 95, 22, 1.8);
+  const rim = new THREE.PointLight(0xffe9d0, 35, 22, 1.8);
   rim.position.set(-2.5, 2.8, -2.5);
   s.add(rim);
-  const fill = new THREE.PointLight(0xbfe3c0, 34, 16, 1.9);
+  const fill = new THREE.PointLight(0xcfe6d5, 15, 16, 1.9);
   fill.position.set(2.5, 1.4, 2.5);
   s.add(fill);
   // sprite leaves are added only if the static fallback bg is used (the video has leaves baked in)

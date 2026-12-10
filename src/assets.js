@@ -268,7 +268,7 @@ export async function loadLobby(onProgress, renderer, sel) {
 }
 
 // ---- test-only lite manifest (full quality, fewer assets) for headless captures ----
-const LITE_KEYS = ['map', 'collision', 'wall', 'anims', 'body', 'ember', 'onyx', 'pet_carrot', 'ak47', 'm4a1', 'deagle',
+const LITE_KEYS = ['map', 'collision', 'wall', 'anims', 'body', 'ember', 'onyx', 'vireo', 'pet_carrot', 'ak47', 'm4a1', 'deagle',
   'snd_rifle', 'snd_carbine', 'snd_pistol', 'snd_kill', 'snd_death', 'snd_hurt', 'snd_jump', 'snd_land', 'snd_spawn', 'snd_dryfire', 'snd_reload', 'snd_hit', 'snd_click'];
 export async function loadAll(onProgress, renderer, sequential = false, lite = false) {
   R = renderer || R;
