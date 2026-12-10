@@ -35,10 +35,10 @@ function cardGrid(box, cards) {
 // ---- offline wallet + ownership (local only, no real money) ----
 const CATALOG = {
   skin: [
-    { id: 'gold-ak', name: 'GOLD AK47', sub: 'LEGENDARY · VYPR-7', price: 200, img: 'art/weapons/ak47.png' },
-    { id: 'carbon-ak', name: 'CARBON AK47', sub: 'RARE · VYPR-7', price: 80, img: 'art/weapons/ak47.png' },
-    { id: 'magma-ak', name: 'MAGMA AK47', sub: 'LEGENDARY · VYPR-7', price: 240, img: 'art/weapons/ak47.png' },
-    { id: 'tiger-m4', name: 'TIGER M4A1', sub: 'RARE · CARBINE-9', price: 90, img: 'art/weapons/m4a1.png' },
+    { id: 'gold-ak', name: 'GOLD AK47', sub: 'LEGENDARY · VYPR-7', price: 200, img: 'art/skins/gold-ak.webp' },
+    { id: 'carbon-ak', name: 'CARBON AK47', sub: 'RARE · VYPR-7', price: 80, img: 'art/skins/carbon-ak.webp' },
+    { id: 'magma-ak', name: 'MAGMA AK47', sub: 'LEGENDARY · VYPR-7', price: 240, img: 'art/skins/magma-ak.webp' },
+    { id: 'tiger-m4', name: 'TIGER M4A1', sub: 'RARE · CARBINE-9', price: 90, img: 'art/skins/tiger-m4.webp' },
   ],
   op: [
     { id: 'vireo', name: 'VIREO', sub: 'SKIRMISHER', price: 400, img: 'art/characters/character-vireo.jpg' },
@@ -49,8 +49,8 @@ const CATALOG = {
   ],
   dance: [],   // filled from available clips, 200 each
   pet: [
-    { id: 'leminha', name: 'LEMINHA', sub: 'Lobby companion', price: 300, img: 'art/pets/leminha.png' },
-    { id: 'puppy', name: 'PUPPY', sub: 'Lobby companion', price: 300, img: 'art/pets/puppy.png' },
+    { id: 'leminha', name: 'LEMINHA', sub: 'Lobby companion', price: 300, img: 'art/pets/leminha.webp' },
+    { id: 'puppy', name: 'PUPPY', sub: 'Lobby companion', price: 300, img: 'art/pets/puppy.webp' },
   ],
   car: [
     { id: 'corvette', name: 'CORVETTE', sub: 'Drivable on Friend Island', price: 800, img: 'art/cars/car-corvette.jpg' },
@@ -226,7 +226,7 @@ export const ui = {
       if (!items.length) { box.insertAdjacentHTML('beforeend', '<p style="color:#9ca3af;font-size:13px">You own everything here. Nice.</p>'); return; }
       cardGrid(box, items.map(it => ({
         img: it.img, title: it.name, sub: it.sub,
-        tag: `<span class="buyprice">🪙 ${it.price}</span>`,
+        tag: `<span class="buyprice"><img class="coinic" src="art/icons/coin.png" alt=""> ${it.price}</span>`,
         onPick: () => buyItem(kind, it, sel, actions, () => this.openPanel('shop', sel, actions, sec)),
       })));
     };
@@ -235,7 +235,7 @@ export const ui = {
       const secs = sections[key];
       const sec = section && secs.includes(section) ? section : secs[0];
       sheet(key === 'backpack' ? 'BACKPACK — YOUR STUFF' : 'SHOP — SPEND COINS', (box) => {
-        box.insertAdjacentHTML('beforeend', `<p style="color:#fbbf24;font-size:12px;font-weight:800;margin-bottom:10px">🪙 ${wallet.coins} COINS</p>`);
+        box.insertAdjacentHTML('beforeend', `<p style="color:#fbbf24;font-size:12px;font-weight:800;margin-bottom:10px"><img class="coinic" src="art/icons/coin.png" alt=""> ${wallet.coins} COINS</p>`);
         tabs(box, secs, sec, (n) => this.openPanel(key, sel, actions, n));
         if (key === 'backpack') renderBackpack(box, sec); else renderShop(box, sec);
       });

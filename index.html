@@ -30,6 +30,12 @@
   .prof .cur{ border-left:1px solid #263041; padding-left:10px; font-size:11px; color:#fbbf24; font-weight:800; white-space:nowrap; }
   .sidecol{ position:absolute; top:50%; transform:translateY(-50%); display:flex; flex-direction:column; gap:10px; }
   .sidecol.left{ left:16px; } .sidecol.right{ right:16px; }
+
+  .lbtn .ic img{ width:20px; height:20px; vertical-align:-4px; }
+  .avatar img{ width:100%; height:100%; object-fit:cover; border-radius:8px; }
+  .cur img{ width:17px; height:17px; vertical-align:-3px; }
+  #gearbtn img{ width:22px; height:22px; vertical-align:middle; }
+  .coinic, .card img.coinic{ width:15px; height:15px; vertical-align:-2px; }
   .lbtn{ display:flex; align-items:center; gap:9px; background:rgba(8,12,20,.72); border:1px solid #263041; color:#e5e7eb; border-radius:11px; padding:10px 14px; font-weight:800; font-size:11px; letter-spacing:1.5px; cursor:pointer; min-width:118px; }
   .lbtn .ic{ font-size:15px; width:20px; text-align:center; }
   .lbtn:hover{ border-color:var(--accent); }
@@ -137,24 +143,24 @@
 <div id="menu" class="overlay" style="display:none">
   <div class="lgo">IRON<span>HOWL</span><small>FROSTLINE ARENA · SEASON 01</small></div>
   <div class="prof">
-    <div class="avatar">🐺</div>
+    <div class="avatar"><img src="art/icons/wolf.png" alt=""></div>
     <div><b>HOWL</b><small>LVL 1</small></div>
-    <div class="cur">🪙 <span id="coins">0</span></div>
+    <div class="cur"><img src="art/icons/coin.png" alt=""> <span id="coins">0</span></div>
   </div>
   <div class="sidecol left">
-    <button class="lbtn" data-panel="backpack"><span class="ic">🎒</span>BACKPACK</button>
-    <button class="lbtn" data-panel="shop"><span class="ic">🛍️</span>SHOP</button>
+    <button class="lbtn" data-panel="backpack"><span class="ic"><img src="art/icons/backpack.png" alt=""></span>BACKPACK</button>
+    <button class="lbtn" data-panel="shop"><span class="ic"><img src="art/icons/shop.png" alt=""></span>SHOP</button>
   </div>
   <div class="sidecol right">
-    <button class="lbtn" data-panel="friends"><span class="ic">👥</span>FRIENDS</button>
-    <button class="lbtn" data-panel="chat"><span class="ic">💬</span>CHAT</button>
+    <button class="lbtn" data-panel="friends"><span class="ic"><img src="art/icons/friends.png" alt=""></span>FRIENDS</button>
+    <button class="lbtn" data-panel="chat"><span class="ic"><img src="art/icons/chat.png" alt=""></span>CHAT</button>
   </div>
   <div class="opname"><b id="opname">HOWL</b><small id="oprole">FROSTLINE VANGUARD</small></div>
   <div class="launchbox">
-    <button id="modecard"><img id="modeimg" src="art/card-frostline.png" alt=""><span><b>CASUAL</b><small id="modename">IRONCLASH · 2v2</small></span><span class="chev">▲</span></button>
+    <button id="modecard"><img id="modeimg" src="art/card-frostline.jpg" alt=""><span><b>CASUAL</b><small id="modename">IRONCLASH · 2v2</small></span><span class="chev">▲</span></button>
     <button id="playbtn">START ▶</button>
   </div>
-  <button id="gearbtn">⚙️</button>
+  <button id="gearbtn"><img src="art/icons/gear.png" alt=""></button>
 </div>
 
 <div id="sheet" class="sheet"><div class="box" id="sheetbox"></div></div>
