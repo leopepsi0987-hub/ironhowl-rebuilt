@@ -4,12 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>IRONHOWL · FX TEST</title>
+<link rel="icon" href="data:,">
 <style>
   *{ margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html,body{ width:100%; height:100%; overflow:hidden; background:#0b0f14; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; color:#e5e7eb; touch-action:none; overscroll-behavior:none; }
   #game{ position:fixed; inset:0; width:100%; height:100%; display:block; }
   .hud{ position:fixed; z-index:10; user-select:none; }
   #brand{ top:max(10px, env(safe-area-inset-top)); left:14px; font-weight:900; letter-spacing:2px; font-size:15px; text-shadow:0 2px 8px #000; }
+  #brand{ flex-direction:column; }
   #brand span{ color:#7dd3fc; } #brand small{ display:block; font-size:9px; letter-spacing:3px; color:#9ca3af; font-weight:700; }
   #loading{ position:fixed; inset:0; z-index:60; background:#0b0f14; display:flex; flex-direction:column; align-items:center; justify-content:center; }
   #loading h1{ font-size:34px; letter-spacing:2px; font-weight:900; } #loading h1 span{ color:#7dd3fc; }
@@ -22,8 +24,10 @@
   .btn:active{ transform:scale(.93); }
   #fire{ right:22px; bottom:max(20px, env(safe-area-inset-bottom)); width:86px; height:86px; font-size:13px; background:radial-gradient(circle at 35% 30%, rgba(248,113,113,.85), rgba(127,29,29,.85)); }
   #power{ right:120px; bottom:max(34px, calc(env(safe-area-inset-bottom) + 14px)); width:66px; height:66px; font-size:10px; background:radial-gradient(circle at 35% 30%, rgba(251,146,60,.85), rgba(124,45,18,.85)); }
-  #flames{ right:34px; bottom:calc(max(20px, env(safe-area-inset-bottom)) + 100px); width:56px; height:56px; font-size:9px; background:radial-gradient(circle at 35% 30%, rgba(251,191,36,.8), rgba(120,53,15,.8)); }
-  #flames.on{ outline:2px solid #fbbf24; }
+  #flames{ right:34px; bottom:calc(max(20px, env(safe-area-inset-bottom)) + 100px); width:56px; height:56px; font-size:9px; background:radial-gradient(circle at 35% 30%, rgba(175,48,67,.92), rgba(40,12,22,.92)); }
+  #flames.on{ outline:2px solid #ff6278; }
+  #inspect{ right:103px; bottom:calc(max(20px, env(safe-area-inset-bottom)) + 110px); padding:10px 12px; font-size:9px; border-radius:10px; background:#28303c; }
+  #inspect.on{ border-color:#ff6278; }
   #charge{ left:50%; top:62%; transform:translateX(-50%); width:150px; height:8px; border-radius:4px; background:rgba(0,0,0,.5); border:1px solid rgba(251,146,60,.5); display:none; overflow:hidden; }
   #charge>div{ height:100%; width:0%; background:linear-gradient(90deg,#fbbf24,#ef4444); }
 </style>
@@ -40,16 +44,18 @@
 <body>
 <canvas id="game"></canvas>
 <div id="loading"><h1>IRON<span>HOWL</span></h1><div id="loadbar"><div></div></div><small style="margin-top:10px;color:#64748b;letter-spacing:2px">FX TEST RANGE</small></div>
-<div id="brand" class="hud" style="display:none">FX <span>RANGE</span><small>CHARGE · BURST · GUN FLAMES</small></div>
+<div id="brand" class="hud" style="display:none"><div>FX <span>RANGE</span></div><small>CHARGE · BURST · GUN FLAMES</small></div>
 <div id="tip" class="hud" style="display:none">drag right side = camera<br>stick = run</div>
 <div id="stick" class="hud" style="display:none"><div id="nub"></div></div>
 <div id="fire" class="btn" style="display:none">FIRE</div>
 <div id="power" class="btn" style="display:none">POWER</div>
 <div id="flames" class="btn" style="display:none">GUN<br>FLAMES</div>
+<button id="inspect" class="btn" style="display:none" type="button" aria-pressed="false">INSPECT</button>
 <div id="charge" class="hud"><div></div></div>
 
 <script type="module">
 import * as THREE from 'three';
+import { finishFrostWall, finishCinderSkin, makeCinderCurl } from './src/range-visuals.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
@@ -65,6 +71,8 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9db8ce);
 scene.fog = new THREE.Fog(0x9db8ce, 40, 140);
 const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.05, 300);
+const inspectFill = new THREE.PointLight(0xe2e9ff, 0, 4, 2);
+scene.add(inspectFill);
 
 scene.add(new THREE.HemisphereLight(0xdfefff, 0x4a5568, 1.5));
 const sun = new THREE.DirectionalLight(0xfff2df, 2.0);
@@ -87,7 +95,8 @@ const gl = new GLTFLoader().setKTX2Loader(ktx2).setMeshoptDecoder(MeshoptDecoder
 const load = (u) => new Promise((res, rej) => gl.load(u, res, undefined, rej));
 const bar = document.querySelector('#loadbar>div');
 
-let char, mixer, actions = {}, current = null, gun, wall;
+let char, mixer, actions = {}, current = null, gun, wall, curl, wallModelLoaded = false;
+let inspect = false; const gunFocus = new THREE.Vector3();
 const P = { pos: new THREE.Vector3(0, 0, -3), yaw: 0, camYaw: 0.3, camPitch: -0.16, speed: 4.4 };
 
 function playAnim(name, fade = 0.16, once = false) {
@@ -107,18 +116,18 @@ async function boot() {
   const tick = () => { bar.style.width = (++done / steps * 100) + '%'; };
   const bodyG = await load('models/operative-body.glb'); tick();
   const animsG = await load('models/operative-anims.glb'); tick();
-  const gunG = await load('models/weapons/ak47.glb');
-  load('models/frost_wall.glb').then(w => {
-    wall = w.scene;
-    wall.position.set(0, 0, 7);
-    wall.scale.setScalar(1.6);
-    scene.add(wall);
-  }).catch(() => {
-    wall = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.4, 0.4),
-      new THREE.MeshPhysicalMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.55, roughness: 0.15 }));
-    wall.position.set(0, 1.2, 7);
-    scene.add(wall);
-  });
+  const [gunG, wear, iceModel] = await Promise.all([
+    load('models/weapons/ak47.glb'),
+    new THREE.TextureLoader().loadAsync('art/range/cinder-steel.webp'),
+    load('models/frost_wall.glb').then(g => { wallModelLoaded = true; return g.scene; }).catch(err => {
+      console.warn('Frost wall model unavailable, using textured placeholder:', err);
+      const block = new THREE.Mesh(new THREE.BoxGeometry(3.6, 2.5, .9));
+      const fallback = new THREE.Group(); fallback.add(block); return fallback;
+    }),
+  ]);
+  wall = finishFrostWall(iceModel, renderer.capabilities.getMaxAnisotropy());
+  wall.position.set(0, 0, 7);
+  scene.add(wall);
   tick();
 
   const obj = skClone(bodyG.scene);
@@ -136,7 +145,9 @@ async function boot() {
 
   // AK with the original game's tuned hand fit
   gun = gunG.scene;
-  gun.traverse(n => { if (n.isMesh) n.frustumCulled = false; });
+  finishCinderSkin(gun, wear);
+  new THREE.Box3().setFromObject(gun, true).getCenter(gunFocus);
+  curl = makeCinderCurl(gun);
   const hand = obj.getObjectByName('RightHand');
   if (hand) {
     gun.position.set(.967, 25, 3.796);
@@ -147,7 +158,7 @@ async function boot() {
   playAnim('rifle_aiming_idle');
 
   for (const id of ['loading']) document.getElementById(id).style.display = 'none';
-  for (const id of ['brand', 'tip', 'stick', 'fire', 'power', 'flames']) document.getElementById(id).style.display = 'flex';
+  for (const id of ['brand', 'tip', 'stick', 'fire', 'power', 'flames', 'inspect']) document.getElementById(id).style.display = 'flex';
   requestAnimationFrame(loop);
 }
 
@@ -194,7 +205,6 @@ function emitter(max, size, color) {
     }
   };
 }
-const gunFlames = emitter(90, 0.34, 0xffa040);
 const chargeFx = emitter(120, 0.3, 0xffc966);
 const burstFx = emitter(260, 0.55, 0xff7733);
 
@@ -298,7 +308,7 @@ addEventListener('touchstart', e => {
 }, { passive: true });
 // mouse fallback (desktop)
 let mDown = false;
-addEventListener('mousedown', e => { if (e.clientX > innerWidth * 0.45) { mDown = true; camT.x = e.clientX; camT.y = e.clientY; } });
+addEventListener('mousedown', e => { if (e.clientX > innerWidth * 0.45 && !e.target.closest('.btn')) { mDown = true; camT.x = e.clientX; camT.y = e.clientY; } });
 addEventListener('mousemove', e => { if (mDown) { P.camYaw += (e.clientX - camT.x) * 0.006; P.camPitch = Math.max(-0.6, Math.min(0.5, P.camPitch + (e.clientY - camT.y) * 0.004)); camT.x = e.clientX; camT.y = e.clientY; } });
 addEventListener('mouseup', () => mDown = false);
 addEventListener('keydown', e => { keys.add(e.code); if (e.code === 'KeyF') fire(); if (e.code === 'KeyQ') startCharge(); });
@@ -317,6 +327,14 @@ function toggleFlames() {
   document.getElementById('flames').classList.toggle('on', F.flamesOn);
 }
 
+document.getElementById('inspect').addEventListener('click', e => {
+  inspect = !inspect;
+  e.currentTarget.classList.toggle('on', inspect);
+  e.currentTarget.setAttribute('aria-pressed', String(inspect));
+  e.currentTarget.textContent = inspect ? 'BACK' : 'INSPECT';
+});
+const inspectTarget = new THREE.Vector3(), inspectEye = new THREE.Vector3();
+let testCamera = null;
 // ---------- frame ----------
 const clock = new THREE.Clock();
 function frame(dt) {
@@ -373,19 +391,23 @@ function frame(dt) {
     powerLight.position.copy(P.pos).y += 1.4;
     if (F.burst <= 0) { powerLight.intensity = 0; playAnim('rifle_aiming_idle', 0.2); }
   }
-  if (F.flamesOn && gun) {
-    const m = muzzlePos();
-    for (let i = 0; i < 2; i++)
-      gunFlames.spawn(m.clone().add(new THREE.Vector3((Math.random() - .5) * .12, (Math.random() - .5) * .12, (Math.random() - .5) * .12)),
-        new THREE.Vector3((Math.random() - .5) * .5, 0.9 + Math.random() * .7, (Math.random() - .5) * .5), 0.45);
-  }
-  gunFlames.update(dt); chargeFx.update(dt); burstFx.update(dt);
+  curl?.update(dt, F.flamesOn);
+  chargeFx.update(dt); burstFx.update(dt);
   for (let i = tracers.length - 1; i >= 0; i--) {
     tracers[i].t -= dt;
     tracers[i].l.material.opacity = Math.max(0, tracers[i].t / 0.09);
     if (tracers[i].t <= 0) { scene.remove(tracers[i].l); tracers.splice(i, 1); }
   }
   if (mixer) mixer.update(dt);
+  inspectFill.intensity = inspect ? .95 : 0;
+  if (inspect && gun) {
+    gun.localToWorld(inspectTarget.copy(gunFocus));
+    gun.localToWorld(inspectEye.copy(gunFocus).add(new THREE.Vector3(.82,.27,-.12)));
+    camera.position.copy(inspectEye);
+    inspectFill.position.copy(inspectEye).y += .25;
+    camera.lookAt(inspectTarget);
+  }
+  if (testCamera) { camera.position.fromArray(testCamera[0]); camera.lookAt(...testCamera[1]); }
 }
 
 function loop() {
@@ -407,7 +429,8 @@ window.__T = {
   fire, startCharge, toggleFlames, powerBurst,
   update: frame,
   render: () => renderer.render(scene, camera),
-  state: () => ({ flames: F.flamesOn, charging: F.charging, burst: F.burst, loaded: !!char }),
+  state: () => ({ flames: F.flamesOn, charging: F.charging, burst: F.burst, loaded: !!char, wallModelLoaded, attached: curl?.ribbon.parent === gun, inspect }),
+  setCamera: (eye, target) => { testCamera = eye ? [eye, target] : null; },
   setMove: (x, y) => { move.x = x; move.y = y; },
 };
 
