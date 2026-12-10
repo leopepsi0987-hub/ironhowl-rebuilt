@@ -91,6 +91,10 @@ export const OPERATIVES = [
   { id: 'nyx',   name: 'NYX',   role: 'NIGHT RECON' },
   { id: 'onyx',  name: 'ONYX',  role: 'HEAVY BREACH' },
   { id: 'vireo', name: 'VIREO', role: 'SKIRMISHER' },
+  // recolor variants of HOWL (same rig, tinted kit)
+  { id: 'body_arctic',  name: 'ARCTIC HOWL',  role: 'FROSTLINE VANGUARD', src: 'body', cloth: 0xb8c4cf },
+  { id: 'body_crimson', name: 'CRIMSON HOWL', role: 'FROSTLINE VANGUARD', src: 'body', cloth: 0x8c2f2f },
+  { id: 'body_sahara',  name: 'SAHARA HOWL',  role: 'FROSTLINE VANGUARD', src: 'body', cloth: 0x9a7b45 },
 ];
 
 export const BOT_NAMES = { blue: ['ASHWOLF', 'FROSTPAW', 'ICEFANG'], red: ['RAZORFANG', 'COLDSNAP', 'DUSKHOWL', 'GRIMJAW'] };

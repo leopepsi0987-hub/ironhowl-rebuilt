@@ -2,14 +2,15 @@
 import * as THREE from 'three';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 import { A, playSound } from './assets.js';
-import { MOVE } from './config.js';
+import { MOVE, OPERATIVES } from './config.js';
 import { groundAt, rayHit, world } from './world.js';
 
 const tmpDir = new THREE.Vector3();
 const tmpO = new THREE.Vector3();
 
 export function makeCharacter(opId) {
-  const src = A.gltf[opId] || A.gltf.body;
+  const op = OPERATIVES.find(o => o.id === opId);
+  const src = A.gltf[opId] || (op && op.src && A.gltf[op.src]) || A.gltf.body;
   const obj = skClone(src.scene);
   obj.traverse((n) => {
     if (n.isMesh) {
@@ -18,6 +19,11 @@ export function makeCharacter(opId) {
       if (n.material && n.material.name === 'Ch06_body') {
         n.material = n.material.clone();
         n.material.color.set(0x9e6b45);
+      }
+      // recolor variants tint the kit (hoodie/pants/shoes material)
+      if (op && op.cloth && n.material && n.material.name === 'Ch06_body1') {
+        n.material = n.material.clone();
+        n.material.color.set(op.cloth);
       }
     }
   });

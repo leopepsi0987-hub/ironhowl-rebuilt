@@ -46,6 +46,9 @@ const CATALOG = {
     { id: 'lumen', name: 'LUMEN', sub: 'WALL WARDEN', price: 500, img: 'art/characters/character-lumen.jpg' },
     { id: 'nyx', name: 'NYX', sub: 'NIGHT RECON', price: 600, img: 'art/characters/character-nyx.jpg' },
     { id: 'onyx', name: 'ONYX', sub: 'HEAVY BREACH', price: 600, img: 'art/characters/character-onyx.jpg' },
+    { id: 'body_arctic', name: 'ARCTIC HOWL', sub: 'HOWL VARIANT', price: 250, img: 'art/characters/character-arctic.jpg' },
+    { id: 'body_crimson', name: 'CRIMSON HOWL', sub: 'HOWL VARIANT', price: 250, img: 'art/characters/character-crimson.jpg' },
+    { id: 'body_sahara', name: 'SAHARA HOWL', sub: 'HOWL VARIANT', price: 250, img: 'art/characters/character-sahara.jpg' },
   ],
   dance: [],   // filled from available clips, 200 each
   pet: [
@@ -185,7 +188,7 @@ export const ui = {
   },
 
   openPanel(key, sel, actions, section) {
-    const OP_ART = { body: 'howl', ember: 'ember', lumen: 'lumen', nyx: 'nyx', onyx: 'onyx', vireo: 'vireo' };
+    const OP_ART = { body: 'howl', ember: 'ember', lumen: 'lumen', nyx: 'nyx', onyx: 'onyx', vireo: 'vireo', body_arctic: 'arctic', body_crimson: 'crimson', body_sahara: 'sahara' };
 
     const sections = {
       backpack: ['CHARACTERS', 'WEAPONS', 'DANCES', 'PETS', 'CARS', 'SKINS'],

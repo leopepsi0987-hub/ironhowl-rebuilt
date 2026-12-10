@@ -95,6 +95,9 @@
   "models/cars/corvette.glb": 2252000,
   "models/cars/gtr.glb": 1016348,
   "models/cars/monster.glb": 8687464,
-  "models/cars/truck70.glb": 1603184
+  "models/cars/truck70.glb": 1603184,
+  "art/characters/character-arctic.jpg": 60650,
+  "art/characters/character-crimson.jpg": 61641,
+  "art/characters/character-sahara.jpg": 60911
  }
 }

@@ -579,8 +579,12 @@ const DEFS_PET_OK = (k) => PET_KEYS.has(k);
     get dances() { return A.danceClips.map(c => c.name); },
     onOp: async () => {
       if (G.sel.op !== 'body' && !isLoaded(G.sel.op)) {
-        const ok = await ensureKeys([G.sel.op], { title: G.sel.op.toUpperCase() + ' · CHARACTER' });
-        if (!ok) { G.sel.op = lastOp; ui.buildLobby(G.sel, lobbyActions); return; }
+        const opDef = OPERATIVES.find(o => o.id === G.sel.op);
+        const needKey = opDef && opDef.src ? opDef.src : G.sel.op;   // recolor variants reuse the base GLB
+        if (needKey !== 'body' || !opDef) {
+          const ok = await ensureKeys([needKey], { title: (opDef ? opDef.name : G.sel.op.toUpperCase()) + ' · CHARACTER' });
+          if (!ok) { G.sel.op = lastOp; ui.buildLobby(G.sel, lobbyActions); return; }
+        }
       }
       lastOp = G.sel.op; saveSel(); if (G.state === 'menu') menuScene();
     },
