@@ -85,58 +85,135 @@ export function finishCinderSkin(gun, wear) {
   });
 }
 
-// A single two-sided strip in the model's coordinate space. Only the strip moves;
-// it inherits every motion of the game model instead of leaving world-space particles.
-export function makeCinderCurl(gun) {
+// The snake is one animated strip in the model's coordinate space, plus a head
+// mesh riding the end of the same path. Everything inherits the model's motion.
+export function makeCinderCurl(gun, camera) {
   const box = new THREE.Box3().setFromObject(gun, true);
   const c = box.getCenter(new THREE.Vector3()), d = box.getSize(new THREE.Vector3());
-  const count = 96, vertices = new Float32Array((count + 1) * 6), uv = [], index = [];
-  for (let i = 0; i <= count; i++) {
-    uv.push(i / count, 0, i / count, 1);
-    if (i < count) { const j = 2 * i; index.push(j,j+1,j+2,j+1,j+3,j+2); }
-  }
-  const geo = new THREE.BufferGeometry();
-  const pos = new THREE.BufferAttribute(vertices, 3).setUsage(THREE.DynamicDrawUsage);
-  geo.setAttribute('position',pos); geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2)); geo.setIndex(index);
-  const uniforms = { time: { value: 0 } };
-  const mat = new THREE.ShaderMaterial({
-    uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-    vertexShader: `varying vec2 vRibbon;
-      void main(){vRibbon=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `varying vec2 vRibbon; uniform float time;
-      void main(){
-        float x=vRibbon.x, y=vRibbon.y;
-        float wave=.5+.5*sin(x*117.-time*13.+.6*sin(x*243.+time*8.));
-        float tongue=pow(wave,3.2);
-        float edge=.57+.36*tongue+.055*sin(x*311.-time*19.);
-        float shape=smoothstep(.04,.2,y)*(1.-smoothstep(edge-.20,edge,y));
-        float ends=smoothstep(.0,.09,x)*(1.-smoothstep(.9,1.,x));
-        float heat=(1.-smoothstep(.25,.73,y))*(.72+.28*wave);
-        vec3 col=mix(vec3(.029,.001,.009),vec3(.88,.039,.063),heat);
-        gl_FragColor=vec4(col, ends*shape*(.57+.37*wave));
-        #include <colorspace_fragment>
-      }`,
-  });
-  const ribbon = new THREE.Mesh(geo, mat);
-  ribbon.name = 'Cinder curl'; ribbon.visible = false; ribbon.frustumCulled = false;
-  gun.add(ribbon);
-  let t = 0;
-  return { ribbon, update(dt, visible) {
-    ribbon.visible = visible;
-    if (!visible) return;
-    t += dt; uniforms.time.value = t;
-    for (let i = 0; i <= count; i++) {
-      const u = i / count, a = u * Math.PI * 4.65 - t * 2.8;
-      const taper = THREE.MathUtils.smoothstep(u, .52, .85);
-      const xRad = d.x * (.69 - .23 * taper);
-      const yRad = d.y * (.25 - .10 * taper);
-      const wobble = 1 + .12 * Math.sin(u * 34 - t * 5.5);
-      const cy = c.y + d.y * (.26 + .035 * Math.sin(u * 5));
-      const s = .18 + .45 * (.5 + .5 * Math.sin(u * 27 - t * 5)) ** 3;
-      const z = c.z + d.z * (-.35 + .74 * u);
-      pos.setXYZ(i*2, c.x + Math.cos(a)*xRad*wobble, cy + Math.sin(a)*yRad*wobble, z);
-      pos.setXYZ(i*2+1, c.x + Math.cos(a)*xRad*(wobble+s), cy + Math.sin(a)*yRad*(wobble+s), z + d.z*.018);
+  const len = Math.max(d.x, d.y, d.z);
+
+  // snake path: coils around the barrel, tail at u=0, head at u=1
+  const T = { v: 0 };
+  function pathPoint(u, t, out, radial) {
+    const a = u * Math.PI * 4.65 - t * 2.8;
+    const taper = THREE.MathUtils.smoothstep(u, .52, .85);
+    const xRad = len * .062;
+    const yRad = len * .052;
+    const wobble = 1 + .05 * Math.sin(u * 34 - t * 5.5);
+    out.set(
+      c.x + Math.cos(a) * xRad * wobble,
+      c.y + d.y * (.26 + .035 * Math.sin(u * 5)) + Math.sin(a) * yRad * wobble,
+      c.z + d.z * (-.35 + .74 * u)
+    );
+    // leave the coil near the end and run straight to the muzzle, so the head
+    // seats at the barrel tip facing forward instead of swinging on the coil arc
+    const k = THREE.MathUtils.smoothstep(u, .78, 1) ** 2;
+    if (k > 0) {
+      out.x = THREE.MathUtils.lerp(out.x, c.x + d.x * .05, k);
+      out.y = THREE.MathUtils.lerp(out.y, c.y + d.y * .30, k);
+      out.z = THREE.MathUtils.lerp(out.z, c.z + d.z * .58, k);
     }
-    pos.needsUpdate = true;
+    if (radial) radial.set(Math.cos(a), Math.sin(a), 0).normalize();
+    return out;
+  }
+
+  const count = 96;
+  function buildStrip(opacityScale, additive) {
+    const vertices = new Float32Array((count + 1) * 6), uv = [], index = [];
+    for (let i = 0; i <= count; i++) {
+      uv.push(i / count, 0, i / count, 1);
+      if (i < count) { const j = 2 * i; index.push(j, j + 1, j + 2, j + 1, j + 3, j + 2); }
+    }
+    const geo = new THREE.BufferGeometry();
+    const pos = new THREE.BufferAttribute(vertices, 3).setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('position', pos);
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(index);
+    const uniforms = { time: { value: 0 } };
+    const mat = new THREE.ShaderMaterial({
+      uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+      vertexShader: `varying vec2 vRibbon;
+        void main(){vRibbon=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader: `varying vec2 vRibbon; uniform float time;
+        void main(){
+          float x=vRibbon.x, y=vRibbon.y;
+          float wave=.5+.5*sin(x*34.-time*9.);
+          float shape=smoothstep(.0,.10,y)*(1.-smoothstep(.90,1.,y));
+          float ends=smoothstep(.0,.04,x)*(1.-smoothstep(.94,1.,x));
+          float heat=(1.-smoothstep(.12,.55,y))*(.78+.22*wave);
+          // near-black body into deep crimson glow
+          vec3 col=mix(vec3(.022,.002,.008),vec3(.42,.004,.060),heat);
+          float alpha=ends*shape*(.90+.10*wave);
+          ${additive
+            ? 'gl_FragColor=vec4(col*alpha*' + opacityScale.toFixed(2) + ', alpha*.12);'
+            : 'gl_FragColor=vec4(col, alpha*' + opacityScale.toFixed(2) + ');'}
+          #include <colorspace_fragment>
+        }`,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.visible = false; mesh.frustumCulled = false;
+    gun.add(mesh);
+    return { mesh, pos, uniforms };
+  }
+  const body = buildStrip(1.0, false);
+  const halo = buildStrip(1.0, true);
+
+  // head: flattened wedge with a forked tongue hint and glowing eyes
+  const head = new THREE.Group();
+  const skullMat = new THREE.MeshStandardMaterial({
+    color: 0x1a0508, roughness: .5, metalness: .1,
+    emissive: 0x9a0522, emissiveIntensity: .8,
+  });
+  const skull = new THREE.Mesh(new THREE.ConeGeometry(len * .06, len * .19, 7), skullMat);
+  skull.geometry.rotateX(Math.PI / 2);            // point along +Z
+  skull.scale.set(1.15, .62, 1);                  // flatten top-down like a viper head
+  head.add(skull);
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff1838 });
+  for (const sx of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(len * .013, 8, 6), eyeMat);
+    eye.position.set(sx * len * .036, len * .018, len * .05);
+    head.add(eye);
+  }
+  const glow = new THREE.PointLight(0xa4031f, 0, len * 2.6, 1.8);
+  head.add(glow);
+  head.visible = false;
+  gun.add(head);
+
+  const P0 = new THREE.Vector3(), P1 = new THREE.Vector3(), P2 = new THREE.Vector3(), R = new THREE.Vector3(), F = new THREE.Vector3(), CAM = new THREE.Vector3(), W = new THREE.Vector3();
+  let t = 0;
+  return { ribbon: body.mesh, update(dt, visible) {
+    body.mesh.visible = halo.mesh.visible = head.visible = visible;
+    if (!visible) { glow.intensity = 0; return; }
+    t += dt;
+    body.uniforms.time.value = halo.uniforms.time.value = t;
+    const du = 1 / count;
+    gun.worldToLocal(CAM.copy(camera.position));
+    for (let i = 0; i <= count; i++) {
+      const u = i / count;
+      pathPoint(u, t, P0, R);
+      pathPoint(Math.min(u + du, 1), t, P1);
+      pathPoint(Math.max(u - du, 0), t, P2);
+      F.subVectors(P1, P2).normalize();               // tangent along the body
+      W.subVectors(CAM, P0).cross(F);                 // face the camera: reads as a round body
+      if (W.lengthSq() < 1e-8) W.copy(R); else W.normalize();
+      // body thickness: thin tail, full mid-body, tucking under the head
+      const thick = len * .13 * (0.22 + 0.78 * THREE.MathUtils.smoothstep(u, .02, .25))
+        * (1 - .5 * THREE.MathUtils.smoothstep(u, .86, 1));
+      const breathe = .92 + .16 * (.5 + .5 * Math.sin(u * 27 - t * 5));
+      const w = thick * breathe * .5;
+      body.pos.setXYZ(i * 2, P0.x - W.x * w, P0.y - W.y * w, P0.z - W.z * w);
+      body.pos.setXYZ(i * 2 + 1, P0.x + W.x * w, P0.y + W.y * w, P0.z + W.z * w);
+      const wh = w * 1.55;
+      halo.pos.setXYZ(i * 2, P0.x - W.x * wh, P0.y - W.y * wh, P0.z - W.z * wh);
+      halo.pos.setXYZ(i * 2 + 1, P0.x + W.x * wh, P0.y + W.y * wh, P0.z + W.z * wh);
+    }
+    body.pos.needsUpdate = halo.pos.needsUpdate = true;
+    // head rides the path end, facing along the direction of travel
+    pathPoint(1, t, P0); pathPoint(.965, t, P1);
+    F.subVectors(P0, P1).normalize();
+    head.position.copy(P0).addScaledVector(F, len * .018);
+    head.lookAt(head.position.clone().add(F));
+    glow.intensity = len * (5.5 + 2.5 * Math.sin(t * 6.5));
   } };
 }

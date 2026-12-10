@@ -147,7 +147,7 @@ async function boot() {
   gun = gunG.scene;
   finishCinderSkin(gun, wear);
   new THREE.Box3().setFromObject(gun, true).getCenter(gunFocus);
-  curl = makeCinderCurl(gun);
+  curl = makeCinderCurl(gun, camera);
   const hand = obj.getObjectByName('RightHand');
   if (hand) {
     gun.position.set(.967, 25, 3.796);
