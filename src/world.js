@@ -156,8 +156,9 @@ export function brSpawnPoints(n) {
     tries++;
     const x = ARENA.x0 + Math.random() * (ARENA.x1 - ARENA.x0);
     const z = ARENA.z0 + Math.random() * (ARENA.z1 - ARENA.z0);
-    const y = groundAt(x, z, c.y + 60, 300);
-    if (y === null || Math.abs(y - c.y) > 10) continue;
+    const y = groundAt(x, z, cfg.land ? 120 : c.y + 60, cfg.land ? 260 : 300);
+    if (y === null) continue;
+    if (cfg.land ? (y < cfg.land[0] || y > cfg.land[1]) : Math.abs(y - c.y) > 10) continue;
     if (pts.some(p => (p.x - x) * (p.x - x) + (p.z - z) * (p.z - z) < 18 * 18)) continue;
     pts.push(new THREE.Vector3(x, y, z));
   }

@@ -38,7 +38,7 @@ export const VARENA = { x0: -400, x1: 400, z0: -400, z1: 400 };
 export const MAPS = {
   frostline: { mapKey: 'map', colKey: 'collision', arena: ARENA, sky: 0x9ab8d4, fog: [50, 200], camFar: 400 },
   friend:    { mapKey: 'friend', colKey: 'friendcol', arena: { x0: -300, x1: 300, z0: -300, z1: 300 }, sky: 0x9fd0e8, fog: [150, 900], camFar: 1200 },
-  verdant:   { mapKey: 'verdant', colKey: 'verdantcol', arena: VARENA, sky: 0x9fcdb8, fog: [100, 700], camFar: 900 },
+  verdant:   { mapKey: 'verdant', colKey: 'verdantcol', arena: VARENA, land: [4.5, 60], sky: 0x9fcdb8, fog: [100, 700], camFar: 900 },
 };
 
 // mode / interval / cycle / pellets / spread(rad) / recoil / zoom / sound — from the original weapon table,
