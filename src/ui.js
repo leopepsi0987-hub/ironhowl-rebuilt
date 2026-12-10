@@ -255,7 +255,11 @@ export const ui = {
       sheet(key === 'backpack' ? 'BACKPACK — YOUR STUFF' : 'SHOP — SPEND COINS', (box) => {
         box.insertAdjacentHTML('beforeend', `<p style="color:#fbbf24;font-size:12px;font-weight:800;margin-bottom:10px"><img class="coinic" src="art/icons/coin.png" alt=""> ${wallet.coins} COINS</p>`);
         tabs(box, secs, sec, (n) => this.openPanel(key, sel, actions, n));
-        if (key === 'backpack') renderBackpack(box, sec); else renderShop(box, sec);
+        if (sec === 'DANCES' && !actions.dances.length && actions.ensureDances) {
+          // dance clips stream in on first visit, like every other asset pack
+          box.insertAdjacentHTML('beforeend', '<p style="color:#9ca3af;font-size:13px">loading dance pack…</p>');
+          actions.ensureDances().then(ok => { if (ok) this.openPanel(key, sel, actions, 'DANCES'); });
+        } else if (key === 'backpack') renderBackpack(box, sec); else renderShop(box, sec);
       });
       return;
     }

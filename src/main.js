@@ -599,6 +599,10 @@ const DEFS_PET_OK = (k) => PET_KEYS.has(k);
   let lastOp = G.sel.op, lastWep = G.sel.wep, lastPet = G.sel.pet;
   const lobbyActions = {
     get dances() { return A.danceClips.map(c => c.name); },
+    ensureDances: async () => {
+      if (isLoaded('dances')) return true;
+      return await ensureKeys(['dances'], { title: 'DANCE PACK' });
+    },
     onOp: async () => {
       if (G.sel.op !== 'body' && !isLoaded(G.sel.op)) {
         const opDef = OPERATIVES.find(o => o.id === G.sel.op);
