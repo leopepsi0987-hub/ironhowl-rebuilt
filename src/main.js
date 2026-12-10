@@ -105,6 +105,8 @@ function spawnFighters() {
     const spots = brSpawnPoints(mode.red + 1);
     p.pos.copy(spots[0]);
     p.mover.pos.copy(spots[0]);
+    p.weapon.reserve = p.weapon.def.mag * 2;
+    spawnCrates(28);
     p.yaw = Math.atan2(-(world.center.x - p.pos.x), -(world.center.z - p.pos.z));
     const brPool = ['ak47', 'mp40', 'scar', 'ump', 'm1014', 'kar98k', 'm4a1', 'spas12'].filter(w => A.weapons[w]);
     for (let i = 0; i < mode.red; i++) {
@@ -174,6 +176,7 @@ function startRound() {
   for (const w of [...world.walls]) { world.scene.remove(w.mesh); }
   world.walls.length = 0;
   zoneReset();
+  if (!mode.br) clearCrates();
   G.state = 'countdown';
   G.countT = mode.br ? 5 : RULES.buySeconds;
   G.roundT = mode.br ? 599 : RULES.roundSeconds;
@@ -478,6 +481,39 @@ function lobbyFrame(dt) {
   renderer.render(lobby.scene, lobby.cam);
 }
 
+// ---- BR ammo crates ----
+const crates = [];
+function clearCrates() { for (const c of crates) c.mesh.parent && c.mesh.parent.remove(c.mesh); crates.length = 0; }
+function spawnCrates(n) {
+  clearCrates();
+  const keys = ['ammo_light', 'ammo_heavy', 'ammo_pistol', 'ammo_shotgun', 'ammo_sniper'].filter(k => A.gltf[k]);
+  if (!keys.length) return;
+  const spots = brSpawnPoints(n);
+  spots.forEach((s, i) => {
+    const mesh = A.gltf[keys[i % keys.length]].scene.clone(true);
+    const bb = new THREE.Box3().setFromObject(mesh); const sz = bb.getSize(new THREE.Vector3());
+    mesh.scale.setScalar(0.7 / Math.max(sz.x, sz.y, sz.z, 0.01));
+    mesh.position.set(s.x, s.y + 0.5, s.z);
+    world.scene.add(mesh);
+    crates.push({ mesh, base: s.y + 0.5 });
+  });
+}
+function updateCrates(dt) {
+  const p = G.player; if (!p || !p.alive) return;
+  const t = performance.now() / 500;
+  for (let i = crates.length - 1; i >= 0; i--) {
+    const c = crates[i];
+    c.mesh.rotation.y += dt * 1.5; c.mesh.position.y = c.base + Math.sin(t + i) * 0.12;
+    const dx = c.mesh.position.x - p.pos.x, dz = c.mesh.position.z - p.pos.z;
+    if (dx * dx + dz * dz < 6.25 && Math.abs(c.mesh.position.y - p.pos.y) < 3) {
+      p.weapon.reserve += p.weapon.def.mag * 2;
+      playSound('buy', 0.5);
+      ui.banner('AMMO +' + p.weapon.def.mag * 2, '', 500);
+      c.mesh.parent.remove(c.mesh); crates.splice(i, 1);
+    }
+  }
+}
+
 function curMode() { return MODES.find(md => md.id === G.sel.mode) || MODES[1]; }
 
 // deferred match world: built on first START, not at boot
@@ -767,11 +803,12 @@ function frame(dt, doRender) {
     }
   }
   updateWalls(dt);
+  if (crates.length && G.state === 'live') updateCrates(dt);
   G.effects.update(dt);
 
   // ---- HUD ----
   if (p && G.state !== 'menu') {
-    ui.hud(p.hp, RULES.hp, p.weapon.ammo, p.weapon.def.mag, p.weapon.def.name, p.wallCd, G.score.blue, G.score.red, G.state === 'live' ? G.roundT : G.countT);
+    ui.hud(p.hp, RULES.hp, Number.isFinite(p.weapon.reserve) ? p.weapon.ammo + ' / ' + p.weapon.reserve : p.weapon.ammo, p.weapon.def.mag, p.weapon.def.name, p.wallCd, G.score.blue, G.score.red, G.state === 'live' ? G.roundT : G.countT);
   }
 
   if (doRender) renderer.render(world.scene, camera);

@@ -16,12 +16,13 @@ export class Weapon {
     this.burstLeft = 0;
     this.reloading = 0;
     this.recoil = 0;        // accumulated recoil 0..1
+    this.reserve = Infinity; // spare rounds (finite in battle royale)
   }
   set(id) { this.id = id; this.def = WEAPONS[id]; }
   get melee() { return this.def.mode === 'melee'; }
   canFire() { return this.cd <= 0 && this.reloading <= 0 && (this.def.mag === 0 || this.ammo > 0); }
   startReload() {
-    if (this.reloading > 0 || this.def.mag === 0 || this.ammo >= this.def.mag) return false;
+    if (this.reloading > 0 || this.def.mag === 0 || this.ammo >= this.def.mag || this.reserve <= 0) return false;
     this.reloading = this.def.reload;
     playSound('reload', 0.5);
     return true;
@@ -30,7 +31,7 @@ export class Weapon {
     this.cd -= dt;
     if (this.reloading > 0) {
       this.reloading -= dt;
-      if (this.reloading <= 0) this.ammo = this.def.mag;
+      if (this.reloading <= 0) { const take = Math.min(this.def.mag - this.ammo, this.reserve); this.ammo += take; this.reserve -= take; }
     }
     this.recoil = Math.max(0, this.recoil - dt * 3.2);
   }
