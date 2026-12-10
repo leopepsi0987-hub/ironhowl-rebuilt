@@ -100,6 +100,13 @@ function spawnFighters() {
 
   const mode = curMode();
 
+  if (mode.hangout) {
+    const spots = brSpawnPoints(1);
+    p.pos.copy(spots[0]); p.mover.pos.copy(spots[0]);
+    p.yaw = Math.atan2(-(world.center.x - p.pos.x), -(world.center.z - p.pos.z));
+    clearCrates();
+    return;
+  }
   if (mode.br) {
     // battle royale: 29 solo fighters, everyone for themselves
     const spots = brSpawnPoints(mode.red + 1);
@@ -178,12 +185,13 @@ function startRound() {
   zoneReset();
   if (!mode.br) clearCrates();
   G.state = 'countdown';
-  G.countT = mode.br ? 5 : RULES.buySeconds;
-  G.roundT = mode.br ? 599 : RULES.roundSeconds;
+  G.countT = (mode.br || mode.hangout) ? 3 : RULES.buySeconds;
+  G.roundT = (mode.br || mode.hangout) ? 5999 : RULES.roundSeconds;
   G.player.wallCd = 0;
   setViewModel(G.sel.wep);
   playSound('spawn', 0.5);
   if (mode.br) ui.banner('LAST HOWL', '29 others. One survivor.', 2500);
+  if (mode.hangout) ui.banner('FRIEND ISLAND', 'No weapons. Just vibes.', 2500);
   else ui.banner('ROUND ' + (G.score.blue + G.score.red + 1), 'GET READY', 1800);
 }
 
@@ -648,7 +656,7 @@ function frame(dt, doRender) {
     ui.banner('ROUND ' + (G.score.blue + G.score.red + 1), 'Starting in ' + Math.ceil(G.countT), 300);
     if (G.countT <= 0) {
       G.state = 'live';
-      zoneStart(curMode().br ? RULES.zoneBR : RULES.zone);
+      if (!curMode().hangout) zoneStart(curMode().br ? RULES.zoneBR : RULES.zone);
       ui.banner('FIGHT', '', 900);
     }
   }
@@ -684,7 +692,7 @@ function frame(dt, doRender) {
         p.wallCd = RULES.wallCooldown;
         playSound('buy', 0.4);
       }
-      if (G.state === 'live') {
+      if (G.state === 'live' && !curMode().hangout) {
         const def = p.weapon.def;
         const semiOk = !p._fireHeld || (def.mode === 'burst' && p.weapon.burstLeft > 0);
         if (input.fire && p.weapon.canFire() && (def.mode === 'auto' || semiOk)) {
@@ -796,7 +804,7 @@ function frame(dt, doRender) {
         }
       }
     }
-    if (G.roundT <= 0 && !curMode().br) {
+    if (G.roundT <= 0 && !curMode().br && !curMode().hangout) {
       const bHp = G.fighters.filter(f => f.team === 'blue' && f.alive).reduce((s, f) => s + f.hp, 0);
       const rHp = G.fighters.filter(f => f.team === 'red' && f.alive).reduce((s, f) => s + f.hp, 0);
       endRound(bHp === rHp ? null : bHp > rHp ? 'blue' : 'red');

@@ -115,5 +115,5 @@ export const MODES = [
   { id: 'lonewolf2', name: 'LONE WOLF', map: 'VERDANT ISLE', desc: '4v4 in the jungle. Second Lone Wolf map — coming with the isle.', card: 'art/card-verdant.jpg', playable: false, blue: 4, red: 4, mapKey: 'verdant' },
   { id: 'lonewolf', name: 'LONE WOLF', map: 'FROSTLINE ARENA', desc: '4v4 squad fight on the ice. First to 4 rounds takes it.', card: 'art/card-frostline.jpg', playable: true,  blue: 4, red: 4, mapKey: 'frostline' },
   { id: 'lasthowl',  name: 'LAST HOWL', map: 'VERDANT ISLE',    desc: 'Thirty fighters drop in. Loot, outrun the storm, be the last one standing.', card: 'art/card-verdant.jpg', playable: true, br: true, blue: 1, red: 29, mapKey: 'verdant' },
-  { id: 'hangout',   name: 'HANG OUT',  map: 'FRIEND ISLAND',   desc: 'A chill place to connect and explore. No weapons, just good vibes.',        card: 'art/card-friend.jpg',  playable: false, mapKey: 'verdant' },
+  { id: 'hangout',   name: 'HANG OUT',  map: 'FRIEND ISLAND',   desc: 'A chill place to connect and explore. No weapons, just good vibes.',        card: 'art/card-friend.jpg',  playable: true, hangout: true, red: 0, blue: 1, mapKey: 'verdant' },
 ];
