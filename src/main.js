@@ -180,6 +180,7 @@ function makeBotFighter(name, team, opId, wepId) {
 function startMatch() {
   G.score.blue = 0; G.score.red = 0;
   musicStop();
+  ui.hideLoading();
   ui.showMenu(false);
   ui.showHud(true);
   // lobby scene stays alive in the background; we just stop rendering it
@@ -614,8 +615,11 @@ const DEFS_PET_OK = (k) => PET_KEYS.has(k);
       if (IS_TOUCH) { try { const de = document.documentElement; if (!document.fullscreenElement && de.requestFullscreen) de.requestFullscreen().catch(() => {}); } catch (e) {} }
       const mode = curMode();
       const mk = mode.mapKey || 'frostline';
-      const ok = await ensureKeys(matchList(G.sel, mk), { title: mk === 'verdant' ? 'VERDANT ISLE PACK' : mk === 'friend' ? 'FRIEND ISLAND PACK' : mk === 'outpost' ? 'OUTPOST PACK' : 'MATCH PACK' });
-      if (!ok) return;
+      ui.showMenu(false);
+      ui.showSplash(mode.name + ' · ' + mode.map, mode.card);
+      const ok = await ensureKeys(matchList(G.sel, mk), { onProgress: (f, k) => ui.showLoading(f, mode.name + ' · ' + k) });
+      if (!ok) { ui.hideLoading(); ui.showMenu(true); return; }
+      ui.showLoading(1, 'DEPLOYING');
       ensureWorld(mk);
       startMatch();
     },

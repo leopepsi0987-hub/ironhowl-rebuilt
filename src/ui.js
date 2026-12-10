@@ -103,7 +103,16 @@ export const ui = {
     $('loadbar').firstElementChild.style.width = Math.round(p * 100) + '%';
     $('loadtext').textContent = ('LOADING ' + (label || '')).toUpperCase().slice(0, 34);
   },
-  hideLoading() { $('loading').style.display = 'none'; },
+  // full-screen splash shown while a match loads (mode card + progress)
+  showSplash(title, art) {
+    const l = $('loading');
+    l.style.display = 'flex';
+    $('loadbar').firstElementChild.style.width = '0%';
+    $('loadtext').textContent = title;
+    const im = $('loadart');
+    if (art) { im.src = art; im.style.display = 'block'; } else im.style.display = 'none';
+  },
+  hideLoading() { $('loading').style.display = 'none'; $('loadart').style.display = 'none'; },
   showMenu(show) { $('menu').style.display = show ? 'flex' : 'none'; },
   showHud(show) {
     const touch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
