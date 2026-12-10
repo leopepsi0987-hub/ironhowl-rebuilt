@@ -34,9 +34,15 @@ export class Bot {
     if (this.thinkT <= 0) {
       this.thinkT = 0.15 + Math.random() * 0.1;
       let best = null, bestD = 1e9;
+      const SIGHT = 150; // beyond this a bot can't spot anyone; skips pricey LOS rays
+      const near = [];
       for (const e of fighters) {
         if (e === f || !e.alive || e.team === f.team) continue;
         const d = f.pos.distanceTo(e.pos);
+        if (d < SIGHT) near.push([d, e]);
+      }
+      near.sort((a, b2) => a[0] - b2[0]);
+      for (const [d, e] of near.slice(0, 4)) {
         if (d < bestD) {
           tmp.set(f.pos.x, f.pos.y + f.height - 0.2, f.pos.z);
           tmp2.set(e.pos.x, e.pos.y + e.height * 0.7, e.pos.z);

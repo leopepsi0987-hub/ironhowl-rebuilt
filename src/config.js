@@ -16,12 +16,29 @@ export const RULES = {
     { delay: 10, shrink: 8, dps: 20 },
   ],
   zoneStart: 0.62, zoneFinal: 0.16,
+  // battle royale storm: slower, longer, deadlier late
+  zoneBR: [
+    { delay: 45, shrink: 30, dps: 4 },
+    { delay: 30, shrink: 25, dps: 8 },
+    { delay: 25, shrink: 20, dps: 14 },
+    { delay: 20, shrink: 15, dps: 22 },
+    { delay: 15, shrink: 12, dps: 32 },
+  ],
 };
 
 // Playable area of the ice4v4 map, measured from the map itself: the map is a
 // giant circular ice crater (radius ~366) with the building cluster in the
 // middle. Spawns/zone are derived from ground samples inside this box only.
 export const ARENA = { x0: -180, x1: 100, z0: -50, z1: 130 };
+
+// Verdant Isle is a 3km x 4.5km island; the BR plays over a central region and
+// the storm closes in from there. Ground level ~y=2 (measured from the map).
+export const VARENA = { x0: -400, x1: 400, z0: -400, z1: 400 };
+
+export const MAPS = {
+  frostline: { mapKey: 'map', colKey: 'collision', arena: ARENA, sky: 0x9ab8d4, fog: [50, 200], camFar: 400 },
+  verdant:   { mapKey: 'verdant', colKey: 'verdantcol', arena: VARENA, sky: 0x9fcdb8, fog: [100, 700], camFar: 900 },
+};
 
 // mode / interval / cycle / pellets / spread(rad) / recoil / zoom / sound — from the original weapon table,
 // with hip-fire spread tightened ~30% so shots land without a scope (his #1 complaint).
@@ -94,9 +111,9 @@ export const PETS = [
 
 // Game modes from the original. blue/red = team sizes this build can field.
 export const MODES = [
-  { id: 'duel',      name: 'FANG DUEL', map: 'FROSTLINE ARENA', desc: 'Pure 1v1. No backup, no excuses.', card: 'art/card-frostline.jpg', playable: true,  blue: 1, red: 1 },
-  { id: 'lonewolf2', name: 'LONE WOLF', map: 'VERDANT ISLE', desc: '4v4 in the jungle. Second Lone Wolf map — coming with the isle.', card: 'art/card-verdant.jpg', playable: false, blue: 4, red: 4 },
-  { id: 'lonewolf', name: 'LONE WOLF', map: 'FROSTLINE ARENA', desc: '4v4 squad fight on the ice. First to 4 rounds takes it.', card: 'art/card-frostline.jpg', playable: true,  blue: 4, red: 4 },
-  { id: 'lasthowl',  name: 'LAST HOWL', map: 'VERDANT ISLE',    desc: 'Thirty fighters drop in. Loot, outrun the storm, be the last one standing.', card: 'art/card-verdant.jpg', playable: false },
-  { id: 'hangout',   name: 'HANG OUT',  map: 'FRIEND ISLAND',   desc: 'A chill place to connect and explore. No weapons, just good vibes.',        card: 'art/card-friend.jpg',  playable: false },
+  { id: 'duel',      name: 'FANG DUEL', map: 'FROSTLINE ARENA', desc: 'Pure 1v1. No backup, no excuses.', card: 'art/card-frostline.jpg', playable: true,  blue: 1, red: 1, mapKey: 'frostline' },
+  { id: 'lonewolf2', name: 'LONE WOLF', map: 'VERDANT ISLE', desc: '4v4 in the jungle. Second Lone Wolf map — coming with the isle.', card: 'art/card-verdant.jpg', playable: false, blue: 4, red: 4, mapKey: 'verdant' },
+  { id: 'lonewolf', name: 'LONE WOLF', map: 'FROSTLINE ARENA', desc: '4v4 squad fight on the ice. First to 4 rounds takes it.', card: 'art/card-frostline.jpg', playable: true,  blue: 4, red: 4, mapKey: 'frostline' },
+  { id: 'lasthowl',  name: 'LAST HOWL', map: 'VERDANT ISLE',    desc: 'Thirty fighters drop in. Loot, outrun the storm, be the last one standing.', card: 'art/card-verdant.jpg', playable: true, br: true, blue: 1, red: 29, mapKey: 'verdant' },
+  { id: 'hangout',   name: 'HANG OUT',  map: 'FRIEND ISLAND',   desc: 'A chill place to connect and explore. No weapons, just good vibes.',        card: 'art/card-friend.jpg',  playable: false, mapKey: 'verdant' },
 ];

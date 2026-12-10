@@ -1,7 +1,11 @@
 // World: scene, map, collision queries, zone, frost walls, spawn points.
 import * as THREE from 'three';
+import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
+THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
+THREE.BufferGeometry.prototype.disposeBoundsTree = disposeBoundsTree;
+THREE.Mesh.prototype.raycast = acceleratedRaycast;
 import { A } from './assets.js';
-import { RULES, ARENA } from './config.js';
+import { RULES, MAPS } from './config.js';
 
 export const world = {
   scene: null, collision: null, walls: [],   // walls: {mesh, hp, ttl}
@@ -11,13 +15,19 @@ export const world = {
 };
 
 const ray = new THREE.Raycaster();
+ray.firstHitOnly = true;
+function bvhify(root) {
+  root.traverse(o => { if (o.isMesh && o.geometry && !o.geometry.boundsTree) o.geometry.computeBoundsTree(); });
+}
 const DOWN = new THREE.Vector3(0, -1, 0);
 const tmpV = new THREE.Vector3();
 
-export function buildWorld() {
+export function buildWorld(mapId = 'frostline') {
+  const cfg = MAPS[mapId] || MAPS.frostline;
+  world.mapId = mapId; world.cfg = cfg;
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x9ab8d4);
-  scene.fog = new THREE.Fog(0x9ab8d4, 50, 200);
+  scene.background = new THREE.Color(cfg.sky);
+  scene.fog = new THREE.Fog(cfg.sky, cfg.fog[0], cfg.fog[1]);
 
   const hemi = new THREE.HemisphereLight(0xdfefff, 0x4a5568, 1.7);
   scene.add(hemi);
@@ -25,15 +35,16 @@ export function buildWorld() {
   sun.position.set(30, 60, 20);
   scene.add(sun);
 
-  const map = A.gltf.map.scene;
+  const map = A.gltf[cfg.mapKey].scene;
   scene.add(map);
 
   // collision mesh: invisible, used for all raycasts
-  const col = A.gltf.collision.scene;
+  const col = A.gltf[cfg.colKey].scene;
   col.visible = false;
   // double-sided so downward rays cannot slip through faces wound the wrong way
   col.traverse(o => { if (o.material) { o.material.side = THREE.DoubleSide; } });
   col.updateMatrixWorld(true);
+  bvhify(col);
   scene.add(col);
   world.collision = col;
   world.scene = scene;
@@ -50,11 +61,12 @@ export function buildWorld() {
   world.zone.mesh.visible = false;
   scene.add(world.zone.mesh);
 
-  findSpawns();
+  findSpawns(cfg);
   return scene;
 }
 
-function findSpawns() {
+function findSpawns(cfg) {
+  const ARENA = cfg.arena;
   const b = world.bounds;
   // The map carries decorative geometry far outside the arena (stray ice
   // chunks hundreds of units out, an iceberg underside far below), so raw
@@ -133,6 +145,26 @@ function findSpawns() {
   world.zone.r0 = Math.min(sizeX, sizeZ) * RULES.zoneStart * 0.5;
 }
 
+// ---- BR spawn sampler: n spread points across the playable cluster ----
+export function brSpawnPoints(n) {
+  const cfg = world.cfg || MAPS.frostline;
+  const ARENA = cfg.arena;
+  const c = world.center;
+  const pts = [];
+  let tries = 0;
+  while (pts.length < n && tries < n * 40) {
+    tries++;
+    const x = ARENA.x0 + Math.random() * (ARENA.x1 - ARENA.x0);
+    const z = ARENA.z0 + Math.random() * (ARENA.z1 - ARENA.z0);
+    const y = groundAt(x, z, c.y + 60, 300);
+    if (y === null || Math.abs(y - c.y) > 10) continue;
+    if (pts.some(p => (p.x - x) * (p.x - x) + (p.z - z) * (p.z - z) < 18 * 18)) continue;
+    pts.push(new THREE.Vector3(x, y, z));
+  }
+  while (pts.length < n) pts.push(new THREE.Vector3(c.x + (Math.random() - 0.5) * 40, c.y, c.z + (Math.random() - 0.5) * 40));
+  return pts;
+}
+
 // ---- collision queries ----
 export function groundAt(x, z, fromY = 50, maxDist = 200) {
   tmpV.set(x, fromY, z);
@@ -183,9 +215,10 @@ export function updateWalls(dt) {
 }
 
 // ---- zone ----
-export function zoneStart() {
+export function zoneStart(phases) {
   const z = world.zone;
-  z.phase = 0; z.timer = RULES.zone[0].delay;
+  z.phases = phases || RULES.zone;
+  z.phase = 0; z.timer = z.phases[0].delay;
   z.r = z.r0; z.target = z.r0; z.dps = 0; z.active = true;
   z.mesh.visible = true;
 }
@@ -197,7 +230,7 @@ export function updateZone(dt) {
   const z = world.zone;
   if (!z.active) return;
   z.timer -= dt;
-  const phases = RULES.zone;
+  const phases = z.phases || RULES.zone;
   if (z.timer <= 0 && z.phase < phases.length) {
     const p = phases[z.phase];
     if (z.target === z.r && z.phase < phases.length) {

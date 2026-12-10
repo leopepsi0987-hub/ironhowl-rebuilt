@@ -1,14 +1,14 @@
 // Ironhowl Rebuilt — main game orchestration.
 import * as THREE from 'three';
 import { loadAll, loadLobby, ensureKeys, isLoaded, matchList, A, audioUnlock, playSound, musicStart, musicStop, musicSet } from './assets.js';
-import { buildWorld, world, deployWall, updateWalls, zoneStart, zoneReset, updateZone, inZone, groundAt, rayHit } from './world.js';
+import { buildWorld, world, deployWall, updateWalls, zoneStart, zoneReset, updateZone, inZone, groundAt, rayHit, brSpawnPoints } from './world.js';
 import { makeCharacter, playAnim, Mover } from './actors.js';
 import { Weapon, hitscan, applySpread, Effects } from './combat.js';
 import { Bot } from './bots.js';
 import { input, initInput, pollKeys, consumeLook, IS_TOUCH } from './input.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { ui } from './ui.js';
-import { RULES, WEAPONS, OPERATIVES, BOT_NAMES, PETS, MODES, damageAt, MOVE } from './config.js';
+import { RULES, WEAPONS, OPERATIVES, BOT_NAMES, PETS, MODES, MAPS, damageAt, MOVE } from './config.js';
 
 // ---------- renderer ----------
 const canvas = document.getElementById('game');
@@ -98,7 +98,23 @@ function spawnFighters() {
   attachWeapon(p.char, G.sel.wep);
   G.fighters.push(p);
 
-  const mode = MODES.find(m => m.id === G.sel.mode) || MODES[1];
+  const mode = curMode();
+
+  if (mode.br) {
+    // battle royale: 29 solo fighters, everyone for themselves
+    const spots = brSpawnPoints(mode.red + 1);
+    p.pos.copy(spots[0]);
+    p.mover.pos.copy(spots[0]);
+    p.yaw = Math.atan2(-(world.center.x - p.pos.x), -(world.center.z - p.pos.z));
+    const brPool = ['ak47', 'mp40', 'scar', 'ump', 'm1014', 'kar98k', 'm4a1', 'spas12'].filter(w => A.weapons[w]);
+    for (let i = 0; i < mode.red; i++) {
+      const op = OPERATIVES[Math.floor(Math.random() * OPERATIVES.length)].id;
+      const e = makeBotFighter(BOT_NAMES.red[i % BOT_NAMES.red.length] + '-' + (i + 1), 'e' + i, op, brPool[Math.floor(Math.random() * brPool.length)] || 'ak47');
+      e.pos.copy(spots[i + 1]);
+      G.fighters.push(e); G.bots.push(new Bot(e));
+    }
+    return;
+  }
 
   // teammate bots
   for (let i = 1; i < mode.blue; i++) {
@@ -152,17 +168,19 @@ function startMatch() {
 }
 
 function startRound() {
+  const mode = curMode();
   spawnFighters();
   for (const w of [...world.walls]) { world.scene.remove(w.mesh); }
   world.walls.length = 0;
   zoneReset();
   G.state = 'countdown';
-  G.countT = RULES.buySeconds;
-  G.roundT = RULES.roundSeconds;
+  G.countT = mode.br ? 5 : RULES.buySeconds;
+  G.roundT = mode.br ? 599 : RULES.roundSeconds;
   G.player.wallCd = 0;
   setViewModel(G.sel.wep);
   playSound('spawn', 0.5);
-  ui.banner('ROUND ' + (G.score.blue + G.score.red + 1), 'GET READY', 1800);
+  if (mode.br) ui.banner('LAST HOWL', '29 others. One survivor.', 2500);
+  else ui.banner('ROUND ' + (G.score.blue + G.score.red + 1), 'GET READY', 1800);
 }
 
 function endRound(winner) {
@@ -198,6 +216,15 @@ function backToMenu() {
   if (G.musicOn) { musicStart(); }
 }
 
+function brEnd(won, place) {
+  if (G.state === 'matchEnd') return;
+  G.state = 'matchEnd';
+  G.placement = place;
+  ui.banner(won ? 'BOOYAH!' : 'PLACED #' + place, won ? 'Last one standing on Verdant Isle' : 'Better luck next drop', 0);
+  if (won) playSound('victory', 0.7);
+  setTimeout(backToMenu, 6000);
+}
+
 function aliveCount(team) { return G.fighters.filter(f => f.team === team && f.alive).length; }
 
 // ---------- damage ----------
@@ -212,7 +239,13 @@ function damageFighter(victim, amount, killer, head) {
     if (victim.isPlayer) { playSound('death', 0.6); ui.banner('ELIMINATED', 'watching your teammate', 0); }
     if (victim.char) playAnim(victim.char, Math.random() < 0.5 ? 'death_back' : 'rifle_death', 0.1, true);
     // check round end
-    if (aliveCount('blue') === 0) endRound('red');
+    if (curMode().br) {
+      if (victim.isPlayer) {
+        const place = G.fighters.filter(f => f.alive && f.team !== 'blue').length + 1;
+        brEnd(false, place);
+      } else if (G.fighters.filter(f => f.alive && f.team !== 'blue').length === 0) brEnd(true, 1);
+    }
+    else if (aliveCount('blue') === 0) endRound('red');
     else if (aliveCount('red') === 0) endRound('blue');
   }
 }
@@ -444,12 +477,16 @@ function lobbyFrame(dt) {
   renderer.render(lobby.scene, lobby.cam);
 }
 
+function curMode() { return MODES.find(md => md.id === G.sel.mode) || MODES[1]; }
+
 // deferred match world: built on first START, not at boot
 let worldBuilt = false;
-function ensureWorld() {
-  if (worldBuilt) return;
+function ensureWorld(mapKey) {
+  if (worldBuilt && world.mapId === mapKey) return;
   worldBuilt = true;
-  buildWorld();
+  camera.far = (MAPS[mapKey] || MAPS.frostline).camFar;
+  camera.updateProjectionMatrix();
+  buildWorld(mapKey);
   world.scene.add(camera);   // so the view model (camera child) renders
   // soft fill that follows the camera so the player's back is not in shadow
   const fill = new THREE.PointLight(0xd8ecff, 30, 12, 1.6);
@@ -519,9 +556,11 @@ const DEFS_PET_OK = (k) => PET_KEYS.has(k);
     },
     onPlay: async () => {
       audioUnlock();
-      const ok = await ensureKeys(matchList(G.sel), { title: 'MATCH PACK' });
+      const mode = curMode();
+      const mk = mode.mapKey || 'frostline';
+      const ok = await ensureKeys(matchList(G.sel, mk), { title: mk === 'verdant' ? 'VERDANT ISLE PACK' : 'MATCH PACK' });
       if (!ok) return;
-      ensureWorld();
+      ensureWorld(mk);
       startMatch();
     },
     onSetting: (k, v) => {
@@ -572,7 +611,7 @@ function frame(dt, doRender) {
     ui.banner('ROUND ' + (G.score.blue + G.score.red + 1), 'Starting in ' + Math.ceil(G.countT), 300);
     if (G.countT <= 0) {
       G.state = 'live';
-      zoneStart();
+      zoneStart(curMode().br ? RULES.zoneBR : RULES.zone);
       ui.banner('FIGHT', '', 900);
     }
   }
@@ -720,7 +759,7 @@ function frame(dt, doRender) {
         }
       }
     }
-    if (G.roundT <= 0) {
+    if (G.roundT <= 0 && !curMode().br) {
       const bHp = G.fighters.filter(f => f.team === 'blue' && f.alive).reduce((s, f) => s + f.hp, 0);
       const rHp = G.fighters.filter(f => f.team === 'red' && f.alive).reduce((s, f) => s + f.hp, 0);
       endRound(bHp === rHp ? null : bHp > rHp ? 'blue' : 'red');
@@ -734,7 +773,7 @@ function frame(dt, doRender) {
     ui.hud(p.hp, RULES.hp, p.weapon.ammo, p.weapon.def.mag, p.weapon.def.name, p.wallCd, G.score.blue, G.score.red, G.state === 'live' ? G.roundT : G.countT);
   }
 
-  renderer.render(world.scene, camera);
+  if (doRender) renderer.render(world.scene, camera);
 }
 
 // ---------- test hooks (headless verification; harmless in production) ----------

@@ -22,6 +22,13 @@ const DEFS = {
   pet_carrot:  { url: 'models/pets/carrot.glb', kind: 'gltf' },
   pet_leminha: { url: 'models/pets/leminha.glb', kind: 'gltf' },
   pet_puppy:   { url: 'models/pets/puppy.glb', kind: 'gltf' },
+  verdant:   { url: 'models/verdant-isle.glb', kind: 'gltf' },
+  verdantcol:{ url: 'models/verdant-isle-collision.glb', kind: 'gltf' },
+  ammo_light:   { url: 'models/ammo-light.glb', kind: 'gltf' },
+  ammo_heavy:   { url: 'models/ammo-heavy.glb', kind: 'gltf' },
+  ammo_pistol:  { url: 'models/ammo-pistol.glb', kind: 'gltf' },
+  ammo_shotgun: { url: 'models/ammo-shotgun.glb', kind: 'gltf' },
+  ammo_sniper:  { url: 'models/ammo-sniper.glb', kind: 'gltf' },
   music:     { url: 'audio/lobby.mp3', kind: 'music' },
 };
 for (const w of WEAPON_IDS) DEFS[w] = { url: `models/weapons/${w}.glb`, kind: 'weapon' };
@@ -37,8 +44,9 @@ export function lobbyList(sel) {
   if (pk) l.push(pk);
   return l;
 }
-export function matchList(sel) {
-  const l = ['map', 'collision', 'wall', 'ak47', 'm4a1', 'deagle'];
+export function matchList(sel, mapKey) {
+  const l = ['wall', 'ak47', 'm4a1', 'deagle'];
+  if (mapKey === 'verdant') l.push('verdant', 'verdantcol'); else l.push('map', 'collision');
   for (const s of SOUND_IDS) l.push('snd_' + s);
   if (sel.wep && !l.includes(sel.wep)) l.push(sel.wep);
   if (sel.op && sel.op !== 'body' && DEFS[sel.op] && !l.includes(sel.op)) l.push(sel.op);
