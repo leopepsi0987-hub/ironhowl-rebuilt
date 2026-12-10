@@ -9,6 +9,7 @@ const OP_ART = { body: 'howl', ember: 'ember', lumen: 'lumen', nyx: 'nyx', onyx:
 
 function sheet(title, buildContent) {
   const box = $('sheetbox');
+  box.classList.remove('inv');
   box.innerHTML = '';
   box.scrollTop = 0;
   const h = document.createElement('h2');
@@ -93,6 +94,21 @@ function buyItem(kind, item, sel, actions, refresh) {
   syncCoins();
   ui.toast('BOUGHT ' + item.name + ' — IN YOUR BACKPACK');
   refresh();
+}
+
+function invSheet(title, coinsHtml, secs, sec, onTab, fill) {
+  const box = $('sheetbox');
+  box.classList.add('inv');
+  box.innerHTML = `
+    <div class="invhead"><h2>${title}<span class="x">✕</span></h2><div class="invsub">${coinsHtml}</div></div>
+    <div class="invbody">
+      <div class="rail">${secs.map(n => `<button class="rtab${n === sec ? ' on' : ''}" data-s="${n}">${n}</button>`).join('')}</div>
+      <div class="invgrid"><div class="invcontent"></div></div>
+    </div>`;
+  box.querySelector('.x').onclick = () => $('sheet').classList.remove('open');
+  box.querySelectorAll('.rtab').forEach(b => b.onclick = () => onTab(b.dataset.s));
+  $('sheet').classList.add('open');
+  fill(box.querySelector('.invcontent'));
 }
 
 function tabs(box, names, current, onPick) {
@@ -263,9 +279,9 @@ export const ui = {
     if (key === 'backpack' || key === 'shop') {
       const secs = sections[key];
       const sec = section && secs.includes(section) ? section : secs[0];
-      sheet(key === 'backpack' ? 'BACKPACK — YOUR STUFF' : 'SHOP — SPEND COINS', (box) => {
-        box.insertAdjacentHTML('beforeend', `<p style="color:#fbbf24;font-size:12px;font-weight:800;margin-bottom:10px"><img class="coinic" src="art/icons/coin.png" alt=""> ${wallet.coins} COINS</p>`);
-        tabs(box, secs, sec, (n) => this.openPanel(key, sel, actions, n));
+      const coinsHtml = `<img class="coinic" src="art/icons/coin.png" alt=""> ${wallet.coins} COINS`;
+      invSheet(key === 'backpack' ? 'BACKPACK — YOUR STUFF' : 'SHOP — SPEND COINS', coinsHtml, secs, sec,
+        (n) => this.openPanel(key, sel, actions, n), (box) => {
         if (sec === 'DANCES' && !actions.dances.length && actions.ensureDances) {
           // dance clips stream in on first visit, like every other asset pack
           box.insertAdjacentHTML('beforeend', '<p style="color:#9ca3af;font-size:13px">loading dance pack…</p>');
