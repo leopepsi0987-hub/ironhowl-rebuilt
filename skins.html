@@ -23,7 +23,7 @@
 </head>
 <body>
 <div id="loading">LOADING…</div>
-<div id="tag" style="display:none">PHOTO TEXTURE PREVIEW<small id="sub"></small></div>
+<div id="tag" style="display:none">WRAP ART PREVIEW<small id="sub"></small></div>
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -64,9 +64,27 @@ function photoTex(url, repeat = 1) {
   t.anisotropy = renderer.capabilities.getMaxAnisotropy();
   return t;
 }
-const WOOD = photoTex('art/skins/wood.webp');
-const GUNMETAL = photoTex('art/skins/gunmetal.webp');
-const STEEL = photoTex('art/skins/steel.webp');
+// Original Free Fire-style wrap art (drawn for Ironhowl, no copied assets)
+function wrapTex(url) {
+  const t = photoTex(url);
+  return t;
+}
+const WRAP = {
+  ak: { map: wrapTex('art/skins/wrap-ak.png'), em: wrapTex('art/skins/wrap-ak-em.png') },
+  m4: { map: wrapTex('art/skins/wrap-m4.png'), em: wrapTex('art/skins/wrap-m4-em.png') },
+  deagle: { map: wrapTex('art/skins/wrap-deagle.png'), em: wrapTex('art/skins/wrap-deagle-em.png') },
+};
+// Full-surface wrap: bold artwork + emissive glow on the motif lines.
+function wrapSkin(root, w) {
+  root.traverse(mesh => {
+    if (!mesh.isMesh) return;
+    mesh.frustumCulled = false;
+    mesh.material = new THREE.MeshStandardMaterial({
+      map: w.map, emissiveMap: w.em, emissive: 0xffffff, emissiveIntensity: 1.35,
+      roughness: .38, metalness: .5,
+    });
+  });
+}
 
 // Replaces every mesh material with a photo-textured finish. For two-photo
 // guns, blends both photos along the model's longest axis in model space.
@@ -142,19 +160,16 @@ async function addGun(file, skin, x) {
   holder.position.set(x * 1.35, .55, 0);
   holder.rotation.z = 0.12;
   scene.add(holder);
-  photoSkin(root, skin);
+  wrapSkin(root, skin);
   guns.push(holder);
   return holder;
 }
 
 const which = Q.get('gun');
 const defs = {
-  ak47: { file: 'models/weapons/ak47.glb', x: 0, label: 'AK-47 · REAL WOOD + GUNMETAL',
-    skin: { a: WOOD, b: GUNMETAL, split: 0.34, flip: false, repA: 1.6, repB: 1.2, colorA: 0xd9a26a, colorB: 0x6d747c, roughA: .55, roughB: .48, metalB: .8 } },
-  m4a1: { file: 'models/weapons/m4a1.glb', x: 0, label: 'M4A1 · WORN BLACK METAL',
-    skin: { a: GUNMETAL, repA: 1.4, colorA: 0x8f9296, roughA: .5, metalA: .75 } },
-  deagle: { file: 'models/weapons/deagle.glb', x: 0, label: 'DEAGLE · SCRATCHED STEEL',
-    skin: { a: STEEL, repA: 1.4, colorA: 0xb9bdc2, roughA: .34, metalA: .95 } },
+  ak47: { file: 'models/weapons/ak47.glb', x: 0, label: 'AK-47 · ARCTIC HOWL', skin: WRAP.ak },
+  m4a1: { file: 'models/weapons/m4a1.glb', x: 0, label: 'M4A1 · MAGMA CORE', skin: WRAP.m4 },
+  deagle: { file: 'models/weapons/deagle.glb', x: 0, label: 'DEAGLE · STORMSTRIKE', skin: WRAP.deagle },
 };
 
 async function boot() {
@@ -166,7 +181,7 @@ async function boot() {
     await addGun(defs.ak47.file, defs.ak47.skin, -1.9);
     await addGun(defs.m4a1.file, defs.m4a1.skin, 0);
     await addGun(defs.deagle.file, defs.deagle.skin, 1.9);
-    document.getElementById('sub').textContent = 'AK-47 WOOD · M4A1 WORN METAL · DEAGLE STEEL';
+    document.getElementById('sub').textContent = 'AK-47 ARCTIC HOWL · M4A1 MAGMA CORE · DEAGLE STORMSTRIKE';
   }
   document.getElementById('loading').style.display = 'none';
   document.getElementById('tag').style.display = 'block';
