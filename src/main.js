@@ -603,7 +603,7 @@ const DEFS_PET_OK = (k) => PET_KEYS.has(k);
       audioUnlock();
       const mode = curMode();
       const mk = mode.mapKey || 'frostline';
-      const ok = await ensureKeys(matchList(G.sel, mk), { title: mk === 'verdant' ? 'VERDANT ISLE PACK' : mk === 'friend' ? 'FRIEND ISLAND PACK' : 'MATCH PACK' });
+      const ok = await ensureKeys(matchList(G.sel, mk), { title: mk === 'verdant' ? 'VERDANT ISLE PACK' : mk === 'friend' ? 'FRIEND ISLAND PACK' : mk === 'outpost' ? 'OUTPOST PACK' : 'MATCH PACK' });
       if (!ok) return;
       ensureWorld(mk);
       startMatch();

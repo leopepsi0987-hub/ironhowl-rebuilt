@@ -22,6 +22,8 @@ const DEFS = {
   pet_carrot:  { url: 'models/pets/carrot.glb', kind: 'gltf' },
   pet_leminha: { url: 'models/pets/leminha.glb', kind: 'gltf' },
   pet_puppy:   { url: 'models/pets/puppy.glb', kind: 'gltf' },
+  outpost:    { url: 'models/outpost.glb', kind: 'gltf' },
+  outpostcol: { url: 'models/outpost-collision.glb', kind: 'gltf' },
   friend:    { url: 'models/friend-island.glb', kind: 'gltf' },
   friendcol: { url: 'models/friend-island-collision.glb', kind: 'gltf' },
   verdant:   { url: 'models/verdant-isle.glb', kind: 'gltf' },
@@ -48,7 +50,7 @@ export function lobbyList(sel) {
 }
 export function matchList(sel, mapKey) {
   const l = ['wall', 'ak47', 'm4a1', 'deagle'];
-  if (mapKey === 'verdant') l.push('verdant', 'verdantcol'); else if (mapKey === 'friend') l.push('friend', 'friendcol'); else l.push('map', 'collision');
+  if (mapKey === 'verdant') l.push('verdant', 'verdantcol'); else if (mapKey === 'friend') l.push('friend', 'friendcol'); else if (mapKey === 'outpost') l.push('outpost', 'outpostcol'); else l.push('map', 'collision');
   for (const s of SOUND_IDS) l.push('snd_' + s);
   if (sel.wep && !l.includes(sel.wep)) l.push(sel.wep);
   if (sel.op && sel.op !== 'body' && DEFS[sel.op] && !l.includes(sel.op)) l.push(sel.op);

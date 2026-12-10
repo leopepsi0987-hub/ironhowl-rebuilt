@@ -37,6 +37,7 @@ export const VARENA = { x0: -400, x1: 400, z0: -400, z1: 400 };
 
 export const MAPS = {
   frostline: { mapKey: 'map', colKey: 'collision', arena: ARENA, sky: 0x9ab8d4, fog: [50, 200], camFar: 400 },
+  outpost:   { mapKey: 'outpost', colKey: 'outpostcol', arena: { x0: -130, x1: 100, z0: 290, z1: 500 }, sky: 0x9ab8d4, fog: [80, 400], camFar: 700 },
   friend:    { mapKey: 'friend', colKey: 'friendcol', arena: { x0: -300, x1: 300, z0: -300, z1: 300 }, sky: 0x9fd0e8, fog: [150, 900], camFar: 1200 },
   verdant:   { mapKey: 'verdant', colKey: 'verdantcol', arena: VARENA, land: [4.5, 60], sky: 0x9fcdb8, fog: [100, 700], camFar: 900 },
 };
@@ -113,7 +114,7 @@ export const PETS = [
 // Game modes from the original. blue/red = team sizes this build can field.
 export const MODES = [
   { id: 'duel',      name: 'FANG DUEL', map: 'FROSTLINE ARENA', desc: 'Pure 1v1. No backup, no excuses.', card: 'art/card-frostline.jpg', playable: true,  blue: 1, red: 1, mapKey: 'frostline' },
-  { id: 'lonewolf2', name: 'LONE WOLF', map: 'VERDANT ISLE', desc: '4v4 in the jungle. Second Lone Wolf map — coming with the isle.', card: 'art/card-verdant.jpg', playable: false, blue: 4, red: 4, mapKey: 'verdant' },
+  { id: 'lonewolf2', name: 'LONE WOLF', map: 'OUTPOST', desc: '4v4 at the outpost. First to 4 rounds takes it.', card: 'art/card-outpost.jpg', playable: true, blue: 4, red: 4, mapKey: 'outpost' },
   { id: 'lonewolf', name: 'LONE WOLF', map: 'FROSTLINE ARENA', desc: '4v4 squad fight on the ice. First to 4 rounds takes it.', card: 'art/card-frostline.jpg', playable: true,  blue: 4, red: 4, mapKey: 'frostline' },
   { id: 'lasthowl',  name: 'LAST HOWL', map: 'VERDANT ISLE',    desc: 'Thirty fighters drop in. Loot, outrun the storm, be the last one standing.', card: 'art/card-verdant.jpg', playable: true, br: true, blue: 1, red: 29, mapKey: 'verdant' },
   { id: 'hangout',   name: 'HANG OUT',  map: 'FRIEND ISLAND',   desc: 'A chill place to connect and explore. No weapons, just good vibes.',        card: 'art/card-friend.jpg',  playable: true, hangout: true, red: 0, blue: 1, mapKey: 'friend' },
