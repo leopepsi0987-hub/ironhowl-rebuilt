@@ -147,23 +147,47 @@ function spawnFighters() {
   }
 }
 
+// Per-weapon hand fits ported from the original game's tuned weapon table
+// (its /weapon-lab values, bone-local on RightHand; same rig + models, so 1:1).
+const WEAPON_FIT = {
+  m4a1:   { p: [3.153, 23, 5.982],   q: [-.6474, -.7399, -.1488, .1066], s: 78.6 },
+  ak47:   { p: [.967, 25, 3.796],    q: [-.3938, -.4834, -.5243, .5799], s: 100 },
+  scar:   { p: [5.339, 25, 6.111],   q: [-.3507, -.5515, -.5574, .5119], s: 77.2 },
+  mp40:   { p: [1.224, 23, 6.368],   q: [-.3165, -.4732, -.5759, .5867], s: 73.8 },
+  ump:    { p: [2.767, 11.512, 2.767], q: [-.3416, -.4201, -.6098, .5788], s: 75.7 },
+  m1014:  { p: [3.024, 25, 6.882],   q: [-.3451, -.4303, -.6199, .558], s: 70.9 },
+  spas12: { p: [3.796, 22, 8.683],   q: [-.3432, -.4324, -.6011, .5779], s: 79.1 },
+  awm:    { p: [7.397, 27, 10.097],  q: [-.3971, -.3835, -.6334, .5423], s: 76.7 },
+  kar98k: { p: [4.182, 29, 9.84],    q: [-.3432, -.4324, -.6011, .5779], s: 72.8 },
+  m249:   { p: [7.011, 20, 7.783],   q: [-.3758, -.4035, -.621, .5571], s: 84.4 },
+  deagle: { p: [2.253, 14.984, 7.011], q: [-.3636, -.4148, -.595, .5845], s: 27 },
+  knife:  { p: [6.013, 25, 10.458],  q: [-.4767, -.2818, -.5451, .6294], s: 44.6 },
+};
+
 function attachWeapon(char, wepId) {
   const wm = weaponModel(wepId);
   if (!wm) return;
   const w = wm.clone(true);
-  const box = new THREE.Box3().setFromObject(w);
-  const size = box.getSize(new THREE.Vector3());
-  const s = 1.1 / Math.max(size.x, size.y, size.z);
   const hand = char.inner.getObjectByName('RightHand');
   if (!hand) return;
-  // the rig root is scaled 0.01: compensate or the gun renders at 1% size
-  hand.updateWorldMatrix(true, false);
-  const ws = new THREE.Vector3();
-  hand.getWorldScale(ws);
-  const k = ws.x || 1;
-  w.scale.multiplyScalar(s / k);
-  w.rotation.set(Math.PI / 2, 0, 0);
-  w.position.set(0, 0.05 / k, 0.02 / k);
+  const fit = WEAPON_FIT[wepId];
+  if (fit) {
+    w.position.set(fit.p[0], fit.p[1], fit.p[2]);
+    w.quaternion.set(fit.q[0], fit.q[1], fit.q[2], fit.q[3]);
+    w.scale.setScalar(fit.s);
+  } else {
+    // generic fallback for anything without a tuned fit
+    const box = new THREE.Box3().setFromObject(w);
+    const size = box.getSize(new THREE.Vector3());
+    const s = 1.1 / Math.max(size.x, size.y, size.z);
+    hand.updateWorldMatrix(true, false);
+    const ws = new THREE.Vector3();
+    hand.getWorldScale(ws);
+    const k = ws.x || 1;
+    w.scale.multiplyScalar(s / k);
+    w.rotation.set(Math.PI / 2, 0, 0);
+    w.position.set(0, 0.05 / k, 0.02 / k);
+  }
   hand.add(w);
 }
 
@@ -528,7 +552,8 @@ function menuScene() {
     const size = box.getSize(new THREE.Vector3());
     pet.scale.multiplyScalar(0.42 / Math.max(size.x, size.y, size.z));
     const box2 = new THREE.Box3().setFromObject(pet);
-    pet.position.set(0.95, -box2.min.y, -0.15);
+    // left of the character, clear of the mode card + START on the right
+    pet.position.set(-0.95, -box2.min.y, 0.3);
     lobby.petBaseY = pet.position.y;
     lobby.scene.add(pet);
     lobby.pet = pet;
@@ -698,9 +723,12 @@ const DEFS_PET_OK = (k) => PET_KEYS.has(k);
   };
   ui.buildLobby(G.sel, lobbyActions);
   menuScene();
+  // not once: every tap retries the unlock, so music that was still downloading
+  // during the first tap starts as soon as its decode lands
   const firstGesture = () => { audioUnlock(); if (G.musicOn && G.state === 'menu') musicStart(); };
-  addEventListener('pointerdown', firstGesture, { once: true });
-  addEventListener('touchstart', firstGesture, { once: true });
+  addEventListener('pointerdown', firstGesture);
+  addEventListener('touchstart', firstGesture);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) audioUnlock(); });
   // lobby UI click blips (menu only, not in-match)
   document.addEventListener('click', (e) => {
     if (G.state !== 'menu') return;

@@ -285,15 +285,21 @@ export async function loadAll(onProgress, renderer, sequential = false, lite = f
 // ---- sound playback (WebAudio, unlocks on first gesture) ----
 let ctx = null;
 const buffers = {};
+let decodingMusic = false;
 export function audioUnlock() {
   if (!ctx) {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
-    for (const [k, buf] of Object.entries(A.sounds)) {
-      if (buf) ctx.decodeAudioData(buf.slice(0), (ab) => { buffers[k] = ab; });
-    }
-    if (A.music) ctx.decodeAudioData(A.music.slice(0), (ab) => { buffers.__music = ab; if (wantMusic) musicStart(); });
   }
   if (ctx.state === 'suspended') ctx.resume();
+  for (const [k, buf] of Object.entries(A.sounds)) {
+    if (buf && !buffers[k]) ctx.decodeAudioData(buf.slice(0), (ab) => { buffers[k] = ab; });
+  }
+  // music often isn't downloaded yet on the first tap (slow connections), so retry
+  // the decode on every gesture until it lands - otherwise it never plays
+  if (A.music && !buffers.__music && !decodingMusic) {
+    decodingMusic = true;
+    ctx.decodeAudioData(A.music.slice(0), (ab) => { buffers.__music = ab; decodingMusic = false; if (wantMusic) musicStart(); }, () => { decodingMusic = false; });
+  }
 }
 export function playSound(name, vol = 1, rate = 1) {
   if (!ctx || !buffers[name]) return;
