@@ -541,7 +541,7 @@ function menuScene() {
   lobby.char.group.rotation.y = 0; // model faces +Z, toward the camera
   lobby.scene.add(lobby.char.group);
   playAnim(lobby.char, 'breathing_idle');
-  attachWeapon(lobby.char, G.sel.wep);
+  // like the original lobby: no gun in hand here; weapons show in-match only
   attachPack(lobby.char, G.sel.pack);
 
   if (lobby.pet) { lobby.scene.remove(lobby.pet); lobby.pet = null; }
