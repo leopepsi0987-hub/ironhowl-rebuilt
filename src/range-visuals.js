@@ -237,11 +237,17 @@ export function makeCinderCurl(gun, camera) {
     map: scaleTexture(), color: 0xffffff, roughness: .38, metalness: .25,
     emissive: 0x4a0612, emissiveIntensity: .28,
   });
-  bodyMat.onBeforeCompile = sh => {   // fresnel ember rim: crimson edge glow, dark center
-    sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>',
+  const timeU = { value: 0 };
+  bodyMat.onBeforeCompile = sh => {   // fresnel ember rim + dark-red glow pulse rolling tail to head
+    sh.uniforms.uTime = timeU;
+    sh.fragmentShader = ('uniform float uTime;\n' + sh.fragmentShader).replace('#include <emissivemap_fragment>',
       `#include <emissivemap_fragment>
        float rim = pow(1.0 - clamp(dot(normalize(vViewPosition), normalize(vNormal)), 0.0, 1.0), 2.4);
-       totalEmissiveRadiance += vec3(.85, .03, .12) * rim * .6;`);
+       totalEmissiveRadiance += vec3(.85, .03, .12) * rim * .6;
+       float su = vMapUv.x / 46.0;
+       float wave = fract(su - uTime * .30);
+       float pulse = smoothstep(0.0, .08, wave) * (1.0 - smoothstep(.08, .34, wave));
+       totalEmissiveRadiance += vec3(1.05, .05, .13) * pulse * (0.45 + 0.55 * rim);`);
   };
   const body = makeTube(bodyMat);
   
@@ -283,11 +289,13 @@ export function makeCinderCurl(gun, camera) {
     body.mesh.visible = head.visible = visible;
     if (!visible) { glow.intensity = 0; return; }
     t += dt;
+    timeU.value = t;
     fill(body, t, 1);
     pathPoint(1, t, P); pathPoint(.97, t, P1);
     F.subVectors(P, P1).normalize();
     head.position.copy(P).addScaledVector(F, len * .02);
-    // screen-space heading of the snake at the head
+    // head always faces down the barrel (gun-local +z), away from the player
+    F.set(0, 0, 1);
     A.copy(head.position); gun.localToWorld(A); A.project(camera);
     B2.copy(head.position).addScaledVector(F, len * .1); gun.localToWorld(B2); B2.project(camera);
     const dx = (B2.x - A.x) * camera.aspect, dy = B2.y - A.y;
