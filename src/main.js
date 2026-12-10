@@ -95,10 +95,10 @@ function spawnFighters() {
   p.char = makeCharacter(G.sel.op);
   world.scene.add(p.char.group);
   playAnim(p.char, 'breathing_idle');
-  attachWeapon(p.char, G.sel.wep);
-  G.fighters.push(p);
-
   const mode = curMode();
+  // hangout is weapon-free: no gun in hand, no crosshair, no walls
+  if (!mode.hangout) attachWeapon(p.char, G.sel.wep);
+  G.fighters.push(p);
 
   if (mode.hangout) {
     const spots = brSpawnPoints(1);
@@ -183,7 +183,7 @@ function startMatch() {
   musicStop();
   ui.hideLoading();
   ui.showMenu(false);
-  ui.showHud(true);
+  ui.showHud(true, curMode().hangout);
   // lobby scene stays alive in the background; we just stop rendering it
   startRound();
 }
@@ -720,7 +720,7 @@ function frame(dt, doRender) {
 
       // actions
       if (input.reloadPressed) p.weapon.startReload();
-      if (input.wallPressed && p.wallCd <= 0) {
+      if (input.wallPressed && p.wallCd <= 0 && !curMode().hangout) {
         deployWall(p.pos, p.yaw + Math.PI);
         p.wallCd = RULES.wallCooldown;
         playSound('buy', 0.4);
@@ -755,11 +755,12 @@ function frame(dt, doRender) {
         p.char.group.position.copy(p.pos);
         p.char.group.rotation.y = p.yaw + Math.PI;
         const hSpeed = Math.hypot(p.mover.vel.x, p.mover.vel.z);
+        const un = curMode().hangout;
         if (!p.alive) { /* death anim handled in damageFighter */ }
-        else if (!p.mover.grounded) playAnim(p.char, 'rifle_jump');
-        else if (p.mover.crouched) playAnim(p.char, hSpeed > 1 ? 'crouch_walk' : 'crouch_idle');
-        else if (hSpeed > 1) playAnim(p.char, input.sprint && !input.ads ? 'run_unarmed' : 'rifle_run');
-        else playAnim(p.char, 'rifle_aiming_idle');
+        else if (!p.mover.grounded) playAnim(p.char, un ? 'jump_unarmed' : 'rifle_jump');
+        else if (p.mover.crouched) playAnim(p.char, hSpeed > 1 ? (un ? 'walk_unarmed' : 'crouch_walk') : (un ? 'crouch_idle_unarmed' : 'crouch_idle'));
+        else if (hSpeed > 1) playAnim(p.char, (input.sprint && !input.ads) || un ? 'run_unarmed' : 'rifle_run');
+        else playAnim(p.char, un ? 'breathing_idle' : 'rifle_aiming_idle');
         p.char.mixer.update(dt);
       }
 
@@ -798,7 +799,8 @@ function frame(dt, doRender) {
         viewModel.position.lerp(new THREE.Vector3(adsPos.x, adsPos.y + bob, adsPos.z + vmKick * 0.06), 0.35);
         viewModel.rotation.set(vmKick * 0.09, Math.PI, 0);
       }
-      ui.crosshair(p.weapon.def.spread * 2200 * (input.ads ? 0.4 : 1) + p.weapon.recoil * 26, !input.ads || p.weapon.def.zoom < 2);
+      const hg = curMode().hangout;
+      ui.crosshair(hg ? 0 : p.weapon.def.spread * 2200 * (input.ads ? 0.4 : 1) + p.weapon.recoil * 26, hg ? false : (!input.ads || p.weapon.def.zoom < 2));
     } else {
       consumeLook(1);
       // spectate teammate
@@ -855,7 +857,8 @@ function frame(dt, doRender) {
 
   // ---- HUD ----
   if (p && G.state !== 'menu') {
-    ui.hud(p.hp, RULES.hp, Number.isFinite(p.weapon.reserve) ? p.weapon.ammo + ' / ' + p.weapon.reserve : p.weapon.ammo, p.weapon.def.mag, p.weapon.def.name, p.wallCd, G.score.blue, G.score.red, G.state === 'live' ? G.roundT : G.countT);
+    const hg = curMode().hangout;
+    ui.hud(p.hp, RULES.hp, hg ? '' : (Number.isFinite(p.weapon.reserve) ? p.weapon.ammo + ' / ' + p.weapon.reserve : p.weapon.ammo), hg ? 0 : p.weapon.def.mag, hg ? '' : p.weapon.def.name, hg ? null : p.wallCd, G.score.blue, G.score.red, G.state === 'live' ? G.roundT : G.countT);
   }
 
   if (doRender) renderer.render(world.scene, camera);

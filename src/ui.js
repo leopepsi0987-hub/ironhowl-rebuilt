@@ -118,10 +118,14 @@ export const ui = {
   },
   hideLoading() { $('loading').style.display = 'none'; $('loadart').style.display = 'none'; },
   showMenu(show) { $('menu').style.display = show ? 'flex' : 'none'; },
-  showHud(show) {
+  showHud(show, hangout = false) {
     const touch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
     $('hud').style.display = show ? 'block' : 'none';
     $('touch').style.display = show && touch ? 'block' : 'none';
+    // hangout has no combat: hide fire/ads/reload/wall/swap on touch
+    for (const id of ['btnFire', 'btnAds', 'btnReload', 'btnWall', 'btnSwap']) {
+      const b = $(id); if (b) b.style.display = hangout ? 'none' : 'flex';
+    }
     $('deskhint').style.display = show && !touch ? 'block' : 'none';
     if (!show) document.exitPointerLock && document.exitPointerLock();
   },
@@ -274,7 +278,8 @@ export const ui = {
     $('healthbar').firstElementChild.style.width = Math.max(0, hp / maxHp * 100) + '%';
     $('healthnum').textContent = Math.max(0, Math.ceil(hp)) + ' HP';
     $('ammo').innerHTML = `${mag === 0 ? '—' : ammo}<small>${wname}</small>`;
-    $('wallcd').textContent = wallCd <= 0 ? 'FROST WALL READY' : 'WALL ' + Math.ceil(wallCd) + 's';
+    $('wallcd').style.display = wallCd === null ? 'none' : 'block';
+    if (wallCd !== null) $('wallcd').textContent = wallCd <= 0 ? 'FROST WALL READY' : 'WALL ' + Math.ceil(wallCd) + 's';
     $('scoreB').textContent = scoreB; $('scoreR').textContent = scoreR;
     const m = Math.floor(Math.max(0, timeLeft) / 60), s = Math.floor(Math.max(0, timeLeft) % 60);
     $('timer').textContent = `${m}:${String(s).padStart(2, '0')}`;
