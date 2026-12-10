@@ -59,6 +59,9 @@ export function matchList(sel, mapKey) {
   else if (mapKey === 'friend') l.push('friend', 'friendcol', ...CAR_IDS.map(c => 'car_' + c)); else if (mapKey === 'outpost') l.push('outpost', 'outpostcol'); else l.push('map', 'collision');
   for (const s of SOUND_IDS) l.push('snd_' + s);
   if (sel.wep && !l.includes(sel.wep)) l.push(sel.wep);
+  // the backup slot (SWAP) needs its own model in hand, otherwise the fallback shows an AK
+  const bk = sel.wep === 'deagle' ? 'ump' : 'deagle';
+  if (!l.includes(bk)) l.push(bk);
   if (sel.op && sel.op !== 'body' && DEFS[sel.op] && !l.includes(sel.op)) l.push(sel.op);
   const pk = PET_KEY[sel.pet || 'carrot'];
   if (pk && !l.includes(pk)) l.push(pk);
