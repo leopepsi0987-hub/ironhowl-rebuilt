@@ -58,10 +58,10 @@ const CATALOG = {
     { id: 'puppy', name: 'PUPPY', sub: 'Lobby companion', price: 300, img: 'art/pets/puppy.webp' },
   ],
   car: [
-    { id: 'corvette', name: 'CORVETTE', sub: 'Drivable on Friend Island', price: 800, img: 'art/cars/car-corvette.jpg' },
-    { id: 'truck70', name: 'TRUCK 70', sub: 'Drivable on Friend Island', price: 900, img: 'art/cars/car-truck70.jpg' },
-    { id: 'monster', name: 'MONSTER', sub: 'Drivable on Friend Island', price: 1000, img: 'art/cars/car-monster.jpg' },
-    { id: 'gtr', name: 'GTR', sub: 'Drivable on Friend Island', price: 1200, img: 'art/cars/car-gtr.jpg' },
+    { id: 'corvette', name: 'CORVETTE', sub: 'Parked on Friend Island', price: 800, img: 'art/cars/car-corvette.jpg' },
+    { id: 'truck70', name: 'TRUCK 70', sub: 'Parked on Friend Island', price: 900, img: 'art/cars/car-truck70.jpg' },
+    { id: 'monster', name: 'MONSTER', sub: 'Parked on Friend Island', price: 1000, img: 'art/cars/car-monster.jpg' },
+    { id: 'gtr', name: 'GTR', sub: 'Parked on Friend Island', price: 1200, img: 'art/cars/car-gtr.jpg' },
   ],
 };
 
