@@ -11,6 +11,7 @@ export const world = {
   scene: null, collision: null, walls: [],   // walls: {mesh, hp, ttl}
   bounds: null, center: new THREE.Vector3(),
   spawns: { blue: [], red: [] },
+  carProps: [],
   zone: { cx: 0, cz: 0, r0: 30, r: 30, target: 30, dps: 0, phase: 0, timer: 0, active: false, mesh: null },
 };
 
@@ -62,23 +63,29 @@ export function buildWorld(mapId = 'frostline') {
   scene.add(world.zone.mesh);
 
   findSpawns(cfg);
-  if (mapId === 'friend') placeCars(scene);
+  world.carProps = [];
   return scene;
 }
 
 // parked cars near the hangout spawn (props only, no driving)
 const CAR_KEYS = ['car_corvette', 'car_gtr', 'car_monster', 'car_truck70'];
-function placeCars(scene) {
-  const base = world.spawns.blue[0] || world.center;
-  CAR_KEYS.forEach((k, i) => {
+export function placeCars(base) {
+  // clear any props from a previous visit
+  for (const old of world.carProps) world.scene.remove(old);
+  world.carProps = [];
+  const by = base.y;
+  let placed = 0;
+  for (let i = 0; placed < CAR_KEYS.length && i < 24; i++) {
+    const k = CAR_KEYS[placed];
     const g = A.gltf[k];
-    if (!g) return;
+    if (!g) { placed++; continue; }
+    const ang = i * 1.1 + 0.4;
+    const r = 9 + (i % 3) * 5;
+    const x = base.x + Math.cos(ang) * r, z = base.z + Math.sin(ang) * r;
+    const gy = groundAt(x, z, by + 25, 90);
+    if (gy === null || Math.abs(gy - by) > 4) continue;   // water or a roof: try the next spot
     const car = g.scene.clone(true);
     car.name = 'prop_' + k;
-    const ang = i * (Math.PI / 2) + 0.4;
-    const r = 10 + (i % 2) * 7;
-    const x = base.x + Math.cos(ang) * r, z = base.z + Math.sin(ang) * r;
-    const gy = groundAt(x, z, base.y + 20, 80);
     car.position.set(x, 0, z);
     car.rotation.y = ang + Math.PI / 2;
     // normalize: real-car footprint ~4.6m long, wheels on the ground
@@ -88,9 +95,11 @@ function placeCars(scene) {
     const s = 4.6 / longest;
     if (s < 0.5 || s > 2) car.scale.setScalar(s);
     const bb2 = new THREE.Box3().setFromObject(car);
-    car.position.y = (gy !== null ? gy : base.y) - bb2.min.y;
-    scene.add(car);
-  });
+    car.position.y = gy - bb2.min.y;
+    world.scene.add(car);
+    world.carProps.push(car);
+    placed++;
+  }
 }
 
 function findSpawns(cfg) {

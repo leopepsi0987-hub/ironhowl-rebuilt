@@ -1,7 +1,7 @@
 // Ironhowl Rebuilt — main game orchestration.
 import * as THREE from 'three';
 import { loadAll, loadLobby, ensureKeys, isLoaded, matchList, A, audioUnlock, playSound, musicStart, musicStop, musicSet } from './assets.js';
-import { buildWorld, world, deployWall, updateWalls, zoneStart, zoneReset, updateZone, inZone, groundAt, rayHit, brSpawnPoints } from './world.js';
+import { buildWorld, world, deployWall, updateWalls, zoneStart, zoneReset, updateZone, inZone, groundAt, rayHit, brSpawnPoints, placeCars } from './world.js';
 import { makeCharacter, playAnim, Mover } from './actors.js';
 import { Weapon, hitscan, applySpread, Effects } from './combat.js';
 import { Bot } from './bots.js';
@@ -104,6 +104,7 @@ function spawnFighters() {
     const spots = brSpawnPoints(1);
     p.pos.copy(spots[0]); p.mover.pos.copy(spots[0]);
     p.yaw = Math.atan2(-(world.center.x - p.pos.x), -(world.center.z - p.pos.z));
+    placeCars(p.pos);
     clearCrates();
     return;
   }
