@@ -9,7 +9,7 @@ import { input, initInput, pollKeys, consumeLook, IS_TOUCH } from './input.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { ui } from './ui.js';
 import { submitScore } from './online.js';
-import { RULES, WEAPONS, OPERATIVES, BOT_NAMES, PETS, MODES, MAPS, damageAt, MOVE } from './config.js';
+import { RULES, WEAPONS, OPERATIVES, BOT_NAMES, PETS, PACKS, MODES, MAPS, damageAt, MOVE } from './config.js';
 
 // ---------- renderer ----------
 const canvas = document.getElementById('game');
@@ -35,7 +35,7 @@ let savedSel = {};
 try { savedSel = JSON.parse(localStorage.getItem('ih_sel') || '{}'); } catch (e) {}
 const G = {
   state: 'loading',          // loading | menu | countdown | live | roundEnd | matchEnd
-  sel: { op: savedSel.op || 'body', wep: savedSel.wep || 'ak47', pet: savedSel.pet || 'carrot', mode: (savedSel.mode === 'ironclash' ? 'lonewolf' : savedSel.mode) || 'lonewolf' },
+  sel: { op: savedSel.op || 'body', wep: savedSel.wep || 'ak47', pet: savedSel.pet || 'carrot', pack: savedSel.pack || 'pack_std', mode: (savedSel.mode === 'ironclash' ? 'lonewolf' : savedSel.mode) || 'lonewolf' },
   fighters: [], bots: [],
   player: null,
   score: { blue: 0, red: 0 },
@@ -99,6 +99,7 @@ function spawnFighters() {
   const mode = curMode();
   // hangout is weapon-free: no gun in hand, no crosshair, no walls
   if (!mode.hangout) attachWeapon(p.char, G.sel.wep);
+  attachPack(p.char, G.sel.pack);
   G.fighters.push(p);
 
   if (mode.hangout) {
@@ -164,6 +165,34 @@ function attachWeapon(char, wepId) {
   w.rotation.set(Math.PI / 2, 0, 0);
   w.position.set(0, 0.05 / k, 0.02 / k);
   hand.add(w);
+}
+
+// wearable backpack on the spine; same 0.01 rig-scale compensation as the gun
+function attachPack(char, packId) {
+  const src = A.gltf.backpack;
+  if (!src) return;
+  const def = PACKS.find(p => p.id === packId) || PACKS[0];
+  const w = src.scene.clone(true);
+  w.traverse((n) => {
+    if (n.isMesh && def.tint) {
+      n.material = n.material.clone();
+      n.material.color.multiply(new THREE.Color(def.tint));
+    }
+  });
+  const spine = char.inner.getObjectByName('Spine2');
+  if (!spine) return;
+  spine.updateWorldMatrix(true, false);
+  const ws = new THREE.Vector3();
+  spine.getWorldScale(ws);
+  const k = ws.x || 1;
+  const box = new THREE.Box3().setFromObject(w);
+  const size = box.getSize(new THREE.Vector3());
+  const s = 0.42 / Math.max(size.x, size.y, size.z);
+  w.scale.multiplyScalar(s / k);
+  // spine-local: rig faces +Z, so the pack hangs on -Z with a slight rise
+  w.position.set(0, 0.02 / k, -0.13 / k);
+  char.pack = w;
+  spine.add(w);
 }
 
 function makeBotFighter(name, team, opId, wepId) {
@@ -489,6 +518,7 @@ function menuScene() {
   lobby.scene.add(lobby.char.group);
   playAnim(lobby.char, 'breathing_idle');
   attachWeapon(lobby.char, G.sel.wep);
+  attachPack(lobby.char, G.sel.pack);
 
   if (lobby.pet) { lobby.scene.remove(lobby.pet); lobby.pet = null; }
   const petDef = PETS.find(pt => pt.id === G.sel.pet);
@@ -596,7 +626,7 @@ const DEFS_PET_OK = (k) => PET_KEYS.has(k);
   ui.showMenu(true);
   buildLobbyScene();
   const saveSel = () => { try { localStorage.setItem('ih_sel', JSON.stringify(G.sel)); } catch (e) {} };
-  let lastOp = G.sel.op, lastWep = G.sel.wep, lastPet = G.sel.pet;
+  let lastOp = G.sel.op, lastWep = G.sel.wep, lastPet = G.sel.pet, lastPack = G.sel.pack;
   const lobbyActions = {
     get dances() { return A.danceClips.map(c => c.name); },
     ensureDances: async () => {
@@ -628,6 +658,13 @@ const DEFS_PET_OK = (k) => PET_KEYS.has(k);
         if (!ok) { G.sel.pet = lastPet; ui.buildLobby(G.sel, lobbyActions); return; }
       }
       lastPet = G.sel.pet; saveSel(); if (G.state === 'menu') menuScene();
+    },
+    onPack: async () => {
+      if (!isLoaded('backpack')) {
+        const ok = await ensureKeys(['backpack'], { title: 'BACKPACK' });
+        if (!ok) { G.sel.pack = lastPack; ui.buildLobby(G.sel, lobbyActions); return; }
+      }
+      lastPack = G.sel.pack; saveSel(); if (G.state === 'menu') menuScene();
     },
     onMode: () => { saveSel(); ui.buildLobby(G.sel, lobbyActions); },
     onDance: async (name) => {

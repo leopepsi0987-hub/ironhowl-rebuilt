@@ -117,6 +117,14 @@ export const PETS = [
   { id: 'puppy',   name: 'PUPPY',   model: 'pet_puppy' },
 ];
 
+// wearable backpack (model recovered from his original game); tint = recolor variant
+export const PACKS = [
+  { id: 'pack_std',     name: 'STANDARD PACK', tint: null },
+  { id: 'pack_arctic',  name: 'ARCTIC PACK',   tint: 0xb8c4cf },
+  { id: 'pack_crimson', name: 'CRIMSON PACK',  tint: 0x8c2f2f },
+  { id: 'pack_gold',    name: 'GOLD PACK',     tint: 0xd4a017 },
+];
+
 // Game modes from the original. blue/red = team sizes this build can field.
 export const MODES = [
   { id: 'duel',      name: 'FANG DUEL', map: 'FROSTLINE ARENA', desc: 'Pure 1v1. No backup, no excuses.', card: 'art/card-frostline.jpg', playable: true,  blue: 1, red: 1, mapKey: 'frostline' },

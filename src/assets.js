@@ -14,6 +14,7 @@ const DEFS = {
   wall:      { url: 'models/frost_wall.glb', kind: 'gltf' },
   anims:     { url: 'models/operative-anims.glb', kind: 'gltf' },
   dances:    { url: 'models/operative-dances.glb', kind: 'gltf' },
+  backpack:  { url: 'models/backpack.glb', kind: 'gltf' },
   body:      { url: 'models/operative-body.glb', kind: 'gltf' },
   ember:     { url: 'models/operative-ember.glb', kind: 'gltf' },
   lumen:     { url: 'models/operative-lumen.glb', kind: 'gltf' },

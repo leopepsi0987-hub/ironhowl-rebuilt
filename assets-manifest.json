@@ -98,6 +98,11 @@
   "models/cars/truck70.glb": 1603184,
   "art/characters/character-arctic.jpg": 60650,
   "art/characters/character-crimson.jpg": 61641,
-  "art/characters/character-sahara.jpg": 60911
+  "art/characters/character-sahara.jpg": 60911,
+  "models/backpack.glb": 1329696,
+  "art/packs/pack-std.webp": 8874,
+  "art/packs/pack-arctic.webp": 7194,
+  "art/packs/pack-crimson.webp": 5880,
+  "art/packs/pack-gold.webp": 7892
  }
 }

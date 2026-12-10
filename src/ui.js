@@ -1,5 +1,5 @@
 // HUD + lobby.
-import { OPERATIVES, WEAPONS, PETS, MODES } from './config.js';
+import { OPERATIVES, WEAPONS, PETS, MODES, PACKS } from './config.js';
 import { fetchTop } from './online.js';
 
 const $ = (id) => document.getElementById(id);
@@ -56,6 +56,11 @@ const CATALOG = {
   pet: [
     { id: 'leminha', name: 'LEMINHA', sub: 'Lobby companion', price: 300, img: 'art/pets/leminha.webp' },
     { id: 'puppy', name: 'PUPPY', sub: 'Lobby companion', price: 300, img: 'art/pets/puppy.webp' },
+  ],
+  pack: [
+    { id: 'pack_arctic', name: 'ARCTIC PACK', sub: 'Worn on your back', price: 150, img: 'art/packs/pack-arctic.webp' },
+    { id: 'pack_crimson', name: 'CRIMSON PACK', sub: 'Worn on your back', price: 150, img: 'art/packs/pack-crimson.webp' },
+    { id: 'pack_gold', name: 'GOLD PACK', sub: 'Worn on your back', price: 300, img: 'art/packs/pack-gold.webp' },
   ],
   car: [
     { id: 'corvette', name: 'CORVETTE', sub: 'Parked on Friend Island', price: 800, img: 'art/cars/car-corvette.jpg' },
@@ -197,8 +202,8 @@ export const ui = {
     const OP_ART = { body: 'howl', ember: 'ember', lumen: 'lumen', nyx: 'nyx', onyx: 'onyx', vireo: 'vireo', body_arctic: 'arctic', body_crimson: 'crimson', body_sahara: 'sahara' };
 
     const sections = {
-      backpack: ['CHARACTERS', 'WEAPONS', 'DANCES', 'PETS', 'CARS', 'SKINS'],
-      shop: ['SKINS', 'CHARACTERS', 'DANCES', 'PETS', 'CARS'],
+      backpack: ['CHARACTERS', 'WEAPONS', 'BACKPACKS', 'DANCES', 'PETS', 'CARS', 'SKINS'],
+      shop: ['SKINS', 'CHARACTERS', 'BACKPACKS', 'DANCES', 'PETS', 'CARS'],
     };
 
     const renderBackpack = (box, sec) => {
@@ -225,6 +230,12 @@ export const ui = {
           img: pt.id === 'none' ? '' : `art/pets/${pt.id}.png`, title: pt.name, sub: pt.id === 'none' ? 'Go alone' : 'Lobby companion', sel: sel.pet === pt.id,
           onPick: () => { sel.pet = pt.id; actions.onPet(); this.openPanel('backpack', sel, actions, sec); },
         })));
+      } else if (sec === 'BACKPACKS') {
+        const packs = PACKS.filter(p => p.id === 'pack_std' || owns('pack', p.id));
+        cardGrid(box, packs.map(p => ({
+          img: `art/packs/${p.id === 'pack_std' ? 'pack-std' : p.id.replace('_', '-')}.webp`, title: p.name, sub: 'Worn on your back', sel: sel.pack === p.id,
+          onPick: () => { sel.pack = p.id; actions.onPack(); this.openPanel('backpack', sel, actions, sec); },
+        })));
       } else if (sec === 'CARS') {
         const cars = CATALOG.car.filter(c => owns('car', c.id));
         if (!cars.length) { box.insertAdjacentHTML('beforeend', '<p style="color:#9ca3af;font-size:13px">No cars yet — get one in the SHOP.</p>'); }
@@ -237,7 +248,7 @@ export const ui = {
     };
 
     const renderShop = (box, sec) => {
-      const kind = { SKINS: 'skin', CHARACTERS: 'op', DANCES: 'dance', PETS: 'pet', CARS: 'car' }[sec];
+      const kind = { SKINS: 'skin', CHARACTERS: 'op', BACKPACKS: 'pack', DANCES: 'dance', PETS: 'pet', CARS: 'car' }[sec];
       let items = CATALOG[kind];
       if (kind === 'dance') items = actions.dances.slice(2).map(n => ({ id: n, name: n.replace(/_/g, ' ').toUpperCase(), sub: 'Dance move', price: 200, img: '' }));
       items = items.filter(it => !owns(kind, it.id));
