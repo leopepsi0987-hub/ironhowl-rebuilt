@@ -18,11 +18,11 @@ export const RULES = {
   zoneStart: 0.62, zoneFinal: 0.16,
   // battle royale storm: slower, longer, deadlier late
   zoneBR: [
-    { delay: 45, shrink: 30, dps: 4 },
-    { delay: 30, shrink: 25, dps: 8 },
-    { delay: 25, shrink: 20, dps: 14 },
-    { delay: 20, shrink: 15, dps: 22 },
-    { delay: 15, shrink: 12, dps: 32 },
+    { delay: 90, shrink: 40, dps: 3 },
+    { delay: 60, shrink: 35, dps: 6 },
+    { delay: 45, shrink: 30, dps: 12 },
+    { delay: 35, shrink: 25, dps: 20 },
+    { delay: 25, shrink: 20, dps: 30 },
   ],
 };
 

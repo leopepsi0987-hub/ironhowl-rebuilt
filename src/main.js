@@ -111,6 +111,7 @@ function spawnFighters() {
       const op = OPERATIVES[Math.floor(Math.random() * OPERATIVES.length)].id;
       const e = makeBotFighter(BOT_NAMES.red[i % BOT_NAMES.red.length] + '-' + (i + 1), 'e' + i, op, brPool[Math.floor(Math.random() * brPool.length)] || 'ak47');
       e.pos.copy(spots[i + 1]);
+      e.hp = Math.round(RULES.hp * 1.0);
       G.fighters.push(e); G.bots.push(new Bot(e));
     }
     return;
