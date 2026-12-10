@@ -25,6 +25,7 @@ addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   if (lobby.cam) { lobby.cam.aspect = camera.aspect; lobby.cam.updateProjectionMatrix(); }
+  fitLobbyBg();
   renderer.setSize(innerWidth, innerHeight);
 });
 
@@ -258,63 +259,142 @@ function playerShoot() {
   w.onShot();
 }
 
+
+// ---------- lobby background (his picked jungle-clearing image) + falling leaves ----------
+function fitLobbyBg() {
+  const tex = lobby.bgTex;
+  if (!tex || !tex.image || !tex.image.width) return;
+  const iw = tex.image.videoWidth || tex.image.width, ih = tex.image.videoHeight || tex.image.height;
+  if (!iw || !ih) return;
+  const ca = innerWidth / innerHeight, ia = iw / ih;
+  if (ca > ia) { const r = ia / ca; tex.repeat.set(1, r); tex.offset.set(0, (1 - r) / 2); }
+  else { const r = ca / ia; tex.repeat.set(r, 1); tex.offset.set((1 - r) / 2, 0); }
+  tex.needsUpdate = true;
+}
+
+function leafTexture(hue, light, blurPx, yellow) {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d');
+  g.translate(32, 32);
+  if (blurPx && 'filter' in g) g.filter = `blur(${blurPx}px)`;
+  // leaf body: pointed ellipse
+  const grad = g.createLinearGradient(0, -22, 0, 22);
+  grad.addColorStop(0, `hsl(${hue}, 62%, ${light + 14}%)`);
+  grad.addColorStop(1, `hsl(${hue}, 58%, ${light}%)`);
+  g.fillStyle = grad;
+  g.beginPath();
+  g.moveTo(0, -22);
+  g.bezierCurveTo(13, -12, 15, 8, 0, 24);
+  g.bezierCurveTo(-15, 8, -13, -12, 0, -22);
+  g.fill();
+  // vein
+  g.strokeStyle = yellow ? 'rgba(120,80,10,.55)' : 'rgba(20,60,20,.5)';
+  g.lineWidth = 1.6;
+  g.beginPath(); g.moveTo(0, -18); g.lineTo(0, 20); g.stroke();
+  g.lineWidth = 1;
+  for (let i = -2; i <= 2; i++) {
+    g.beginPath(); g.moveTo(0, i * 7); g.lineTo(8, i * 7 - 5); g.stroke();
+    g.beginPath(); g.moveTo(0, i * 7); g.lineTo(-8, i * 7 - 5); g.stroke();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function buildLeaves(scene) {
+  // a few varieties: two greens + a yellow, sharp for far, blurred for near (fake depth)
+  const texFar = [leafTexture(105, 30, 0, false), leafTexture(85, 38, 0, false), leafTexture(48, 45, 0, true)];
+  const texNear = [leafTexture(105, 32, 2.5, false), leafTexture(48, 48, 2.5, true)];
+  const leaves = [];
+  const N = 46;
+  for (let i = 0; i < N; i++) {
+    const near = i < 9; // a few big soft ones close to the camera
+    const tex = near ? texNear[i % texNear.length] : texFar[i % texFar.length];
+    const mat = new THREE.SpriteMaterial({
+      map: tex, transparent: true, depthWrite: false,
+      color: 0xfff6dc, // warm backlit tint
+      opacity: near ? 0.95 : 0.85 + Math.random() * 0.15,
+    });
+    const sp = new THREE.Sprite(mat);
+    const size = near ? 0.22 + Math.random() * 0.22 : 0.06 + Math.random() * 0.12;
+    const L = {
+      sp, size,
+      bx: (Math.random() * 2 - 1) * 5,
+      y: Math.random() * 8,
+      bz: near ? 1.2 + Math.random() * 1.6 : -4 + Math.random() * 4,
+      fall: (0.28 + Math.random() * 0.45) * 0.24,  // slow per his notes
+      swayA: 0.15 + Math.random() * 0.3,           // gentle side sway, mostly straight down
+      swayF: (0.5 + Math.random() * 1.1) * 0.24,
+      tilt0: (Math.random() - 0.5) * 0.7,          // slight tilt + small rock, no spin
+      tiltA: 0.12 + Math.random() * 0.18,
+      tiltF: (0.3 + Math.random() * 0.5) * 0.6,
+      flipF: (1.2 + Math.random() * 2.2) * 0.24,
+      ph: Math.random() * 10,
+    };
+    sp.position.set(L.bx, L.y, L.bz);
+    sp.scale.set(size, size, 1);
+    scene.add(sp);
+    leaves.push(L);
+  }
+  return leaves;
+}
+
+function updateLeaves(leaves, dt, t) {
+  const wind = 0.12 + Math.sin(t * 0.23) * 0.1 + Math.sin(t * 0.071) * 0.06; // faint breeze
+  for (const L of leaves) {
+    L.y -= L.fall * dt;
+    if (L.y < -0.3) { L.y = 6.5 + Math.random() * 2; L.bx = (Math.random() * 2 - 1) * 5; }
+    const x = L.bx + Math.sin(t * L.swayF + L.ph) * L.swayA + wind * (7 - L.y) * 0.1;
+    L.sp.position.set(x, L.y, L.bz);
+    L.sp.material.rotation = L.tilt0 + Math.sin(t * L.tiltF + L.ph) * L.tiltA; // slight tilt, no spin
+    // subtle flutter: width breathes a little as the leaf rocks
+    const flip = 0.8 + 0.2 * Math.abs(Math.sin(t * L.flipF + L.ph));
+    L.sp.scale.set(L.size * flip, L.size, 1);
+  }
+}
+
 // ---------- lobby scene (original-style dark studio + character + pet) ----------
 const lobby = { scene: null, cam: null, char: null, pet: null, petBaseY: 0 };
 function buildLobbyScene() {
   const s = new THREE.Scene();
-  s.background = new THREE.Color(0x070b12);
-  s.fog = new THREE.Fog(0x070b12, 9, 26);
-  const ground = new THREE.Mesh(
-    new THREE.CircleGeometry(16, 48),
-    new THREE.MeshStandardMaterial({ color: 0x131924, roughness: 0.5, metalness: 0.15 })
+  s.background = new THREE.Color(0x0d1a10);
+  // his picked background: jungle clearing (static) + falling-leaf sprites
+  new THREE.TextureLoader().load('art/lobby-bg.webp', (tex) => {
+    tex.colorSpace = THREE.SRGBColorSpace;
+    lobby.bgTex = tex;
+    s.background = tex;
+    fitLobbyBg();
+  });
+  lobby.leaves = buildLeaves(s);
+  s.fog = null;
+  // soft shadow blob under the character so he grounds on the image's grass
+  const shC = document.createElement('canvas'); shC.width = shC.height = 128;
+  const shG = shC.getContext('2d');
+  const rad = shG.createRadialGradient(64, 64, 4, 64, 64, 62);
+  rad.addColorStop(0, 'rgba(5,15,5,0.42)');
+  rad.addColorStop(0.7, 'rgba(5,15,5,0.18)');
+  rad.addColorStop(1, 'rgba(5,15,5,0)');
+  shG.fillStyle = rad; shG.fillRect(0, 0, 128, 128);
+  const shadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(4.2, 4.2),
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shC), transparent: true, depthWrite: false })
   );
-  ground.rotation.x = -Math.PI / 2;
-  s.add(ground);
-  // faint emissive floor ring for depth
-  const ring = new THREE.Mesh(
-    new THREE.RingGeometry(2.4, 2.55, 48),
-    new THREE.MeshBasicMaterial({ color: 0x1c3a4d, side: THREE.DoubleSide })
-  );
-  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.01;
-  s.add(ring);
-  s.add(new THREE.AmbientLight(0x53677f, 0.35));
-  s.add(new THREE.HemisphereLight(0x8fb6d9, 0x141a26, 0.25));
-  const key = new THREE.SpotLight(0xfff1dd, 700, 30, Math.PI / 5, 0.45, 1.6);
-  key.position.set(2.5, 6.5, 4.5);
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = 0.01;
+  s.add(shadow);
+  // daylight-ish rig to match the sunny jungle backdrop
+  s.add(new THREE.AmbientLight(0xa8c4a0, 0.5));
+  s.add(new THREE.HemisphereLight(0xcfe8ff, 0x3d5a2e, 0.75));
+  const key = new THREE.SpotLight(0xfff3d0, 950, 34, Math.PI / 4.6, 0.5, 1.6);
+  key.position.set(3.5, 7, 5);
   s.add(key);
-  const rim = new THREE.PointLight(0x38bdf8, 120, 20, 1.8);
-  rim.position.set(-2.5, 2.6, -2.5);
+  const rim = new THREE.PointLight(0xffe9b8, 130, 22, 1.8);
+  rim.position.set(-2.5, 2.8, -2.5);
   s.add(rim);
-  const warm = new THREE.PointLight(0xf59e0b, 60, 16, 1.9);
-  warm.position.set(3.5, 1.2, -1.5);
-  s.add(warm);
-  // falling snow: one Points cloud, recycled flakes (cheap on phones)
-  const SNOW_N = 650;
-  const pos = new Float32Array(SNOW_N * 3);
-  const spd = new Float32Array(SNOW_N);
-  for (let i = 0; i < SNOW_N; i++) {
-    pos[i * 3] = (Math.random() * 2 - 1) * 8;
-    pos[i * 3 + 1] = Math.random() * 9;
-    pos[i * 3 + 2] = (Math.random() * 2 - 1) * 8;
-    spd[i] = 0.5 + Math.random() * 0.9;
-  }
-  const snowGeo = new THREE.BufferGeometry();
-  snowGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const cv = document.createElement('canvas'); cv.width = cv.height = 32;
-  const g2 = cv.getContext('2d');
-  const grad = g2.createRadialGradient(16, 16, 0, 16, 16, 16);
-  grad.addColorStop(0, 'rgba(255,255,255,1)');
-  grad.addColorStop(0.5, 'rgba(230,240,255,0.7)');
-  grad.addColorStop(1, 'rgba(230,240,255,0)');
-  g2.fillStyle = grad; g2.fillRect(0, 0, 32, 32);
-  const snow = new THREE.Points(snowGeo, new THREE.PointsMaterial({
-    map: new THREE.CanvasTexture(cv), color: 0xe6f0ff, size: 0.055,
-    sizeAttenuation: true, transparent: true, opacity: 0.9, depthWrite: false,
-  }));
-  snow.frustumCulled = false;
-  s.add(snow);
-  lobby.snow = snow;
-  lobby.snowSpd = spd;
+  const fill = new THREE.PointLight(0xbfe3c0, 55, 16, 1.9);
+  fill.position.set(2.5, 1.4, 2.5);
+  s.add(fill);
+  // sprite leaves are added only if the static fallback bg is used (the video has leaves baked in)
   lobby.scene = s;
   lobby.cam = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.05, 100);
 }
@@ -351,16 +431,8 @@ function lobbyFrame(dt) {
     lobby.pet.position.y = lobby.petBaseY + Math.sin(t * 2.2) * 0.03;
     lobby.pet.rotation.y = Math.sin(t * 0.6) * 0.5;
   }
-  // snow fall + drift
-  if (lobby.snow) {
-    const arr = lobby.snow.geometry.attributes.position.array;
-    for (let i = 0; i < lobby.snowSpd.length; i++) {
-      arr[i * 3 + 1] -= lobby.snowSpd[i] * dt;
-      arr[i * 3] += Math.sin(t * 0.8 + i * 1.7) * dt * 0.12;
-      if (arr[i * 3 + 1] < 0) arr[i * 3 + 1] = 9;
-    }
-    lobby.snow.geometry.attributes.position.needsUpdate = true;
-  }
+  // falling leaves
+  if (lobby.leaves) updateLeaves(lobby.leaves, dt, t);
   // slow cinematic sway
   const a = Math.sin(t * 0.12) * 0.22;
   lobby.cam.position.set(Math.sin(a) * 3.0, 1.5 + Math.sin(t * 0.2) * 0.05, Math.cos(a) * 3.0);
@@ -622,8 +694,9 @@ if (TEST) {
   window.__input = input;
   window.__start = () => startMatch();
   window.__update = (dt) => frame(dt, false);
-  window.__render = () => {
-    if (G.state === 'menu') { lobbyFrame(0.016); }
+  window.__bgRate = (r) => { if (lobby.bgVideo) lobby.bgVideo.playbackRate = r; };
+  window.__render = (dt = 0.016) => {
+    if (G.state === 'menu') { lobbyFrame(dt); }
     else renderer.render(world.scene, camera);
   };
 }
