@@ -1,5 +1,6 @@
 // HUD + lobby.
 import { OPERATIVES, WEAPONS, PETS, MODES } from './config.js';
+import { fetchTop } from './online.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -264,6 +265,23 @@ export const ui = {
       d.innerHTML = `<p style="color:#9ca3af;font-size:13px;line-height:1.6">${note}</p>`;
       box.appendChild(d);
     });
+    if (key === 'top') {
+      const MODE_TABS = [['ALL', ''], ['LAST HOWL', 'lasthowl'], ['LONE WOLF', 'lonewolf'], ['FANG DUEL', 'duel']];
+      const secs = MODE_TABS.map(t => t[0]);
+      const curName = MODE_TABS.some(t => t[0] === section) ? section : 'ALL';
+      const modeFor = (nm) => (MODE_TABS.find(t => t[0] === nm) || MODE_TABS[0])[1];
+      sheet('TOP WOLVES — LEADERBOARD', (box) => {
+        tabs(box, secs, curName, (n) => this.openPanel('top', sel, actions, n));
+        const list = document.createElement('div');
+        list.innerHTML = '<p style="color:#9ca3af;font-size:13px">loading the pack…</p>';
+        box.appendChild(list);
+        fetchTop(modeFor(curName)).then(rows => {
+          if (!rows.length) { list.innerHTML = '<p style="color:#9ca3af;font-size:13px">No scores yet. Be the first wolf on the board.</p>'; return; }
+          list.innerHTML = rows.map((r, i) => `<div style="display:flex;justify-content:space-between;padding:10px 6px;border-bottom:1px solid rgba(255,255,255,.08);font-size:14px"><span><b style="color:#93c5fd">#${i + 1}</b> ${String(r.name).replace(/[<>&]/g, '')} <small style="color:#6b7280">${r.mode}</small></span><b>${r.score} elim</b></div>`).join('');
+        });
+      });
+      return;
+    }
     if (key === 'friends') rebuild('FRIENDS', 'Friends, invites and squads ran on the original online services. Local squad play comes first, online later.');
     else if (key === 'chat') rebuild('CHAT', 'Chat arrives with online play. For now: bots only, and they never trash talk.');
   },

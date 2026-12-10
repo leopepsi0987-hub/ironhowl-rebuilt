@@ -8,6 +8,7 @@ import { Bot } from './bots.js';
 import { input, initInput, pollKeys, consumeLook, IS_TOUCH } from './input.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { ui } from './ui.js';
+import { submitScore } from './online.js';
 import { RULES, WEAPONS, OPERATIVES, BOT_NAMES, PETS, MODES, MAPS, damageAt, MOVE } from './config.js';
 
 // ---------- renderer ----------
@@ -180,6 +181,7 @@ function makeBotFighter(name, team, opId, wepId) {
 
 function startMatch() {
   G.score.blue = 0; G.score.red = 0;
+  G.playerKills = 0;
   musicStop();
   ui.hideLoading();
   ui.showMenu(false);
@@ -220,6 +222,7 @@ function endRound(winner) {
     const won = G.score.blue > G.score.red;
     ui.banner(won ? 'VICTORY' : 'DEFEAT', `${G.score.blue} — ${G.score.red}`, 0);
     if (won) playSound('victory', 0.7);
+    boardSubmit();
     setTimeout(backToMenu, 5000);
   } else {
     G.state = 'roundEnd';
@@ -247,12 +250,22 @@ function backToMenu() {
   if (G.musicOn) { musicStart(); }
 }
 
+// leaderboard: fire-and-forget; the board lives on the free Supabase tier
+function boardSubmit() {
+  const m = curMode();
+  if (m.hangout) return;
+  const mode = m.br ? 'lasthowl' : m.id === 'duel' ? 'duel' : 'lonewolf';
+  const name = (localStorage.getItem('ih_name') || 'HOWL').slice(0, 24);
+  submitScore(name, mode, G.playerKills || 0);
+}
+
 function brEnd(won, place) {
   if (G.state === 'matchEnd') return;
   G.state = 'matchEnd';
   G.placement = place;
   ui.banner(won ? 'BOOYAH!' : 'PLACED #' + place, won ? 'Last one standing on Verdant Isle' : 'Better luck next drop', 0);
   if (won) playSound('victory', 0.7);
+  boardSubmit();
   setTimeout(backToMenu, 6000);
 }
 
@@ -266,7 +279,7 @@ function damageFighter(victim, amount, killer, head) {
   if (victim.hp <= 0) {
     victim.hp = 0; victim.alive = false;
     ui.killfeed(killer.name, killer.team, victim.name, victim.team, head);
-    if (killer.isPlayer) { playSound('kill', 0.6); }
+    if (killer.isPlayer) { playSound('kill', 0.6); G.playerKills = (G.playerKills || 0) + 1; }
     if (victim.isPlayer) { playSound('death', 0.6); ui.banner('ELIMINATED', 'watching your teammate', 0); }
     if (victim.char) playAnim(victim.char, Math.random() < 0.5 ? 'death_back' : 'rifle_death', 0.1, true);
     // check round end
