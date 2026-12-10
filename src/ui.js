@@ -9,6 +9,7 @@ const OP_ART = { body: 'howl', ember: 'ember', lumen: 'lumen', nyx: 'nyx', onyx:
 function sheet(title, buildContent) {
   const box = $('sheetbox');
   box.innerHTML = '';
+  box.scrollTop = 0;
   const h = document.createElement('h2');
   h.innerHTML = `${title}<span class="x">✕</span>`;
   h.querySelector('.x').onclick = () => $('sheet').classList.remove('open');

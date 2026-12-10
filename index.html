@@ -178,6 +178,12 @@
 <div id="sheet" class="sheet"><div class="box" id="sheetbox"></div></div>
 <div id="toast"></div>
 
+<div id="pausemenu" style="display:none; position:fixed; inset:0; z-index:45; background:rgba(4,8,12,.72); align-items:center; justify-content:center; flex-direction:column; gap:14px;">
+  <div style="font-weight:900; letter-spacing:4px; font-size:22px; margin-bottom:6px;">PAUSED</div>
+  <button id="btnResume" class="lbtn" style="justify-content:center; min-width:200px;">RESUME</button>
+  <button id="btnQuit" class="lbtn" style="justify-content:center; min-width:200px;">QUIT TO LOBBY</button>
+</div>
+
 <div id="hud">
   <div id="topbar"><span class="blue" id="scoreB">0</span><span id="timer">1:30</span><span class="red" id="scoreR">0</span></div>
   <div id="killfeed"></div>

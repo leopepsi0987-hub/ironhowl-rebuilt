@@ -226,7 +226,15 @@ function endRound(winner) {
   }
 }
 
+function togglePause(on) {
+  if (G.state !== 'live' && G.state !== 'countdown') on = false;
+  G.paused = on;
+  document.getElementById('pausemenu').style.display = on ? 'flex' : 'none';
+}
+
 function backToMenu() {
+  G.paused = false;
+  const pm = document.getElementById('pausemenu'); if (pm) pm.style.display = 'none';
   G.state = 'menu';
   ui.showHud(false);
   ui.showMenu(true);
@@ -621,7 +629,7 @@ const DEFS_PET_OK = (k) => PET_KEYS.has(k);
       const mk = mode.mapKey || 'frostline';
       ui.showMenu(false);
       ui.showSplash(mode.name + ' · ' + mode.map, mode.card);
-      const ok = await ensureKeys(matchList(G.sel, mk), { onProgress: (f, k) => ui.showLoading(f, mode.name + ' · ' + k) });
+      const ok = await ensureKeys(matchList(G.sel, mk), { onProgress: (f, k) => ui.showLoading(f, mode.name + ' · ' + k.replace(/^snd_/, '').replace(/_/g, ' ')) });
       if (!ok) { ui.hideLoading(); ui.showMenu(true); return; }
       ui.showLoading(1, 'DEPLOYING');
       ensureWorld(mk);
@@ -645,6 +653,8 @@ const DEFS_PET_OK = (k) => PET_KEYS.has(k);
   });
 
   initInput(canvas, { canLock: () => G.state === 'live' || G.state === 'countdown' });
+  document.getElementById('btnResume').onclick = () => togglePause(false);
+  document.getElementById('btnQuit').onclick = () => { togglePause(false); backToMenu(); };
   if (G.musicOn) { /* starts after first gesture */ }
   if (!URLQ.has('test') || URLQ.has('hq')) requestAnimationFrame(loop);
 })();
@@ -666,6 +676,9 @@ function frame(dt, doRender) {
     if (doRender) lobbyFrame(dt);
     return;
   }
+
+  // paused: freeze the sim, keep the last frame on screen
+  if (G.paused) return;
 
   pollKeys();
 
@@ -723,7 +736,8 @@ function frame(dt, doRender) {
       p._fireHeld = input.fire;
       // edge-triggered inputs are consumed each frame (latching these kept the
       // player jumping forever after one tap)
-      input.jumpPressed = input.reloadPressed = input.wallPressed = input.swapPressed = input.pausePressed = false;
+      input.jumpPressed = input.reloadPressed = input.wallPressed = input.swapPressed = false;
+      if (input.pausePressed) { input.pausePressed = false; togglePause(true); }
 
       // zone damage
       G.zoneTick -= dt;
