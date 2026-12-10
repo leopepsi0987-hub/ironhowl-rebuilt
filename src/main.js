@@ -150,9 +150,18 @@ function attachWeapon(char, wepId) {
   const w = wm.clone(true);
   const box = new THREE.Box3().setFromObject(w);
   const size = box.getSize(new THREE.Vector3());
-  w.scale.multiplyScalar(1.1 / Math.max(size.x, size.y, size.z));
+  const s = 1.1 / Math.max(size.x, size.y, size.z);
   const hand = char.inner.getObjectByName('RightHand');
-  if (hand) { w.rotation.set(Math.PI / 2, 0, 0); hand.add(w); }
+  if (!hand) return;
+  // the rig root is scaled 0.01: compensate or the gun renders at 1% size
+  hand.updateWorldMatrix(true, false);
+  const ws = new THREE.Vector3();
+  hand.getWorldScale(ws);
+  const k = ws.x || 1;
+  w.scale.multiplyScalar(s / k);
+  w.rotation.set(Math.PI / 2, 0, 0);
+  w.position.set(0, 0.05 / k, 0.02 / k);
+  hand.add(w);
 }
 
 function makeBotFighter(name, team, opId, wepId) {
@@ -355,9 +364,9 @@ function buildLeaves(scene) {
   const texFar = [leafTexture(105, 30, 0, false), leafTexture(85, 38, 0, false), leafTexture(48, 45, 0, true)];
   const texNear = [leafTexture(105, 32, 2.5, false), leafTexture(48, 48, 2.5, true)];
   const leaves = [];
-  const N = 46;
+  const N = 150;
   for (let i = 0; i < N; i++) {
-    const near = i < 9; // a few big soft ones close to the camera
+    const near = i < 26; // a few big soft ones close to the camera
     const tex = near ? texNear[i % texNear.length] : texFar[i % texFar.length];
     const mat = new THREE.SpriteMaterial({
       map: tex, transparent: true, depthWrite: false,
@@ -601,6 +610,8 @@ const DEFS_PET_OK = (k) => PET_KEYS.has(k);
     },
     onPlay: async () => {
       audioUnlock();
+      // phone browsers need a real fullscreen request from a user gesture
+      if (IS_TOUCH) { try { const de = document.documentElement; if (!document.fullscreenElement && de.requestFullscreen) de.requestFullscreen().catch(() => {}); } catch (e) {} }
       const mode = curMode();
       const mk = mode.mapKey || 'frostline';
       const ok = await ensureKeys(matchList(G.sel, mk), { title: mk === 'verdant' ? 'VERDANT ISLE PACK' : mk === 'friend' ? 'FRIEND ISLAND PACK' : mk === 'outpost' ? 'OUTPOST PACK' : 'MATCH PACK' });
@@ -702,6 +713,9 @@ function frame(dt, doRender) {
         if (input.fire && p.weapon.def.mag > 0 && p.weapon.ammo === 0 && p.weapon.reloading <= 0) p.weapon.startReload();
       }
       p._fireHeld = input.fire;
+      // edge-triggered inputs are consumed each frame (latching these kept the
+      // player jumping forever after one tap)
+      input.jumpPressed = input.reloadPressed = input.wallPressed = input.swapPressed = input.pausePressed = false;
 
       // zone damage
       G.zoneTick -= dt;
@@ -732,9 +746,9 @@ function frame(dt, doRender) {
       camera.rotateY(p.yaw);
       camera.rotateX(p.pitch + p.recoilP);
       if (THIRD_PERSON) {
-        const back = input.ads ? 1.35 : 2.5;
-        const up = (input.ads ? 1.3 : 1.55) - eyeH;
-        const side = input.ads ? 0.42 : 0.65;
+        const back = input.ads ? 1.15 : 1.85;
+        const up = (input.ads ? 1.25 : 1.45) - eyeH;
+        const side = input.ads ? 0.38 : 0.55;
         const eye = new THREE.Vector3(p.pos.x, p.pos.y + eyeH, p.pos.z);
         const off = new THREE.Vector3(side, up, back).applyQuaternion(camera.quaternion);
         const desired = eye.clone().add(off);

@@ -11,7 +11,16 @@ const tmpO = new THREE.Vector3();
 export function makeCharacter(opId) {
   const src = A.gltf[opId] || A.gltf.body;
   const obj = skClone(src.scene);
-  obj.traverse((n) => { if (n.isMesh) { n.frustumCulled = false; } });
+  obj.traverse((n) => {
+    if (n.isMesh) {
+      n.frustumCulled = false;
+      // his request: HOWL is his self-insert, give the skin a dark tone
+      if (n.material && n.material.name === 'Ch06_body') {
+        n.material = n.material.clone();
+        n.material.color.set(0x9e6b45);
+      }
+    }
+  });
   const group = new THREE.Group();
   group.add(obj);
   const mixer = new THREE.AnimationMixer(obj);

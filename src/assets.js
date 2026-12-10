@@ -290,7 +290,7 @@ export function audioUnlock() {
     for (const [k, buf] of Object.entries(A.sounds)) {
       if (buf) ctx.decodeAudioData(buf.slice(0), (ab) => { buffers[k] = ab; });
     }
-    if (A.music) ctx.decodeAudioData(A.music.slice(0), (ab) => { buffers.__music = ab; });
+    if (A.music) ctx.decodeAudioData(A.music.slice(0), (ab) => { buffers.__music = ab; if (wantMusic) musicStart(); });
   }
   if (ctx.state === 'suspended') ctx.resume();
 }
@@ -304,7 +304,9 @@ export function playSound(name, vol = 1, rate = 1) {
   src.start();
 }
 let musicNode = null, musicGain = null;
+let wantMusic = false;
 export function musicStart(vol = 0.35) {
+  wantMusic = true;
   if (!ctx || !buffers.__music || musicNode) return;
   musicNode = ctx.createBufferSource();
   musicNode.buffer = buffers.__music; musicNode.loop = true;
@@ -312,5 +314,5 @@ export function musicStart(vol = 0.35) {
   musicNode.connect(musicGain).connect(ctx.destination);
   musicNode.start();
 }
-export function musicStop() { if (musicNode) { try { musicNode.stop(); } catch (e) {} musicNode = null; } }
+export function musicStop() { wantMusic = false; if (musicNode) { try { musicNode.stop(); } catch (e) {} musicNode = null; } }
 export function musicSet(vol) { if (musicGain) musicGain.gain.value = vol; }

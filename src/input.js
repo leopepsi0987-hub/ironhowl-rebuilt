@@ -66,6 +66,7 @@ function setupTouch() {
   window.addEventListener('touchstart', (e) => {
     for (const t of e.changedTouches) {
       if (isBtn(t.target)) continue;
+      if (t.target.closest && t.target.closest('.sheet, #menu, .card, button')) continue; // let UI taps through
       if (t.clientX < window.innerWidth * 0.45 && joyId === null) {
         joyId = t.identifier; joyCX = t.clientX; joyCY = t.clientY;
         joy.style.display = 'block';
@@ -78,6 +79,7 @@ function setupTouch() {
   }, { passive: false });
 
   window.addEventListener('touchmove', (e) => {
+    if (e.target.closest && e.target.closest('.sheet')) return; // sheets must scroll
     e.preventDefault();
     for (const t of e.changedTouches) {
       if (t.identifier === joyId) {
