@@ -401,6 +401,36 @@ function damageFighter(victim, amount, killer, head) {
 // player shot with aim assist
 const shotOrigin = new THREE.Vector3(), shotDir = new THREE.Vector3();
 const nadeDir = new THREE.Vector3();
+// hold-to-aim grenade indicator: dotted arc + landing ring, same arc constants as items.throwNade
+let nadeAim = null;
+function updateNadeAim(show, eye, dir, gAt) {
+  if (!nadeAim) {
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.52, 24), new THREE.MeshBasicMaterial({ color: 0xffb04d, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
+    ring.rotation.x = -Math.PI / 2;
+    const dots = [];
+    for (let i = 0; i < 16; i++) dots.push(new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 5), new THREE.MeshBasicMaterial({ color: 0xffcf8a, transparent: true, opacity: 0.7, depthWrite: false })));
+    nadeAim = { ring, dots, shown: false };
+  }
+  const a = nadeAim;
+  if (!show) {
+    if (a.shown) { a.ring.removeFromParent(); for (const d of a.dots) d.removeFromParent(); a.shown = false; }
+    return;
+  }
+  if (!a.shown) { world.scene.add(a.ring); for (const d of a.dots) world.scene.add(d); a.shown = true; }
+  const pos = eye.clone(); const v = dir.clone().normalize(); v.y += 0.22; v.normalize().multiplyScalar(14);
+  const pts = []; let landed = null;
+  for (let i = 0; i < 140; i++) {
+    const dt = 0.045; v.y -= 22 * dt; pos.addScaledVector(v, dt);
+    const g = gAt(pos.x, pos.z, pos.y);
+    if (pos.y <= g + 0.09) { landed = pos.clone(); landed.y = g + 0.07; break; }
+    pts.push(pos.clone());
+  }
+  for (let i = 0; i < a.dots.length; i++) {
+    const q = pts[Math.floor((i + 1) * pts.length / (a.dots.length + 1))];
+    if (q) { a.dots[i].position.copy(q); a.dots[i].visible = true; } else a.dots[i].visible = false;
+  }
+  if (landed) { a.ring.position.copy(landed); a.ring.visible = true; } else a.ring.visible = false;
+}
 function flashBlind() {
   const f = document.getElementById('flashvin'); if (!f) return;
   f.style.transition = 'none'; f.style.opacity = 1;
@@ -1031,6 +1061,13 @@ function frame(dt, doRender) {
         playSound('buy', 0.4);
       }
       if (input.nadeCyclePressed && !curMode().hangout) ui.toast(NADE_INFO[cycleNade(G)].name + ' SELECTED', 900);
+      const nadeAiming = input.nadeHeld && G.state === 'live' && !curMode().hangout && p.alive && G.items && G.items.nades[G.items.sel] > 0;
+      if (nadeAiming || (nadeAim && nadeAim.shown)) {
+        const eye = p.pos.clone(); eye.y += p.height * 0.9;
+        camera.getWorldDirection(nadeDir);
+        updateNadeAim(nadeAiming, eye, nadeDir, itemCtx.groundAt);
+      }
+      if (input.nadeHeld && (G.state !== 'live' || !p.alive)) input.nadeHeld = false;
       if (input.nadePressed && G.state === 'live' && !curMode().hangout && p.alive) {
         const eye = p.pos.clone(); eye.y += p.height * 0.9;
         camera.getWorldDirection(nadeDir);
@@ -1080,7 +1117,7 @@ function frame(dt, doRender) {
         const hSpeed = Math.hypot(p.mover.vel.x, p.mover.vel.z);
         const un = curMode().hangout;
         if (!p.alive) { /* death anim handled in damageFighter */ }
-        else if (!p.mover.grounded) playAnim(p.char, un ? 'jump_unarmed' : 'rifle_jump');
+        else if (!p.mover.grounded) { const jn = un ? 'jump_unarmed' : 'rifle_jump'; playAnim(p.char, jn); const ja = p.char.actions[jn]; if (ja) ja.timeScale = 2; }
         else if (p.mover.crouched) playAnim(p.char, hSpeed > 1 ? (un ? 'walk_unarmed' : 'crouch_walk') : (un ? 'crouch_idle_unarmed' : 'crouch_idle'));
         else if (hSpeed > 1) playAnim(p.char, (input.sprint && !input.ads) || un ? 'run_unarmed' : 'rifle_run');
         else playAnim(p.char, un ? 'breathing_idle' : 'rifle_aiming_idle');

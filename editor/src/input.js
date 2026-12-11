@@ -7,7 +7,7 @@ export const input = {
   autoRun: false, wallSelectPressed: false, wallCancelPressed: false, placeWallPressed: false, fire: false, ads: false, sprint: false, crouch: false,
   jumpPressed: false,            // edge, consumed by player
   reloadPressed: false, wallPressed: false, swapPressed: false, pausePressed: false, settingsPressed: false,
-  medkitPressed: false, nadePressed: false, nadeCyclePressed: false, packPressed: false,
+  medkitPressed: false, nadePressed: false, nadeCyclePressed: false, packPressed: false, nadeHeld: false,
 };
 
 const keys = {};
@@ -18,7 +18,7 @@ export function initInput(canvas, opts = {}) {
     if (e.code === 'Space') { input.jumpPressed = true; e.preventDefault(); }
     if (e.code === 'KeyR') input.reloadPressed = true;
     if (e.code === 'KeyE') input.wallPressed = true;
-    if (e.code === 'KeyG') input.nadePressed = true;
+    if (e.code === 'KeyG') input.nadeHeld = true;
     if (e.code === 'KeyX') input.nadeCyclePressed = true;
     if (e.code === 'KeyH') input.medkitPressed = true;
     if (e.code === 'KeyB') input.packPressed = true;
@@ -26,7 +26,7 @@ export function initInput(canvas, opts = {}) {
     if (e.code === 'Escape') input.pausePressed = true;
     if (e.code === 'KeyC') input.crouch = !input.crouch;
   });
-  window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+  window.addEventListener('keyup', (e) => { keys[e.code] = false; if (e.code === 'KeyG' && input.nadeHeld) { input.nadeHeld = false; input.nadePressed = true; } });
 
   if (!IS_TOUCH) {
     canvas.addEventListener('click', () => { if (opts.canLock && opts.canLock()) canvas.requestPointerLock(); });
@@ -133,9 +133,9 @@ function setupTouch() {
   if (nadeEl) {
     nadeEl.addEventListener('touchstart', (e) => {
       e.preventDefault(); e.stopPropagation(); nadeEl.classList.add('on');
-      if (e.target.closest && e.target.closest('.next')) input.nadeCyclePressed = true; else input.nadePressed = true;
+      if (e.target.closest && e.target.closest('.next')) input.nadeCyclePressed = true; else input.nadeHeld = true;
     }, { passive: false });
-    const nadeUp = () => nadeEl.classList.remove('on');
+    const nadeUp = () => { nadeEl.classList.remove('on'); if (input.nadeHeld) { input.nadeHeld = false; input.nadePressed = true; } };
     nadeEl.addEventListener('touchend', nadeUp); nadeEl.addEventListener('touchcancel', nadeUp);
   }
   bind('btnRun', () => { input.autoRun = !input.autoRun; if (input.autoRun) input.crouch = false; });
