@@ -98,7 +98,7 @@ function setViewModel(wepId) {
   camera.add(viewModel);
 }
 
-const BUILD = '20261211-anims';
+const BUILD = '20261211-katana';
 { const bt = document.getElementById('buildtag'); if (bt) bt.textContent = 'build ' + BUILD; }
 
 // ---------- match setup ----------
