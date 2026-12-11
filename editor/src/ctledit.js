@@ -8,21 +8,22 @@ const IDS = ['btnFire', 'btnAds', 'btnJump', 'btnCrouch', 'btnReload', 'btnWall'
 const ICONABLE = new Set(['btnFire', 'btnAds', 'btnJump', 'btnCrouch', 'btnReload', 'btnWall', 'btnNade', 'btnMedkit', 'btnPack', 'btnRun', 'btnMenu', 'btnSettings']); // svg icon + caption span
 // Fares's tuned layout (WhatsApp 2026-12-11), shipped as the built-in default:
 // fresh sessions get it, and RESET returns to it.
+// Fares's own layout (his COPY export from 2026-12-11 13:27 CET) is the default.
 const DEFAULT_LAYOUT = { v: 1, ctls: {
-  btnFire: { x: 85.8, y: 72.9, s: 1.1, i: 'img:art/icons/fire.png' },
+  btnFire: { x: 85.8, y: 72.9, s: 1, i: 'img:art/icons/fire.png' },
   btnAds: { x: 94.5, y: 41.4, s: 1, i: 'img:art/icons/ads.png' },
-  btnJump: { x: 95.1, y: 62.4, s: 1.05, i: 'img:art/icons/jump.png' },
+  btnJump: { x: 95.1, y: 62.4, s: 1, i: 'img:art/icons/jump.png' },
   btnCrouch: { x: 93.8, y: 89.6, s: 1, i: 'img:art/icons/crouch.png' },
-  btnReload: { x: 70.3, y: 84.4, s: 0.8, i: 'img:art/icons/reload.png' },
+  btnReload: { x: 70.3, y: 84.4, s: 1, i: 'img:art/icons/reload.png' },
   btnWall: { x: 27.5, y: 44.6, s: 1, i: 'img:art/icons/wall.png' },
-  btnNade: { x: 27.5, y: 58, s: 0.9, i: 'img:art/icons/nade.png' },
-  btnMedkit: { x: 56, y: 84.4, s: 0.9, i: 'img:art/icons/medkit.png' },
-  btnPack: { x: 8.5, y: 88, s: 0.85, i: 'img:art/icons/pack.png' },
+  btnNade: { x: 27.1, y: 93.6, s: 0.75, i: 'img:art/icons/nade.png' },
+  btnMedkit: { x: 53.7, y: 84, s: 0.7, i: 'img:art/icons/medkit.png' },
+  btnPack: { x: 5.9, y: 91.1, s: 1.3, i: 'img:art/icons/pack.png' },
   btnRun: { x: 16.1, y: 51.8, s: 1, i: 'img:art/icons/run.png' },
-  btnMenu: { x: 4.3, y: 20.6, s: 1, i: 'img:art/icons/pause.png' },
-  btnSettings: { x: 4.3, y: 30, s: 0.85, i: 'img:art/icons/settings.png' },
-  joy: { x: 16.1, y: 66, s: 1 },
-  btnSwap: { x: 87.5, y: 8.5, s: 1 },
+  btnMenu: { x: 4.2, y: 25.6, s: 1, i: 'img:art/icons/pause.png' },
+  btnSettings: { x: 3.6, y: 11, s: 1, i: 'img:art/icons/settings.png' },
+  joy: { x: 15.5, y: 74.6, s: 1 },
+  btnSwap: { x: 83.9, y: 15.8, s: 1.15 },
 } };
 const NOLABEL = new Set(['btnSwap', 'joy']);    // dynamic weapon card, joystick ring
 const NAMES = { btnFire: 'FIRE', btnAds: 'ADS', btnJump: 'JUMP', btnCrouch: 'CROUCH', btnReload: 'RELOAD', btnWall: 'WALL', btnNade: 'THROWABLE (CORNER = CYCLE)', btnMedkit: 'MEDKIT', btnPack: 'BACKPACK', btnRun: 'AUTO-RUN', btnMenu: 'PAUSE', btnSettings: 'SETTINGS', btnSwap: 'WEAPON CARD (TAP = RELOAD)', joy: 'JOYSTICK' };
