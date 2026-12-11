@@ -69,8 +69,19 @@ function setIcon(id, ic) {
 function applyCtl(id, c) {
   const e = el(id);
   if (!e || !c) return;
-  if (c.x != null) { e.style.left = c.x + '%'; e.style.right = 'auto'; }
-  if (c.y != null) { e.style.top = c.y + '%'; e.style.bottom = 'auto'; }
+  // His coordinates stay untouched in the layout data; only the rendered spot is
+  // clamped so a control near the edge never hangs off the phone screen.
+  const s = c.s || 1;
+  const hw = e.offsetWidth ? (e.offsetWidth / 2) * s + 4 : 0;
+  const hh = e.offsetHeight ? (e.offsetHeight / 2) * s + 4 : 0;
+  if (c.x != null) {
+    e.style.left = hw ? `clamp(${hw}px, ${c.x}%, calc(100% - ${hw}px))` : c.x + '%';
+    e.style.right = 'auto';
+  }
+  if (c.y != null) {
+    e.style.top = hh ? `clamp(${hh}px, ${c.y}%, calc(100% - ${hh}px))` : c.y + '%';
+    e.style.bottom = 'auto';
+  }
   e.style.transformOrigin = 'center';
   e.style.transform = (c.x != null && c.y != null ? 'translate(-50%,-50%) ' : '') + 'scale(' + (c.s || 1) + ')';
   setLabel(id, c.t != null ? c.t : (originals[id] ? originals[id].label : ''));
@@ -80,6 +91,12 @@ function applyCtl(id, c) {
 export function applyLayout(lo) {
   if (!lo || !lo.ctls) return;
   for (const id of IDS) if (lo.ctls[id]) applyCtl(id, lo.ctls[id]);
+}
+
+if (typeof window !== 'undefined') {
+  let rzT = 0;
+  window.addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(applyStoredLayout, 120); });
+  window.addEventListener('orientationchange', () => setTimeout(applyStoredLayout, 250));
 }
 
 export function applyStoredLayout() {

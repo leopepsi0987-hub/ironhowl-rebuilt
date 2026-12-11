@@ -260,6 +260,7 @@ function makeBotFighter(name, team, opId, wepId) {
 }
 
 function startMatch() {
+  G._layoutApplied = false;
   applyStoredLayout();
   G.score.blue = 0; G.score.red = 0;
   G.playerKills = 0;
@@ -912,6 +913,9 @@ function frame(dt, doRender) {
           ui.zoneTint(true);
         } else ui.zoneTint(false);
       }
+
+      // re-apply the control layout once the touch layer is actually visible
+      if (!G._layoutApplied) { G._layoutApplied = true; applyStoredLayout(); }
 
       // third-person body follows the mover
       if (p.char) {
