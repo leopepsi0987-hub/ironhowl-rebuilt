@@ -5,7 +5,7 @@ import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 // ---- asset registry ----
-export const WEAPON_IDS = ['ak47','m4a1','scar','mp40','ump','m1014','spas12','awm','kar98k','m249','deagle','knife','axe','katana'];
+export const WEAPON_IDS = ['ak47','m4a1','scar','mp40','ump','m1014','spas12','awm','kar98k','m249','deagle','knife','axe'];
 const SOUND_IDS = ['rifle','carbine','smg','mg','shotgun','sniper','pistol','deagle','knife','dryfire','reload','pump','kill','death','hurt','hurt2','jump','land','spawn','victory','buy','hit','click','medkit','equip','select'];
 const CAR_IDS = ['corvette','gtr','monster','truck70'];
 const DEFS = {
@@ -135,37 +135,6 @@ function refreshClips() {
     A.clips[clip.name] = clip;
   }
   A.danceClips = A.gltf.dances ? A.gltf.dances.animations : [];
-  buildKatanaVariants();
-}
-// Katana swing variety until dedicated sourced clips exist: derive three
-// distinct slashes from the recovered melee swing. slash_1 is the swing
-// itself, slash_2 its anatomical mirror (left/right bones swapped, rotations
-// and root motion mirrored across YZ) so it reads as a backhand, and slash_3
-// the same swing time-compressed for a quicker strike.
-function buildKatanaVariants() {
-  const src = A.clips.melee_attack;
-  if (!src || A.clips.katana_slash_1) return;
-  A.clips.katana_slash_1 = src.clone(); A.clips.katana_slash_1.name = 'katana_slash_1';
-  const mirrorName = n => {
-    const i = n.indexOf('.');
-    let b = n.slice(0, i);
-    if (b.startsWith('Left')) b = 'Right' + b.slice(4);
-    else if (b.startsWith('Right')) b = 'Left' + b.slice(5);
-    return b + n.slice(i);
-  };
-  const mirrored = src.clone();
-  for (const t of mirrored.tracks) {
-    t.name = mirrorName(t.name);
-    const v = t.values;
-    if (t.name.endsWith('.quaternion')) { for (let i = 0; i < v.length; i += 4) { v[i + 1] = -v[i + 1]; v[i + 2] = -v[i + 2]; } }
-    else if (t.name.endsWith('.position')) { for (let i = 0; i < v.length; i += 3) v[i] = -v[i]; }
-  }
-  mirrored.name = 'katana_slash_2';
-  A.clips.katana_slash_2 = mirrored;
-  const fast = src.clone();
-  for (const t of fast.tracks) for (let i = 0; i < t.times.length; i++) t.times[i] *= 0.72;
-  fast.resetDuration(); fast.name = 'katana_slash_3';
-  A.clips.katana_slash_3 = fast;
 }
 
 // ---- manifest (file sizes, for the download prompt) ----

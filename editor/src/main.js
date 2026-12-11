@@ -39,7 +39,7 @@ let savedSel = {};
 try { savedSel = JSON.parse(localStorage.getItem('ih_sel') || '{}'); } catch (e) {}
 const G = {
   state: 'loading',          // loading | menu | countdown | live | roundEnd | matchEnd
-  sel: { op: savedSel.op || 'body', wep: savedSel.wep || 'ak47', pet: savedSel.pet || 'carrot', pack: savedSel.pack || 'pack_std', mode: (savedSel.mode === 'ironclash' ? 'lonewolf' : savedSel.mode) || 'lonewolf' },
+  sel: { op: savedSel.op || 'body', wep: WEAPON_IDS.includes(savedSel?.wep) ? savedSel.wep : 'ak47', pet: savedSel.pet || 'carrot', pack: savedSel.pack || 'pack_std', mode: (savedSel.mode === 'ironclash' ? 'lonewolf' : savedSel.mode) || 'lonewolf' },
   fighters: [], bots: [],
   player: null,
   score: { blue: 0, red: 0 },
@@ -98,7 +98,7 @@ function setViewModel(wepId) {
   camera.add(viewModel);
 }
 
-const BUILD = '20261211-anims3';
+const BUILD = '20261211-katana-off';
 { const bt = document.getElementById('buildtag'); if (bt) bt.textContent = 'build ' + BUILD; }
 
 // ---------- match setup ----------
@@ -707,16 +707,6 @@ const itemCtx = {
   damage: damageFighter, thrower: () => G.player, uiFlash: flashBlind, playSnd: playSound,
   groundAt: (x, z, y) => { const g = groundAt(x, z, y + 0.6, 5); return g === null ? -999 : g; },
 };
-// fists use the recovered unarmed combo; katana rotates through its own
-// recovered/Mixamo swings when those clips are loaded, else the shared swing
-function meleeAttackClip(wid) {
-  if (wid === 'fists') return 'punch_combo';
-  if (wid === 'katana') {
-    const opts = ['katana_slash_1', 'katana_slash_2', 'katana_slash_3'].filter(n => A.clips[n]);
-    if (opts.length) return opts[(Math.random() * opts.length) | 0];
-  }
-  return 'melee_attack';
-}
 // female operatives idle with the recovered women's breathing clip
 function idleClip() {
   return (FEMALE_OPS.has(G.sel.op) && A.clips.breathing_idle_f) ? 'breathing_idle_f' : 'breathing_idle';
@@ -725,7 +715,7 @@ function playerShoot() {
   const p = G.player, w = p.weapon;
   if (w.melee) {
     p._meleeT = Math.min(w.def.cycle, .5);
-    p._meleeClip = meleeAttackClip(w.id);
+    p._meleeClip = w.id === 'fists' ? 'punch_combo' : 'melee_attack';
     p._turnT = 0; p._turnAcc = 0;
     p.char.actions[p._meleeClip]?.reset();
     if (p.char.current === p._meleeClip) p.char.current = null;
