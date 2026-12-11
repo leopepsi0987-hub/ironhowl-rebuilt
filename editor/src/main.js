@@ -98,6 +98,9 @@ function setViewModel(wepId) {
   camera.add(viewModel);
 }
 
+const BUILD = '20261211-1325';
+{ const bt = document.getElementById('buildtag'); if (bt) bt.textContent = 'build ' + BUILD; }
+
 // ---------- match setup ----------
 function faceCenter(bot, f) {
   bot.yaw = Math.atan2(world.center.x - f.pos.x, world.center.z - f.pos.z);
