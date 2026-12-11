@@ -6,7 +6,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 // ---- asset registry ----
 export const WEAPON_IDS = ['ak47','m4a1','scar','mp40','ump','m1014','spas12','awm','kar98k','m249','deagle','knife'];
-const SOUND_IDS = ['rifle','carbine','smg','mg','shotgun','sniper','pistol','deagle','knife','dryfire','reload','pump','kill','death','hurt','hurt2','jump','land','spawn','victory','buy','hit','click','medkit'];
+const SOUND_IDS = ['rifle','carbine','smg','mg','shotgun','sniper','pistol','deagle','knife','dryfire','reload','pump','kill','death','hurt','hurt2','jump','land','spawn','victory','buy','hit','click','medkit','equip','select'];
 const CAR_IDS = ['corvette','gtr','monster','truck70'];
 const DEFS = {
   map:       { url: 'models/ice4v4.glb', kind: 'gltf' },
@@ -364,6 +364,7 @@ export function audioUnlock() {
   }
 }
 export function playSound(name, vol = 1, rate = 1) {
+  if (typeof window !== 'undefined') { const l = window.__sndLog = window.__sndLog || []; l.push(name); if (l.length > 120) l.shift(); }
   if (!ctx || !buffers[name]) return;
   const src = ctx.createBufferSource();
   src.buffer = buffers[name];

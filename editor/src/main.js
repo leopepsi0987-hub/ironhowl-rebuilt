@@ -209,6 +209,7 @@ function reattachHandWeapon(p) {
   attachWeapon(p.char, p.weapon.id);
 }
 function swapWeapons(p) {
+  playSound('equip', 0.5);
   if (!p.backup || !p.alive) return;
   const t = p.weapon; p.weapon = p.backup; p.backup = t;
   p.weapon.reloading = 0;                     // swapping cancels a reload in progress
@@ -904,7 +905,7 @@ const DEFS_PET_OK = (k) => PET_KEYS.has(k);
           if (!ok) { G.sel.op = lastOp; ui.buildLobby(G.sel, lobbyActions); return; }
         }
       }
-      lastOp = G.sel.op; saveSel(); if (G.state === 'menu') menuScene();
+      lastOp = G.sel.op; saveSel(); playSound('select', 0.55); if (G.state === 'menu') menuScene();
     },
     onWep: async () => {
       if (!isLoaded(G.sel.wep)) {
