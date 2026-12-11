@@ -306,11 +306,11 @@ export const ui = {
       d.className = 'settings';
       d.innerHTML = `
         <label>Sensitivity <input id="sens" type="range" min="30" max="200" value="100" style="width:140px"></label>
-        <label><input id="assist" type="checkbox" checked> Aim assist (touch)</label>
+        <label>Aim assist (touch) <select id="assist"><option value="off">Off</option><option value="near" selected>Near</option><option value="wide">Wide</option></select></label>
         <label><input id="music" type="checkbox" checked> Music</label>`;
       box.appendChild(d);
       $('sens').oninput = (e) => actions.onSetting('sens', e.target.value / 100);
-      $('assist').onchange = (e) => actions.onSetting('assist', e.target.checked);
+      $('assist').onchange = (e) => actions.onSetting('assist', e.target.value);
       $('music').onchange = (e) => actions.onSetting('music', e.target.checked);
     });
   },

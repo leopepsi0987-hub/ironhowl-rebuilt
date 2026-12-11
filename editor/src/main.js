@@ -45,7 +45,7 @@ const G = {
   zoneTick: 0,
   menuChar: null, menuDance: false,
   effects: null,
-  sens: 1, assist: true, musicOn: true,
+  sens: 1, assist: true, assistWin: 'near', musicOn: true,
 };
 
 // ---------- player ----------
@@ -570,15 +570,17 @@ function playerShoot() {
 
   // touch aim assist: bend toward the closest enemy near the crosshair
   if (IS_TOUCH && G.assist) {
-    let bestAng = 0.06, bestDir = null;
+    let bestAng = G.assistWin === 'wide' ? 0.10 : 0.06, bestDir = null, closest = Infinity;
     for (const f of G.fighters) {
       if (f.team === 'blue' || !f.alive) continue;
       const to = new THREE.Vector3(f.pos.x, f.pos.y + f.height * 0.55, f.pos.z).sub(shotOrigin).normalize();
       const ang = to.angleTo(shotDir);
+      if (ang < closest) closest = ang;
       if (ang < bestAng) { bestAng = ang; bestDir = to; }
     }
     if (bestDir) shotDir.lerp(bestDir, 0.55).normalize();
-  }
+    window.__lastAssist = { closest, bent: !!bestDir, ads: !!input.ads, win: G.assistWin };
+  } else if (IS_TOUCH) window.__lastAssist = null;
 
   const def = w.def;
   const moving = p.mover && (Math.abs(p.mover.vel.x) + Math.abs(p.mover.vel.z)) > 1.5;
@@ -951,7 +953,7 @@ const DEFS_PET_OK = (k) => PET_KEYS.has(k);
     },
     onSetting: (k, v) => {
       if (k === 'sens') G.sens = v;
-      if (k === 'assist') G.assist = v;
+      if (k === 'assist') { G.assist = v !== 'off' && v !== false; G.assistWin = v === 'wide' ? 'wide' : 'near'; }
       if (k === 'music') { G.musicOn = v; if (!v) musicStop(); else if (G.state === 'menu') musicStart(); }
     },
   };
@@ -1236,6 +1238,7 @@ if (TEST) {
   window.__CAM = camera;
   window.__THREE = THREE;
   window.__groundAt = groundAt;
+  window.__camera = camera;
   window.__nadeAimVisible = () => !!(nadeAim && nadeAim.shown);
   window.__input = input;
   window.__start = () => startMatch();
