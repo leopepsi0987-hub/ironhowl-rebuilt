@@ -30,10 +30,12 @@ export function buildWorld(mapId = 'frostline') {
   scene.background = new THREE.Color(cfg.sky);
   scene.fog = new THREE.Fog(cfg.sky, cfg.fog[0], cfg.fog[1]);
 
-  const hemi = new THREE.HemisphereLight(0xdfefff, 0x4a5568, 1.7);
+  // baked-feel rig: lower ambient fill + stronger low sun for definition,
+  // no dynamic shadow cost (pairs with ACES tone mapping set in main.js)
+  const hemi = new THREE.HemisphereLight(0xcfe4ff, 0x2e3a47, 0.85);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xfff2df, 2.3);
-  sun.position.set(30, 60, 20);
+  const sun = new THREE.DirectionalLight(0xffe8c8, 3.1);
+  sun.position.set(42, 34, 18);
   scene.add(sun);
 
   const map = A.gltf[cfg.mapKey].scene;

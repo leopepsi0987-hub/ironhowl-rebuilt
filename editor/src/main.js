@@ -20,6 +20,8 @@ const TESTMODE = URLQ.has('test');
 const HQ = URLQ.has('hq'); // real-GPU test captures (cloud browser): full quality
 // real GPUs get MSAA; the local headless software renderer can't afford it
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !TESTMODE || HQ, powerPreference: 'high-performance' });
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -1399,6 +1401,7 @@ function frame(dt, doRender) {
 const TEST = new URLSearchParams(location.search).has('test');
 if (TEST) {
   window.__G = G;
+window.__renderer = renderer;
 window.__damage = (i, amt) => { const f = G.fighters[i]; if (f) damageFighter(f, amt, G.player, false); };
   window.__LOBBY = lobby;
   window.__W = world;

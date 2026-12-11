@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Ironhowl - weapon skin test preview</title>
+<style>
+  html,body{ margin:0; height:100%; overflow:hidden; background:#0b0f16; font-family:system-ui,sans-serif; }
+  canvas{ display:block; touch-action:none; cursor:grab; }
+  canvas:active{ cursor:grabbing; }
+  nav{ position:fixed; z-index:3; width:max-content; max-width:calc(100vw - 18px); bottom:max(14px, env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%); display:flex; flex-wrap:wrap; justify-content:center; gap:5px; }
+  nav a{ color:#e9f7ff; text-decoration:none; font-weight:750; font-size:11px; min-height:40px; display:grid; place-items:center; padding:0 11px; border-radius:6px; background:#17283c; border:1px solid #355879; }
+  nav a[aria-current=page]{ color:#07121c; background:#9addee; }
+  #turnHint{ position:fixed; right:14px; top:14px; color:#bde6ff; font-size:11px; }
+  #tag{ position:fixed; left:14px; top:12px; color:#e5e7eb; font-size:13px; font-weight:800; letter-spacing:2px; }
+  #tag small{ display:block; color:#7dd3fc; font-weight:700; letter-spacing:1px; margin-top:3px; }
+  #loading{ position:fixed; inset:0; display:flex; align-items:center; justify-content:center; color:#9ca3af; font-size:13px; letter-spacing:2px; }
+</style>
+<script type="importmap">
+{ "imports": {
+    "three": "./vendor/three.module.js",
+    "three/addons/loaders/GLTFLoader.js": "./vendor/loaders/GLTFLoader.js",
+    "three/addons/loaders/KTX2Loader.js": "./vendor/loaders/KTX2Loader.js",
+    "three/addons/libs/meshopt_decoder.module.js": "./vendor/libs/meshopt_decoder.module.js",
+    "three/addons/environments/RoomEnvironment.js": "./vendor/environments/RoomEnvironment.js"
+} }
+</script>
+</head>
+<body>
+<div id="loading">LOADING…</div>
+<div id="tag" style="display:none">WRAP ART PREVIEW<small id="sub"></small></div>
+<nav id="pickers" aria-label="Choose a skin"><a href="?v=4">All three</a><a href="?v=4&amp;gun=ak47">AK-47</a><a href="?v=4&amp;gun=m4a1">M4A1</a><a href="?v=4&amp;gun=deagle">Deagle</a></nav>
+<div id="turnHint">Drag to turn</div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const Q = new URLSearchParams(location.search);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.25;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b0f16);
+scene.fog = new THREE.Fog(0x0b0f16, 6, 16);
+const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, .01, 60);
+
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 1.15;
+scene.add(new THREE.HemisphereLight(0xcfe8ff, 0x1a1410, 1.5));
+const key = new THREE.DirectionalLight(0xfff2e0, 3.2); key.position.set(2.5, 4, 3); scene.add(key);
+const rim = new THREE.DirectionalLight(0xcfe0ec, 0.7); rim.position.set(-3, 1.5, -2.5); scene.add(rim);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(9, 48).rotateX(-Math.PI / 2),
+  new THREE.MeshStandardMaterial({ color: 0x11161f, roughness: .9, metalness: 0 }));
+scene.add(floor);
+
+const texLoader = new THREE.TextureLoader();
+async function tex(url, repeat = true) {
+  const t = await texLoader.loadAsync(url);
+  t.colorSpace = THREE.SRGBColorSpace;
+  if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  return t;
+}
+// Project the illustration inside the weapon's own material, in holder-space.
+// The original UVs still drive the supporting wrap. Artwork cannot draw outside
+// the rendered triangles, and doesn't move relative to them as the gun rotates.
+const WRAP = {
+  ak: { id:'ak', art:'wolf', at:[-.99,.057], dims:[.25,.18] },
+  m4: { id:'m4', art:'skull', at:[-.23,.19], dims:[.39,.24] },
+  deagle: { id:'deagle', art:'cobra', at:[.20,.42], dims:[.46,.30] },
+};
+async function wrapSkin(root, holder, w) {
+  const [map, emissiveMap, focal] = await Promise.all([
+    tex(`art/skins/wrap-${w.id}.png`), tex(`art/skins/wrap-${w.id}-em.png`),
+    tex(`art/skins/surface-${w.art}.png`, false),
+  ]);
+  scene.updateMatrixWorld(true);
+  const inverse = holder.matrixWorld.clone().invert();
+  root.traverse(mesh => {
+    if (!mesh.isMesh) return;
+    const local = new THREE.Matrix4().multiplyMatrices(inverse, mesh.matrixWorld);
+    const norm = new THREE.Matrix3().getNormalMatrix(local);
+    const mat = new THREE.MeshStandardMaterial({map, emissiveMap, emissive:0xffffff,
+      emissiveIntensity:1.22, metalness:.41, roughness:.43});
+    mat.onBeforeCompile = shader => {
+      Object.assign(shader.uniforms, {
+        focal: {value:focal}, focalAt:{value:new THREE.Vector2(...w.at)},
+        focalDims:{value:new THREE.Vector2(...w.dims)},
+        focalLocal:{value:local}, focalNorm:{value:norm},
+      });
+      shader.vertexShader = 'uniform mat4 focalLocal; uniform mat3 focalNorm; varying vec3 focalPos; varying vec3 focalN;\n' + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        focalPos = (focalLocal * vec4(position, 1.)).xyz;
+        focalN = normalize(focalNorm * normal);`);
+      shader.fragmentShader = 'uniform sampler2D focal; uniform vec2 focalAt; uniform vec2 focalDims; varying vec3 focalPos; varying vec3 focalN;\n' + shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+        vec2 focalUV = (focalPos.xy - focalAt) / focalDims + .5;
+        if (focalN.z < 0.) focalUV.x = 1. - focalUV.x;
+        vec4 glowArt = texture2D(focal, clamp(focalUV, 0., 1.));
+        float focalMask = glowArt.a * smoothstep(.15, .64, abs(normalize(focalN).z));
+        diffuseColor.rgb = mix(diffuseColor.rgb, glowArt.rgb, focalMask);
+      `).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        totalEmissiveRadiance = mix(totalEmissiveRadiance, glowArt.rgb * .25, focalMask);
+      `);
+    };
+    mesh.material = mat;
+  });
+}
+
+const ktx2 = new KTX2Loader().setTranscoderPath('vendor/basis/').detectSupport(renderer);
+const loader = new GLTFLoader().setKTX2Loader(ktx2).setMeshoptDecoder(MeshoptDecoder);
+const load = url => new Promise((res, rej) => loader.load(url, res, undefined, rej));
+
+const guns = [];
+async function addGun(file, skin, x) {
+  const g = await load(file);
+  const root = g.scene;
+  // normalize: stand each gun upright-ish, longest axis horizontal
+  let box = new THREE.Box3().setFromObject(root);
+  let size = box.getSize(new THREE.Vector3());
+  // lay the longest axis along X so every gun sits horizontally
+  if (size.y >= size.x && size.y >= size.z) root.rotateZ(Math.PI / 2);
+  else if (size.z >= size.x) root.rotateY(Math.PI / 2);
+  box = new THREE.Box3().setFromObject(root);
+  size = box.getSize(new THREE.Vector3());
+  const longest = Math.max(size.x, size.y, size.z);
+  const s = 2.4 / longest;
+  root.scale.setScalar(s);
+  const box2 = new THREE.Box3().setFromObject(root);
+  const c = box2.getCenter(new THREE.Vector3());
+  root.position.sub(c);
+  const holder = new THREE.Group();
+  holder.add(root);
+  holder.position.set(x * 1.35, .55, 0);
+  holder.rotation.z = 0.12;
+  scene.add(holder);
+  await wrapSkin(root, holder, skin);
+  guns.push(holder);
+  return holder;
+}
+
+const which = Q.get('gun');
+for (const a of document.querySelectorAll('#pickers a')) {
+  if (new URL(a.href).searchParams.get('gun') === which) a.setAttribute('aria-current','page');
+}
+const defs = {
+  ak47: { file: 'models/weapons/ak47.glb', x: 0, label: 'AK-47 · ARCTIC HOWL', skin: WRAP.ak },
+  m4a1: { file: 'models/weapons/m4a1.glb', x: 0, label: 'M4A1 · MAGMA CORE', skin: WRAP.m4 },
+  deagle: { file: 'models/weapons/deagle.glb', x: 0, label: 'DEAGLE · STORMSTRIKE', skin: WRAP.deagle },
+};
+
+async function boot() {
+  if (which && defs[which]) {
+    const d = defs[which];
+    await addGun(d.file, d.skin, 0);
+    document.getElementById('sub').textContent = d.label;
+  } else {
+    await addGun(defs.ak47.file, defs.ak47.skin, -1.9);
+    await addGun(defs.m4a1.file, defs.m4a1.skin, 0);
+    await addGun(defs.deagle.file, defs.deagle.skin, 1.9);
+    document.getElementById('sub').textContent = 'AK-47 ARCTIC HOWL · M4A1 MAGMA CORE · DEAGLE STORMSTRIKE';
+  }
+  document.getElementById('loading').style.display = 'none';
+  document.getElementById('tag').style.display = 'block';
+  window.__ready = true;
+  requestAnimationFrame(loop);
+}
+
+let dragAngle = 0, dragStart = null;
+if (!Q.has('still')) {
+  const canvas = renderer.domElement;
+  canvas.addEventListener('pointerdown', e => { if (dragStart !== null) return; canvas.setPointerCapture(e.pointerId); dragStart = e.clientX; });
+  canvas.addEventListener('pointermove', e => { if (!canvas.hasPointerCapture(e.pointerId) || dragStart === null) return; dragAngle += (e.clientX - dragStart) * .012; dragStart = e.clientX; });
+  canvas.addEventListener('lostpointercapture', () => { dragStart = null; });
+}
+function loop() {
+  for (const g of guns) g.rotation.y = Q.get('still') ? (parseFloat(Q.get('ang')) || 0) : dragAngle;
+  const dist = which ? 2.68 : 5.4;
+  camera.position.set(0, .75, dist);
+  camera.lookAt(0, .5, 0);
+  renderer.render(scene, camera);
+  requestAnimationFrame(loop);
+}
+window.__frame = () => { renderer.render(scene, camera); };
+window.__guns = guns; window.__THREE = THREE;
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+boot();
+</script>
+</body>
+</html>
