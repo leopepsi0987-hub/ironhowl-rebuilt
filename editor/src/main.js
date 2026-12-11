@@ -1,6 +1,6 @@
 // Ironhowl Rebuilt — main game orchestration.
 import * as THREE from 'three';
-import { loadAll, loadLobby, ensureKeys, isLoaded, matchList, A, audioUnlock, playSound, musicStart, musicStop, musicSet, WEAPON_IDS } from './assets.js';
+import { loadAll, loadLobby, ensureKeys, isLoaded, matchList, A, audioUnlock, playSound, musicStart, musicStop, musicSet, WEAPON_IDS , setSfxVolume } from './assets.js';
 import { makeItems, throwNade, updateItems, useMedkit, cycleNade, NADE_INFO, NADE_KINDS } from './items.js';
 import { buildWorld, world, deployWall, previewWall, clearWallPreview, updateWalls, zoneStart, zoneReset, updateZone, inZone, groundAt, rayHit, brSpawnPoints, placeCars } from './world.js';
 import { makeCharacter, playAnim, Mover } from './actors.js';
@@ -46,7 +46,21 @@ const G = {
   menuChar: null, menuDance: false,
   effects: null,
   sens: 1, assist: true, assistWin: 'near', scopePull: false, musicOn: true,
+  adsSens: 0.6, sfxVol: 1, showFps: true, quality: 'high', fov: 78, invertY: false,
 };
+try {
+  const saved = JSON.parse(localStorage.getItem('ih_settings') || '{}');
+  for (const k of ['sens','adsSens','assist','assistWin','scopePull','musicOn','sfxVol','showFps','quality','fov','invertY'])
+    if (saved[k] !== undefined) G[k] = saved[k];
+} catch (e) {}
+if (G.quality === 'low') renderer.setPixelRatio(1);
+setSfxVolume(G.sfxVol);
+function saveSettings() {
+  try {
+    localStorage.setItem('ih_settings', JSON.stringify({ sens: G.sens, adsSens: G.adsSens, assist: G.assist, assistWin: G.assistWin,
+      scopePull: G.scopePull, musicOn: G.musicOn, sfxVol: G.sfxVol, showFps: G.showFps, quality: G.quality, fov: G.fov, invertY: G.invertY }));
+  } catch (e) {}
+}
 
 // ---------- player ----------
 function makePlayer() {
@@ -955,10 +969,18 @@ const DEFS_PET_OK = (k) => PET_KEYS.has(k);
     },
     onSetting: (k, v) => {
       if (k === 'sens') G.sens = v;
+      if (k === 'adssens') G.adsSens = v;
       if (k === 'assist') { G.assist = v !== 'off' && v !== false; G.assistWin = v === 'wide' ? 'wide' : 'near'; }
       if (k === 'scopepull') G.scopePull = !!v;
+      if (k === 'inverty') G.invertY = !!v;
+      if (k === 'fov') G.fov = Math.max(65, Math.min(100, v));
+      if (k === 'sfxvol') { G.sfxVol = v; setSfxVolume(v); }
+      if (k === 'showfps') { G.showFps = !!v; const f = document.getElementById('fps'); if (f) f.style.display = G.showFps ? 'block' : 'none'; }
+      if (k === 'quality') { G.quality = v === 'low' ? 'low' : 'high'; renderer.setPixelRatio(G.quality === 'low' ? 1 : Math.min(devicePixelRatio, 2)); }
       if (k === 'music') { G.musicOn = v; if (!v) musicStop(); else if (G.state === 'menu') musicStart(); }
+      saveSettings();
     },
+    getSettings: () => G,
   };
   ui.buildLobby(G.sel, lobbyActions);
   menuScene();
@@ -995,7 +1017,11 @@ function loop() {
   frame(dt, true);
 }
 
+let fpsAcc = 0, fpsT = 0;
+const fpsEl = () => document.getElementById('fps');
 function frame(dt, doRender) {
+  fpsAcc++; fpsT += dt;
+  if (fpsT >= 0.5) { const f = fpsEl(); if (f) { f.textContent = Math.round(fpsAcc / fpsT) + ' FPS'; f.style.display = G.showFps ? 'block' : 'none'; } fpsAcc = 0; fpsT = 0; }
   const p = G.player;
 
   if (G.state === 'menu') {
@@ -1028,8 +1054,8 @@ function frame(dt, doRender) {
   if (p && (G.state === 'live' || G.state === 'countdown')) {
     if (alive) {
       // look
-      const [dx, dy] = consumeLook(lookSensBase * G.sens * (input.ads ? 0.6 : 1));
-      p.yaw -= dx; p.pitch = THREE.MathUtils.clamp(p.pitch - dy, -1.45, 1.45);
+      const [dx, dy] = consumeLook(lookSensBase * G.sens * (input.ads ? G.adsSens : 1));
+      p.yaw -= dx; p.pitch = THREE.MathUtils.clamp(p.pitch - dy * (G.invertY ? -1 : 1), -1.45, 1.45);
       p.recoilP = Math.max(0, p.recoilP - dt * 0.35);
 
       // move (camera-relative)
@@ -1195,7 +1221,7 @@ function frame(dt, doRender) {
       }
 
       // fov / ads
-      const targetFov = 78 / (input.ads ? p.weapon.def.zoom : 1);
+      const targetFov = G.fov / (input.ads ? p.weapon.def.zoom : 1);
       camera.fov = THREE.MathUtils.damp(camera.fov, targetFov, 14, dt);
       camera.updateProjectionMatrix();
 

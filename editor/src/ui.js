@@ -302,17 +302,32 @@ export const ui = {
 
   openSettings(actions) {
     sheet('SETTINGS', (box) => {
+      const st = actions.getSettings ? actions.getSettings() : {};
       const d = document.createElement('div');
       d.className = 'settings';
       d.innerHTML = `
-        <label>Sensitivity <input id="sens" type="range" min="30" max="200" value="100" style="width:140px"></label>
-        <label>Aim assist (touch) <select id="assist"><option value="off">Off</option><option value="near" selected>Near</option><option value="wide">Wide</option></select></label>
-        <label><input id="scopepull" type="checkbox"> Scope magnet: crosshair drifts to near enemies while aiming (touch)</label>
-        <label><input id="music" type="checkbox" checked> Music</label>`;
+        <label>Sensitivity <input id="sens" type="range" min="30" max="200" value="${Math.round((st.sens ?? 1) * 100)}" style="width:140px"></label>
+        <label>Aiming sensitivity <input id="adssens" type="range" min="20" max="150" value="${Math.round((st.adsSens ?? 0.6) * 100)}" style="width:140px"></label>
+        <label>Aim assist (touch) <select id="assist"><option value="off">Off</option><option value="near">Near</option><option value="wide">Wide</option></select></label>
+        <label><input id="scopepull" type="checkbox"${st.scopePull ? ' checked' : ''}> Scope magnet: crosshair drifts to near enemies while aiming (touch)</label>
+        <label><input id="inverty" type="checkbox"${st.invertY ? ' checked' : ''}> Invert look Y</label>
+        <label>Field of view <input id="fov" type="range" min="65" max="100" value="${Math.round(st.fov ?? 78)}" style="width:140px"></label>
+        <label>Graphics quality <select id="quality"><option value="high">High</option><option value="low">Low (battery saver)</option></select></label>
+        <label><input id="showfps" type="checkbox"${st.showFps !== false ? ' checked' : ''}> Live FPS counter</label>
+        <label>Effects volume <input id="sfxvol" type="range" min="0" max="100" value="${Math.round((st.sfxVol ?? 1) * 100)}" style="width:140px"></label>
+        <label><input id="music" type="checkbox"${st.musicOn !== false ? ' checked' : ''}> Music</label>`;
       box.appendChild(d);
+      $('assist').value = st.assist === false ? 'off' : (st.assistWin === 'wide' ? 'wide' : 'near');
+      $('quality').value = st.quality === 'low' ? 'low' : 'high';
       $('sens').oninput = (e) => actions.onSetting('sens', e.target.value / 100);
+      $('adssens').oninput = (e) => actions.onSetting('adssens', e.target.value / 100);
       $('assist').onchange = (e) => actions.onSetting('assist', e.target.value);
       $('scopepull').onchange = (e) => actions.onSetting('scopepull', e.target.checked);
+      $('inverty').onchange = (e) => actions.onSetting('inverty', e.target.checked);
+      $('fov').oninput = (e) => actions.onSetting('fov', +e.target.value);
+      $('quality').onchange = (e) => actions.onSetting('quality', e.target.value);
+      $('showfps').onchange = (e) => actions.onSetting('showfps', e.target.checked);
+      $('sfxvol').oninput = (e) => actions.onSetting('sfxvol', e.target.value / 100);
       $('music').onchange = (e) => actions.onSetting('music', e.target.checked);
     });
   },

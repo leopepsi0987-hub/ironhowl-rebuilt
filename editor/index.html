@@ -96,6 +96,7 @@
   #hud{ position:fixed; inset:0; z-index:30; pointer-events:none; display:none; }
   #topbar{ position:absolute; top:max(8px, env(safe-area-inset-top)); left:50%; transform:translateX(-50%); display:flex; gap:10px; align-items:center; background:rgba(0,0,0,.45); padding:6px 14px; border-radius:10px; font-weight:900; }
   #topbar .blue{ color:var(--blue); } #topbar .red{ color:var(--red); }
+  #fps{ position:absolute; top:max(10px, env(safe-area-inset-top)); left:calc(50% + 110px); background:rgba(0,0,0,.45); padding:4px 9px; border-radius:8px; font-weight:800; font-size:12px; color:#7CFF6B; font-variant-numeric:tabular-nums; z-index:5; pointer-events:none; }
   #timer{ font-variant-numeric:tabular-nums; color:#e5e7eb; }
   #killfeed{ position:absolute; top:max(122px, calc(env(safe-area-inset-top) + 114px)); right:10px; display:flex; flex-direction:column; gap:4px; align-items:flex-end; }
   .kf{ background:rgba(0,0,0,.5); padding:4px 10px; border-radius:6px; font-size:12px; font-weight:600; }
@@ -283,6 +284,7 @@
 
 <div id="hud">
   <div id="topbar"><span class="blue" id="scoreB">0</span><span id="timer">1:30</span><span class="red" id="scoreR">0</span></div>
+    <div id="fps">-- FPS</div>
   <div id="killfeed"></div>
   <div id="health"><div id="healthbar"><div></div></div><div id="healthnum">200 HP</div></div>
   <div id="ammo">30<small id="wname">VYPR-7</small></div>

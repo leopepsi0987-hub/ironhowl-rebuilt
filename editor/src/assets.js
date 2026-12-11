@@ -363,13 +363,15 @@ export function audioUnlock() {
     ctx.decodeAudioData(A.music.slice(0), (ab) => { buffers.__music = ab; decodingMusic = false; if (wantMusic) musicStart(); }, () => { decodingMusic = false; });
   }
 }
+let sfxVol = 1;
+export function setSfxVolume(v) { sfxVol = Math.max(0, Math.min(1, v)); }
 export function playSound(name, vol = 1, rate = 1) {
   if (typeof window !== 'undefined') { const l = window.__sndLog = window.__sndLog || []; l.push(name); if (l.length > 120) l.shift(); }
   if (!ctx || !buffers[name]) return;
   const src = ctx.createBufferSource();
   src.buffer = buffers[name];
   src.playbackRate.value = rate;
-  const g = ctx.createGain(); g.gain.value = vol;
+  const g = ctx.createGain(); g.gain.value = vol * sfxVol;
   src.connect(g).connect(ctx.destination);
   src.start();
 }
