@@ -378,7 +378,7 @@ function aliveCount(team) { return G.fighters.filter(f => f.team === team && f.a
 function damageFighter(victim, amount, killer, head) {
   if (!victim.alive || G.state !== 'live') return;
   victim.hp -= amount;
-  if (victim.isPlayer) { ui.damageFlash(); playSound(Math.random() < 0.5 ? 'hurt' : 'hurt2', 0.4); }
+  if (victim.isPlayer) { ui.damageFlash(); playSound(Math.random() < 0.5 ? 'hurt' : 'hurt2', 0.4); if (victim.hp > 0) victim._hitT = 0.4; }
   if (victim.hp <= 0) {
     victim.hp = 0; victim.alive = false;
     if (victim.isPlayer) resetTouchModes();
@@ -565,6 +565,7 @@ const itemCtx = {
 };
 function playerShoot() {
   const p = G.player, w = p.weapon;
+  p._firingT = 0.22;
   camera.getWorldPosition(shotOrigin);
   camera.getWorldDirection(shotDir);
 
@@ -1119,11 +1120,32 @@ function frame(dt, doRender) {
         p.char.group.rotation.y = p.yaw + Math.PI;
         const hSpeed = Math.hypot(p.mover.vel.x, p.mover.vel.z);
         const un = curMode().hangout;
+        const pistol = p.weapon && p.weapon.id === 'deagle';
+        if (p._hitT > 0) p._hitT -= dt;
+        if (p._firingT > 0) p._firingT -= dt;
+        if (p._landT > 0) p._landT -= dt;
+        if (!p.mover.grounded) p._minVy = Math.min(p._minVy || 0, p.mover.vel.y);
+        else { if ((p._minVy || 0) < -10) { p._landT = 0.5; playAnim(p.char, 'hard_landing', 0.08, true); } p._minVy = 0; }
+        let an = null;
         if (!p.alive) { /* death anim handled in damageFighter */ }
-        else if (!p.mover.grounded) { const jn = un ? 'jump_unarmed' : 'rifle_jump'; playAnim(p.char, jn); const ja = p.char.actions[jn]; if (ja) ja.timeScale = 2; }
-        else if (p.mover.crouched) playAnim(p.char, hSpeed > 1 ? (un ? 'walk_unarmed' : 'crouch_walk') : (un ? 'crouch_idle_unarmed' : 'crouch_idle'));
-        else if (hSpeed > 1) playAnim(p.char, (input.sprint && !input.ads) || un ? 'run_unarmed' : 'rifle_run');
-        else playAnim(p.char, un ? 'breathing_idle' : 'rifle_aiming_idle');
+        else if (p._hitT > 0) { playAnim(p.char, 'hit_reaction', 0.08, true); }
+        else if (p._landT > 0) { /* hard_landing one-shot already playing */ }
+        else if (!p.mover.grounded) an = (p.mover.vel.y < -8 && !un) ? 'freefall' : (un ? 'jump_unarmed' : (pistol ? 'pistol_jump' : 'rifle_jump'));
+        else if (!un && p.weapon.reloading > 0) an = 'reloading';
+        else if (p.mover.crouched) an = hSpeed > 1 ? (un ? 'walk_unarmed' : 'crouch_walk') : (un ? 'crouch_idle_unarmed' : 'crouch_idle');
+        else if (hSpeed > 1) {
+          if (un) an = (input.move.y < 0 && Math.abs(input.move.y) >= Math.abs(input.move.x)) ? 'run_backward_unarmed' : 'run_unarmed';
+          else if (p._firingT > 0) an = 'firing_rifle_walking';
+          else if (input.move.y < 0 && Math.abs(input.move.y) >= Math.abs(input.move.x)) an = (input.sprint && !input.ads) ? 'run_backwards' : 'walking_backwards';
+          else if (input.move.x !== 0 && Math.abs(input.move.x) > Math.abs(input.move.y)) an = input.move.x < 0 ? 'strafe_left' : 'strafe_right';
+          else an = (input.sprint && !input.ads) ? 'run_unarmed' : (pistol ? 'pistol_walk' : 'rifle_run');
+        }
+        else if (!un && p._firingT > 0) an = 'firing_rifle';
+        else an = un ? 'breathing_idle' : 'rifle_aiming_idle';
+        if (an) {
+          playAnim(p.char, an);
+          if (an === 'rifle_jump' || an === 'jump_unarmed' || an === 'pistol_jump') { const ja = p.char.actions[an]; if (ja) ja.timeScale = 2; }
+        }
         p.char.mixer.update(dt);
       }
 
