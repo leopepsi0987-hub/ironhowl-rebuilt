@@ -307,10 +307,12 @@ export const ui = {
       d.innerHTML = `
         <label>Sensitivity <input id="sens" type="range" min="30" max="200" value="100" style="width:140px"></label>
         <label>Aim assist (touch) <select id="assist"><option value="off">Off</option><option value="near" selected>Near</option><option value="wide">Wide</option></select></label>
+        <label><input id="scopepull" type="checkbox"> Scope magnet: crosshair drifts to near enemies while aiming (touch)</label>
         <label><input id="music" type="checkbox" checked> Music</label>`;
       box.appendChild(d);
       $('sens').oninput = (e) => actions.onSetting('sens', e.target.value / 100);
       $('assist').onchange = (e) => actions.onSetting('assist', e.target.value);
+      $('scopepull').onchange = (e) => actions.onSetting('scopepull', e.target.checked);
       $('music').onchange = (e) => actions.onSetting('music', e.target.checked);
     });
   },

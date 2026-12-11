@@ -45,7 +45,7 @@ const G = {
   zoneTick: 0,
   menuChar: null, menuDance: false,
   effects: null,
-  sens: 1, assist: true, assistWin: 'near', musicOn: true,
+  sens: 1, assist: true, assistWin: 'near', scopePull: false, musicOn: true,
 };
 
 // ---------- player ----------
@@ -954,6 +954,7 @@ const DEFS_PET_OK = (k) => PET_KEYS.has(k);
     onSetting: (k, v) => {
       if (k === 'sens') G.sens = v;
       if (k === 'assist') { G.assist = v !== 'off' && v !== false; G.assistWin = v === 'wide' ? 'wide' : 'near'; }
+      if (k === 'scopepull') G.scopePull = !!v;
       if (k === 'music') { G.musicOn = v; if (!v) musicStop(); else if (G.state === 'menu') musicStart(); }
     },
   };
@@ -1125,6 +1126,28 @@ function frame(dt, doRender) {
         else playAnim(p.char, un ? 'breathing_idle' : 'rifle_aiming_idle');
         p.char.mixer.update(dt);
       }
+
+      // optional scope magnet: gentle crosshair pull toward a near enemy while ADS (touch only, default off)
+      if (IS_TOUCH && G.scopePull && input.ads && p.alive) {
+        camera.getWorldPosition(shotOrigin); camera.getWorldDirection(shotDir);
+        let bestA = 0.15, bt = null;
+        for (const f of G.fighters) {
+          if (f.team === 'blue' || !f.alive) continue;
+          const to = new THREE.Vector3(f.pos.x, f.pos.y + f.height * 0.55, f.pos.z).sub(shotOrigin).normalize();
+          const ang = to.angleTo(shotDir);
+          if (ang < bestA) { bestA = ang; bt = to; }
+        }
+        if (bt) {
+          const want = Math.atan2(-bt.x, -bt.z);
+          let dy = want - p.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
+          const flat = Math.hypot(bt.x, bt.z);
+          const wantP = Math.atan2(bt.y, flat);
+          const k = 1 - Math.exp(-7 * dt);
+          p.yaw += dy * k;
+          p.pitch += THREE.MathUtils.clamp(wantP - p.pitch, -0.6, 0.6) * k;
+          window.__lastPull = { ang: bestA, pulled: true };
+        } else window.__lastPull = { ang: Infinity, pulled: false };
+      } else window.__lastPull = null;
 
       // camera: third-person boom over the right shoulder, wall-clamped
       const eyeH = p.height - MOVE.eyeOff;
