@@ -1,7 +1,7 @@
 // Ironhowl Rebuilt — main game orchestration.
 import * as THREE from 'three';
 import { loadAll, loadLobby, ensureKeys, isLoaded, matchList, A, audioUnlock, playSound, musicStart, musicStop, musicSet, WEAPON_IDS } from './assets.js';
-import { makeItems, throwNade, updateItems, useMedkit, cycleNade, NADE_INFO } from './items.js';
+import { makeItems, throwNade, updateItems, useMedkit, cycleNade, NADE_INFO, NADE_KINDS } from './items.js';
 import { buildWorld, world, deployWall, previewWall, clearWallPreview, updateWalls, zoneStart, zoneReset, updateZone, inZone, groundAt, rayHit, brSpawnPoints, placeCars } from './world.js';
 import { makeCharacter, playAnim, Mover } from './actors.js';
 import { Weapon, hitscan, applySpread, Effects } from './combat.js';
@@ -286,6 +286,8 @@ function startRound() {
     for (const pf of G.items.puffs) { const sc = pf.mesh.parent; if (sc) sc.remove(pf.mesh); }
   }
   G.items = makeItems();
+  if (G.drops) for (const d of G.drops) world.scene.remove(d.mesh);
+  G.drops = [];
   world.nadeProto = (A.gltf && A.gltf.nade) ? A.gltf.nade.scene : null;
   const mode = curMode();
   spawnFighters();
@@ -404,6 +406,128 @@ function flashBlind() {
   f.style.transition = 'none'; f.style.opacity = 1;
   requestAnimationFrame(() => requestAnimationFrame(() => { f.style.transition = 'opacity 1.4s'; f.style.opacity = 0; }));
 }
+// ---------- backpack + ground drops ----------
+const pack = { dropSel: null, dropN: 1 };
+function packRows() {
+  const p = G.player, it = G.items, rows = [];
+  if (!p || !it) return rows;
+  const wimg = id => `art/weapons/${id}.webp`;
+  const cnt = w => (w.def.mag === 0 ? '—' : (Number.isFinite(w.reserve) ? `${w.ammo} / ${w.reserve}` : `${w.ammo}`));
+  if (p.weapon) rows.push({ img: wimg(p.weapon.id), name: p.weapon.def.name + ' · IN HAND', count: cnt(p.weapon), drop: 'gun:active', canDrop: !!p.backup });
+  if (p.backup) rows.push({ img: wimg(p.backup.id), name: p.backup.def.name, count: cnt(p.backup), drop: 'gun:backup', canDrop: true });
+  rows.push({ img: 'art/icons/medkit.png', round: 1, name: 'MEDKIT', count: 'x' + it.kits });
+  for (const k of NADE_KINDS) rows.push({ img: 'art/icons/nade.png', round: 1, name: NADE_INFO[k].name, count: 'x' + it.nades[k], drop: 'nade:' + k, canDrop: it.nades[k] > 0 });
+  const w = p.weapon;
+  if (w && Number.isFinite(w.reserve)) rows.push({ img: 'art/icons/reload.png', round: 1, name: w.def.name + ' AMMO', count: 'x' + w.reserve, drop: 'ammo', canDrop: w.reserve > 0 });
+  return rows;
+}
+function dropMax(sel) {
+  const p = G.player, it = G.items;
+  if (sel.startsWith('nade:')) return it.nades[sel.slice(5)];
+  if (sel === 'ammo') return (p.weapon && Number.isFinite(p.weapon.reserve)) ? p.weapon.reserve : 0;
+  return 1; // guns drop whole
+}
+function dropLabel(sel) {
+  const p = G.player;
+  if (sel.startsWith('nade:')) return NADE_INFO[sel.slice(5)].name;
+  if (sel === 'ammo') return p.weapon.def.name + ' AMMO';
+  return sel === 'gun:active' ? p.weapon.def.name : (p.backup ? p.backup.def.name : '');
+}
+function refreshPack() { ui.renderPack(packRows(), openDropper); }
+function openDropper(sel) {
+  const max = dropMax(sel); if (max <= 0) return;
+  pack.dropSel = sel; pack.dropN = 1;
+  if (sel.startsWith('gun:')) { doDrop(); return; } // guns drop whole, no quantity picker
+  ui.renderDropper({ label: dropLabel(sel), n: pack.dropN, max }, onDropper, () => { pack.dropSel = null; ui.renderDropper(null); });
+}
+function onDropper(cmd) {
+  const max = dropMax(pack.dropSel);
+  if (cmd === 'dec') pack.dropN = Math.max(1, pack.dropN - 1);
+  else if (cmd === 'inc') pack.dropN = Math.min(max, pack.dropN + 1);
+  else if (cmd === 'all') pack.dropN = max;
+  else if (cmd === 'go') { doDrop(); return; }
+  ui.dropperVal(pack.dropN + ' / ' + max);
+}
+const dropBox = new THREE.Box3(), dropSize = new THREE.Vector3();
+function spawnDrop(d) {
+  let mesh;
+  if (d.kind === 'nade' && world.nadeProto) { mesh = world.nadeProto.clone(true); mesh.scale.setScalar(0.14); }
+  else if (d.kind === 'gun' && A.gltf && A.gltf[d.gun.id]) {
+    mesh = A.gltf[d.gun.id].scene.clone(true);
+    dropBox.setFromObject(mesh); dropBox.getSize(dropSize);
+    const m = Math.max(dropSize.x, dropSize.y, dropSize.z) || 1;
+    mesh.scale.setScalar(0.9 / m);
+  } else {
+    const col = d.kind === 'nade' ? 0x7dd3fc : 0xffca6b;
+    mesh = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, 0.3), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.35 }));
+  }
+  mesh.position.copy(d.pos);
+  world.scene.add(mesh);
+  d.mesh = mesh; d.baseY = d.pos.y; d.spin = Math.random() * 6;
+  G.drops.push(d);
+}
+function doDrop() {
+  const p = G.player, it = G.items, sel = pack.dropSel;
+  if (!sel || !p || !p.alive) return;
+  const pos = p.pos.clone(); pos.y += 0.3;
+  pos.addScaledVector(nadeDir.set(-Math.sin(p.yaw), 0, -Math.cos(p.yaw)), 1.15);
+  if (sel.startsWith('nade:')) {
+    const k = sel.slice(5), n = Math.min(pack.dropN, it.nades[k]);
+    if (n <= 0) return;
+    it.nades[k] -= n;
+    spawnDrop({ kind: 'nade', nadeKind: k, count: n, pos });
+    ui.toast('DROPPED ' + n + ' ' + NADE_INFO[k].name, 900);
+  } else if (sel === 'ammo') {
+    const w = p.weapon, n = Math.min(pack.dropN, w.reserve);
+    if (!Number.isFinite(w.reserve) || n <= 0) return;
+    w.reserve -= n;
+    spawnDrop({ kind: 'ammo', ammoCls: w.def.cls, count: n, pos });
+    ui.toast('DROPPED ' + n + ' AMMO', 900);
+  } else if (sel === 'gun:active') {
+    if (!p.backup) { ui.toast("CAN'T DROP LAST WEAPON", 1100); return; }
+    const w = p.weapon;
+    spawnDrop({ kind: 'gun', gun: { id: w.id, ammo: w.ammo, reserve: w.reserve }, count: 1, pos });
+    p.weapon = p.backup; p.backup = null;
+    setViewModel(p.weapon.id);
+    ui.toast('DROPPED ' + w.def.name, 900);
+  } else if (sel === 'gun:backup') {
+    const w = p.backup; if (!w) return;
+    spawnDrop({ kind: 'gun', gun: { id: w.id, ammo: w.ammo, reserve: w.reserve }, count: 1, pos });
+    p.backup = null;
+    ui.toast('DROPPED ' + w.def.name, 900);
+  }
+  pack.dropSel = null; ui.renderDropper(null); refreshPack();
+  playSound('click', 0.4);
+}
+function updateDrops(dt, t) {
+  const p = G.player;
+  if (!G.drops || !p) return;
+  for (let i = G.drops.length - 1; i >= 0; i--) {
+    const d = G.drops[i];
+    d.mesh.rotation.y += dt * 1.4;
+    d.mesh.position.y = d.baseY + Math.sin(t * 2 + d.spin) * 0.05;
+    if (!p.alive || p.pos.distanceTo(d.pos) > 0.9) continue;
+    let taken = false;
+    if (d.kind === 'nade') { G.items.nades[d.nadeKind] += d.count; ui.toast('+' + d.count + ' ' + NADE_INFO[d.nadeKind].name, 900); taken = true; }
+    else if (d.kind === 'ammo') {
+      const w = [p.weapon, p.backup].find(x => x && x.def.cls === d.ammoCls && Number.isFinite(x.reserve));
+      if (w) { w.reserve += d.count; ui.toast('+' + d.count + ' ' + w.def.name + ' AMMO', 900); taken = true; }
+    } else if (d.kind === 'gun') {
+      if (!p.backup) {
+        const nw = new Weapon(d.gun.id); nw.ammo = d.gun.ammo; nw.reserve = d.gun.reserve;
+        p.backup = nw; ui.toast('PICKED UP ' + nw.def.name, 1000); taken = true;
+      }
+    }
+    if (taken) { world.scene.remove(d.mesh); G.drops.splice(i, 1); playSound('buy', 0.35); }
+  }
+}
+function togglePack() {
+  const pu = document.getElementById('packui'); if (!pu) return;
+  const opening = !pu.classList.contains('open');
+  if (opening && !pu._bound) { pu._bound = 1; document.getElementById('pk-close').addEventListener('click', () => ui.togglePack(false)); }
+  ui.togglePack(opening, opening ? refreshPack : null);
+}
+
 const itemCtx = {
   fighters: () => G.fighters, player: () => G.player, maxHp: () => RULES.hp,
   damage: damageFighter, thrower: () => G.player, uiFlash: flashBlind, playSnd: playSound,
@@ -918,7 +1042,8 @@ function frame(dt, doRender) {
         else if (useMedkit(G) === 'ok') ui.toast('HEALING...', 1000);
         else ui.toast('NO MEDKITS', 900);
       }
-      input.medkitPressed = input.nadePressed = input.nadeCyclePressed = false;
+      if (input.packPressed) togglePack();
+      input.medkitPressed = input.nadePressed = input.nadeCyclePressed = input.packPressed = false;
       if (G.state === 'live' && !curMode().hangout) {
         const def = p.weapon.def;
         const semiOk = !p._fireHeld || (def.mode === 'burst' && p.weapon.burstLeft > 0);
@@ -1051,6 +1176,7 @@ function frame(dt, doRender) {
   }
   updateWalls(dt);
   if (G.items) updateItems(G, world, dt, itemCtx);
+  if (G.drops) updateDrops(dt, performance.now() / 1000);
   if (crates.length && G.state === 'live') updateCrates(dt);
   G.effects.update(dt);
 

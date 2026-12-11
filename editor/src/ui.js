@@ -184,7 +184,10 @@ export const ui = {
     setIcon('slotActive', active); setIcon('slotBackup', backup);
     setText('slotAmmo', Number.isFinite(active.reserve) ? `${active.ammo} / ${active.reserve}` : `${active.ammo}`);
     setText('slotName', active.def.name);
-    const label = backup ? `Switch to ${backup.def.name}` : 'No backup weapon';
+    setText('slotBackupAmmo', backup ? String(backup.ammo) : '');
+    const backRow = slot.querySelector('.wback');
+    if (backRow) backRow.classList.toggle('empty', !backup);
+    const label = backup ? `Active ${active.def.name}, tap to reload. Switch to ${backup.def.name} below.` : `Active ${active.def.name}, tap to reload. No backup weapon.`;
     if (slot.getAttribute('aria-label') !== label) slot.setAttribute('aria-label', label);
     const wall = $('btnWall'), sec = Math.ceil(wallCd);
     wall.disabled = sec > 0;
@@ -204,6 +207,51 @@ export const ui = {
     setB(nd, short + it.nades[it.sel]);
     nd.style.opacity = it.nades[it.sel] <= 0 ? '.45' : '1';
   },
+
+
+  togglePack(open, render) {
+    const pu = $('packui'); if (!pu) return;
+    const show = open != null ? open : !pu.classList.contains('open');
+    pu.classList.toggle('open', show);
+    if (show && render) render();
+  },
+  renderPack(rows, onDrop) {
+    const list = $('pk-list'); if (!list) return;
+    list.innerHTML = '';
+    for (const r of rows) {
+      const d = document.createElement('div'); d.className = 'pk-row';
+      const img = document.createElement('img'); if (r.round) img.className = 'pk-ic'; img.src = r.img; img.alt = '';
+      const b = document.createElement('b'); b.textContent = r.name;
+      const n = document.createElement('span'); n.className = 'pk-n'; n.textContent = r.count;
+      d.appendChild(img); d.appendChild(b); d.appendChild(n);
+      if (r.drop) {
+        const a = document.createElement('span'); a.className = 'pk-act' + (r.canDrop ? '' : ' off'); a.textContent = 'DROP';
+        a.addEventListener('click', () => onDrop(r.drop));
+        d.appendChild(a);
+      }
+      list.appendChild(d);
+    }
+  },
+  renderDropper(st, onGo, onCancel) {
+    const d = $('pk-drop'); if (!d) return;
+    if (!st) { d.innerHTML = ''; return; }
+    d.innerHTML = '';
+    const t = document.createElement('div'); t.textContent = 'Drop ' + st.label + ':';
+    const row = document.createElement('div'); row.className = 'pkd-row';
+    const minus = document.createElement('button'); minus.textContent = '−';
+    const val = document.createElement('b'); val.textContent = st.n + ' / ' + st.max; val.style.flex = '1'; val.style.textAlign = 'center';
+    const plus = document.createElement('button'); plus.textContent = '+';
+    const all = document.createElement('button'); all.textContent = 'ALL';
+    const go = document.createElement('button'); go.className = 'pkd-go'; go.textContent = 'DROP';
+    const x = document.createElement('button'); x.textContent = '✕';
+    minus.addEventListener('click', () => onGo('dec')); plus.addEventListener('click', () => onGo('inc'));
+    all.addEventListener('click', () => onGo('all')); go.addEventListener('click', () => onGo('go'));
+    x.addEventListener('click', () => onCancel());
+    row.appendChild(minus); row.appendChild(val); row.appendChild(plus); row.appendChild(all); row.appendChild(go); row.appendChild(x);
+    d.appendChild(t); d.appendChild(row);
+    d._val = val;
+  },
+  dropperVal(txt) { const d = $('pk-drop'); if (d && d._val) d._val.textContent = txt; },
 
   toast(msg, ms = 2200) {
     const t = $('toast');
@@ -378,7 +426,7 @@ export const ui = {
 
   hud(hp, maxHp, ammo, mag, wname, wallCd, scoreB, scoreR, timeLeft) {
     $('healthbar').firstElementChild.style.width = Math.max(0, hp / maxHp * 100) + '%';
-    $('healthnum').textContent = Math.max(0, Math.ceil(hp)) + ' HP';
+    $('healthnum').textContent = Math.max(0, Math.ceil(hp)) + '/' + maxHp;
     $('ammo').innerHTML = `${mag === 0 ? '—' : ammo}<small>${wname}</small>`;
     $('wallcd').style.display = wallCd === null ? 'none' : 'block';
     if (wallCd !== null) $('wallcd').textContent = wallCd <= 0 ? 'FROST WALL READY' : 'WALL ' + Math.ceil(wallCd) + 's';

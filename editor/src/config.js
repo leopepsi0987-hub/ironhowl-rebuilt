@@ -1,7 +1,7 @@
 // Ironhowl Rebuilt — data tables (recovered from the original game's own code)
 
 export const MOVE = {
-  walk: 8, sprint: 12.5, crouch: 4.5, adsMul: 0.55,
+  walk: 6.8, sprint: 9.0, crouch: 4.0, adsMul: 0.55,
   accel: 60, airAccel: 16, friction: 9,
   jumpVel: 8.6, gravity: 24, coyote: 0.12, jumpBuffer: 0.14,
   stepUp: 0.6, radius: 0.38, standH: 1.72, crouchH: 1.25, eyeOff: 0.12,

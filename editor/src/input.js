@@ -7,7 +7,7 @@ export const input = {
   autoRun: false, wallSelectPressed: false, wallCancelPressed: false, placeWallPressed: false, fire: false, ads: false, sprint: false, crouch: false,
   jumpPressed: false,            // edge, consumed by player
   reloadPressed: false, wallPressed: false, swapPressed: false, pausePressed: false, settingsPressed: false,
-  medkitPressed: false, nadePressed: false, nadeCyclePressed: false,
+  medkitPressed: false, nadePressed: false, nadeCyclePressed: false, packPressed: false,
 };
 
 const keys = {};
@@ -21,6 +21,7 @@ export function initInput(canvas, opts = {}) {
     if (e.code === 'KeyG') input.nadePressed = true;
     if (e.code === 'KeyX') input.nadeCyclePressed = true;
     if (e.code === 'KeyH') input.medkitPressed = true;
+    if (e.code === 'KeyB') input.packPressed = true;
     if (e.code === 'KeyQ') input.swapPressed = true;
     if (e.code === 'Escape') input.pausePressed = true;
     if (e.code === 'KeyC') input.crouch = !input.crouch;
@@ -127,6 +128,7 @@ function setupTouch() {
   bind('btnWall', () => { input.wallSelectPressed = true; });
   bind('btnWallCancel', () => { input.wallCancelPressed = true; });
   bind('btnMedkit', () => { input.medkitPressed = true; });
+  bind('btnPack', () => { input.packPressed = true; });
   const nadeEl = document.getElementById('btnNade');
   if (nadeEl) {
     nadeEl.addEventListener('touchstart', (e) => {
@@ -141,7 +143,7 @@ function setupTouch() {
   const swapEl = document.getElementById('btnSwap');
   swapEl.addEventListener('touchstart', (e) => {
     e.preventDefault(); e.stopPropagation(); swapEl.classList.add('on');
-    if (e.target.closest && e.target.closest('.next')) input.swapPressed = true; else input.reloadPressed = true;
+    if (e.target.closest && e.target.closest('.wback')) input.swapPressed = true; else input.reloadPressed = true;
   }, { passive: false });
   const swapUp = () => swapEl.classList.remove('on');
   swapEl.addEventListener('touchend', swapUp); swapEl.addEventListener('touchcancel', swapUp);

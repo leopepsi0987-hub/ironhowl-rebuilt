@@ -4,27 +4,28 @@
 // the text in WhatsApp. A pasted layout applies 1:1 (PASTE in the same panel).
 import { ui } from './ui.js';
 
-const IDS = ['btnFire', 'btnAds', 'btnJump', 'btnCrouch', 'btnReload', 'btnWall', 'btnNade', 'btnMedkit', 'btnRun', 'btnMenu', 'btnSettings', 'btnSwap', 'joy'];
-const ICONABLE = new Set(['btnFire', 'btnAds', 'btnJump', 'btnCrouch', 'btnReload', 'btnWall', 'btnNade', 'btnMedkit', 'btnRun', 'btnMenu', 'btnSettings']); // svg icon + caption span
+const IDS = ['btnFire', 'btnAds', 'btnJump', 'btnCrouch', 'btnReload', 'btnWall', 'btnNade', 'btnMedkit', 'btnPack', 'btnRun', 'btnMenu', 'btnSettings', 'btnSwap', 'joy'];
+const ICONABLE = new Set(['btnFire', 'btnAds', 'btnJump', 'btnCrouch', 'btnReload', 'btnWall', 'btnNade', 'btnMedkit', 'btnPack', 'btnRun', 'btnMenu', 'btnSettings']); // svg icon + caption span
 // Fares's tuned layout (WhatsApp 2026-12-11), shipped as the built-in default:
 // fresh sessions get it, and RESET returns to it.
 const DEFAULT_LAYOUT = { v: 1, ctls: {
-  btnFire: { x: 85.8, y: 72.9, s: 1.1 },
-  btnAds: { x: 94.5, y: 41.4, s: 1 },
-  btnJump: { x: 95.1, y: 62.4, s: 1.05 },
-  btnCrouch: { x: 93.8, y: 89.6, s: 1 },
-  btnReload: { x: 70.3, y: 84.4, s: 0.8 },
-  btnWall: { x: 27.5, y: 44.6, s: 1 },
-  btnNade: { x: 27.5, y: 58, s: 0.9 },
-  btnMedkit: { x: 56, y: 84.4, s: 0.9 },
-  btnRun: { x: 16.1, y: 51.8, s: 1 },
-  btnMenu: { x: 4.3, y: 20.6, s: 1 },
-  btnSettings: { x: 4.3, y: 30, s: 0.85 },
+  btnFire: { x: 85.8, y: 72.9, s: 1.1, i: 'img:art/icons/fire.png' },
+  btnAds: { x: 94.5, y: 41.4, s: 1, i: 'img:art/icons/ads.png' },
+  btnJump: { x: 95.1, y: 62.4, s: 1.05, i: 'img:art/icons/jump.png' },
+  btnCrouch: { x: 93.8, y: 89.6, s: 1, i: 'img:art/icons/crouch.png' },
+  btnReload: { x: 70.3, y: 84.4, s: 0.8, i: 'img:art/icons/reload.png' },
+  btnWall: { x: 27.5, y: 44.6, s: 1, i: 'img:art/icons/wall.png' },
+  btnNade: { x: 27.5, y: 58, s: 0.9, i: 'img:art/icons/nade.png' },
+  btnMedkit: { x: 56, y: 84.4, s: 0.9, i: 'img:art/icons/medkit.png' },
+  btnPack: { x: 8.5, y: 88, s: 0.85, i: 'img:art/icons/pack.png' },
+  btnRun: { x: 16.1, y: 51.8, s: 1, i: 'img:art/icons/run.png' },
+  btnMenu: { x: 4.3, y: 20.6, s: 1, i: 'img:art/icons/pause.png' },
+  btnSettings: { x: 4.3, y: 30, s: 0.85, i: 'img:art/icons/settings.png' },
   joy: { x: 16.1, y: 66, s: 1 },
   btnSwap: { x: 87.5, y: 8.5, s: 1 },
 } };
 const NOLABEL = new Set(['btnSwap', 'joy']);    // dynamic weapon card, joystick ring
-const NAMES = { btnFire: 'FIRE', btnAds: 'ADS', btnJump: 'JUMP', btnCrouch: 'CROUCH', btnReload: 'RELOAD', btnWall: 'WALL', btnNade: 'THROWABLE (CORNER = CYCLE)', btnMedkit: 'MEDKIT', btnRun: 'AUTO-RUN', btnMenu: 'PAUSE', btnSettings: 'SETTINGS', btnSwap: 'WEAPON CARD (TAP = RELOAD)', joy: 'JOYSTICK' };
+const NAMES = { btnFire: 'FIRE', btnAds: 'ADS', btnJump: 'JUMP', btnCrouch: 'CROUCH', btnReload: 'RELOAD', btnWall: 'WALL', btnNade: 'THROWABLE (CORNER = CYCLE)', btnMedkit: 'MEDKIT', btnPack: 'BACKPACK', btnRun: 'AUTO-RUN', btnMenu: 'PAUSE', btnSettings: 'SETTINGS', btnSwap: 'WEAPON CARD (TAP = RELOAD)', joy: 'JOYSTICK' };
 const STORE_KEY = 'ih_ctls';
 
 const el = (id) => document.getElementById(id);
@@ -58,13 +59,21 @@ function setIcon(id, ic) {
   if (!e || !ICONABLE.has(id)) return;
   const svg = e.querySelector('svg');
   let is = e.querySelector('.ceico');
-  if (ic) {
+  let im = e.querySelector('.ceico-img');
+  if (ic && String(ic).startsWith('img:')) {
     if (svg) svg.style.display = 'none';
+    if (is) is.remove();
+    if (!im) { im = document.createElement('img'); im.className = 'ceico-img'; im.alt = ''; e.insertBefore(im, e.firstChild); }
+    im.src = String(ic).slice(4);
+  } else if (ic) {
+    if (svg) svg.style.display = 'none';
+    if (im) im.remove();
     if (!is) { is = document.createElement('span'); is.className = 'ceico'; is.style.fontSize = '22px'; is.style.lineHeight = '1'; e.insertBefore(is, e.firstChild); }
     is.textContent = ic;
   } else {
     if (svg) svg.style.display = '';
     if (is) is.remove();
+    if (im) im.remove();
   }
 }
 
@@ -232,7 +241,7 @@ function applyImport() {
     if (!c || c.x == null || c.y == null) continue;
     const t = { x: +c.x, y: +c.y, s: Math.min(2, Math.max(0.5, +c.s || 1)) };
     if (c.t != null) t.t = String(c.t).slice(0, 12);
-    if (c.i != null) t.i = String(c.i).slice(0, 4);
+    if (c.i != null) t.i = String(c.i).slice(0, 80);
     work.ctls[id] = t;
     applyCtl(id, t);
   }
