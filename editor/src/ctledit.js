@@ -1,0 +1,265 @@
+// In-game touch-control editor (Test build): move / resize / rename / re-icon the
+// touch buttons, export the whole layout as paste-ready text, and import it back.
+// Fares's flow: EDIT CONTROLS in the pause menu -> drag and tweak -> COPY -> paste
+// the text in WhatsApp. A pasted layout applies 1:1 (PASTE in the same panel).
+import { ui } from './ui.js';
+
+const IDS = ['btnFire', 'btnAds', 'btnJump', 'btnCrouch', 'btnReload', 'btnWall', 'btnRun', 'btnMenu', 'btnSwap'];
+const ICONABLE = new Set(['btnWall', 'btnRun']); // svg icon + caption span
+const NOLABEL = new Set(['btnSwap']);            // dynamic weapon card
+const NAMES = { btnFire: 'FIRE', btnAds: 'ADS', btnJump: 'JUMP', btnCrouch: 'CROUCH', btnReload: 'RELOAD', btnWall: 'WALL', btnRun: 'AUTO-RUN', btnMenu: 'PAUSE', btnSwap: 'WEAPON SWAP' };
+const STORE_KEY = 'ih_ctls';
+
+const el = (id) => document.getElementById(id);
+const originals = {};
+let editing = false, sel = null, dragId = null;
+let work = { v: 1, ctls: {} };
+
+for (const id of IDS) {
+  const e = el(id);
+  if (e) originals[id] = { html: e.innerHTML, css: e.style.cssText, label: labelOf(id) };
+}
+
+function labelOf(id) {
+  const e = el(id);
+  if (!e) return '';
+  if (ICONABLE.has(id)) { const s = e.querySelector('span'); return s ? s.textContent : ''; }
+  if (NOLABEL.has(id)) return '';
+  return e.textContent;
+}
+function setLabel(id, t) {
+  const e = el(id);
+  if (!e || NOLABEL.has(id)) return;
+  if (ICONABLE.has(id)) {
+    let s = e.querySelector('span');
+    if (!s) { s = document.createElement('span'); e.appendChild(s); }
+    s.textContent = t;
+  } else e.textContent = t;
+}
+function setIcon(id, ic) {
+  const e = el(id);
+  if (!e || !ICONABLE.has(id)) return;
+  const svg = e.querySelector('svg');
+  let is = e.querySelector('.ceico');
+  if (ic) {
+    if (svg) svg.style.display = 'none';
+    if (!is) { is = document.createElement('span'); is.className = 'ceico'; is.style.fontSize = '22px'; is.style.lineHeight = '1'; e.insertBefore(is, e.firstChild); }
+    is.textContent = ic;
+  } else {
+    if (svg) svg.style.display = '';
+    if (is) is.remove();
+  }
+}
+
+function applyCtl(id, c) {
+  const e = el(id);
+  if (!e || !c) return;
+  if (c.x != null) { e.style.left = c.x + '%'; e.style.right = 'auto'; }
+  if (c.y != null) { e.style.top = c.y + '%'; e.style.bottom = 'auto'; }
+  e.style.transformOrigin = 'center';
+  e.style.transform = (c.x != null && c.y != null ? 'translate(-50%,-50%) ' : '') + 'scale(' + (c.s || 1) + ')';
+  setLabel(id, c.t != null ? c.t : (originals[id] ? originals[id].label : ''));
+  if (ICONABLE.has(id)) setIcon(id, c.i || null);
+}
+
+export function applyLayout(lo) {
+  if (!lo || !lo.ctls) return;
+  for (const id of IDS) if (lo.ctls[id]) applyCtl(id, lo.ctls[id]);
+}
+
+export function applyStoredLayout() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) applyLayout(JSON.parse(raw));
+  } catch (_) {}
+}
+
+function save() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(work)); } catch (_) {}
+}
+
+// read the current on-screen position of every control into the working layout
+function captureCurrent() {
+  for (const id of IDS) {
+    const e = el(id);
+    if (!e) continue;
+    const r = e.getBoundingClientRect();
+    const prev = work.ctls[id] || {};
+    work.ctls[id] = {
+      x: +(((r.left + r.right) / 2) / innerWidth * 100).toFixed(1),
+      y: +(((r.top + r.bottom) / 2) / innerHeight * 100).toFixed(1),
+      s: prev.s || 1,
+    };
+    if (prev.t != null) work.ctls[id].t = prev.t;
+    if (prev.i != null) work.ctls[id].i = prev.i;
+  }
+}
+
+function resetCtl(id) {
+  const e = el(id);
+  if (!e || !originals[id]) return;
+  e.innerHTML = originals[id].html;
+  e.style.cssText = originals[id].css;
+  const r = e.getBoundingClientRect();
+  work.ctls[id] = {
+    x: +(((r.left + r.right) / 2) / innerWidth * 100).toFixed(1),
+    y: +(((r.top + r.bottom) / 2) / innerHeight * 100).toFixed(1),
+    s: 1,
+  };
+}
+
+function updXy() {
+  if (!sel) return;
+  const c = work.ctls[sel];
+  el('ce-xy').textContent = 'x ' + c.x + '% · y ' + c.y + '%';
+}
+
+function select(id) {
+  sel = id;
+  for (const i2 of IDS) { const e = el(i2); if (e) e.classList.toggle('ce-sel', i2 === id); }
+  const card = el('ce-card');
+  if (!id) { card.style.display = 'none'; return; }
+  card.style.display = 'flex';
+  const cy = (work.ctls[id] || {}).y;
+  if (cy != null && cy > 42) { card.style.top = 'calc(84px + env(safe-area-inset-top))'; card.style.bottom = 'auto'; }
+  else { card.style.top = 'auto'; card.style.bottom = 'calc(10px + env(safe-area-inset-bottom))'; }
+  el('ce-who').textContent = NAMES[id] || id;
+  const c = work.ctls[id] || {};
+  el('ce-trow').style.display = NOLABEL.has(id) ? 'none' : 'flex';
+  el('ce-irow').style.display = ICONABLE.has(id) ? 'flex' : 'none';
+  el('ce-t').value = c.t != null ? c.t : (originals[id] ? originals[id].label : '');
+  el('ce-i').value = c.i || '';
+  el('ce-s').value = Math.round((c.s || 1) * 100);
+  el('ce-sv').textContent = Math.round((c.s || 1) * 100) + '%';
+  updXy();
+}
+
+export function openCtlEditor() {
+  if (editing) return;
+  editing = true;
+  el('pausemenu').style.display = 'none';
+  captureCurrent();
+  el('ctlui').style.display = 'block';
+  el('touch').classList.add('ce-edit');
+  select(null);
+}
+
+function closeCtlEditor() {
+  editing = false;
+  dragId = null;
+  select(null);
+  el('ctlui').style.display = 'none';
+  el('touch').classList.remove('ce-edit');
+  save();
+  el('pausemenu').style.display = 'flex';
+}
+
+function openImport(prefill) {
+  const isExport = !!prefill;
+  el('ce-import').style.display = 'flex';
+  el('ce-imtitle').textContent = isExport ? 'COPY THIS TEXT — LONG-PRESS, COPY, PASTE IT IN THE CHAT' : 'PASTE LAYOUT TEXT';
+  el('ce-imapply').style.display = isExport ? 'none' : '';
+  el('ce-imcancel').textContent = isExport ? 'CLOSE' : 'CANCEL';
+  el('ce-imtext').value = prefill || '';
+}
+
+async function copyLayout() {
+  const txt = JSON.stringify(work);
+  window.__lastCtlExport = txt;
+  try {
+    await navigator.clipboard.writeText(txt);
+    window.__copyPath = 'clipboard';
+    ui.toast('LAYOUT COPIED — PASTE IT IN THE CHAT');
+  } catch (_) {
+    window.__copyPath = 'fallback';
+    openImport(txt);
+    const ta = el('ce-imtext');
+    ta.focus(); ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e2) {}
+    ui.toast(ok ? 'LAYOUT COPIED — PASTE IT IN THE CHAT' : 'COPY BLOCKED — LONG-PRESS THE TEXT AND COPY IT MANUALLY');
+  }
+}
+
+function applyImport() {
+  const raw = el('ce-imtext').value;
+  const a = raw.indexOf('{'), b = raw.lastIndexOf('}');
+  if (a < 0 || b <= a) { ui.toast('NO LAYOUT FOUND IN THAT TEXT'); return; }
+  let lo;
+  try { lo = JSON.parse(raw.slice(a, b + 1)); } catch (e) { ui.toast('LAYOUT TEXT IS BROKEN'); return; }
+  if (!lo || typeof lo !== 'object' || !lo.ctls || typeof lo.ctls !== 'object') { ui.toast('NO LAYOUT FOUND IN THAT TEXT'); return; }
+  for (const id of IDS) {
+    const c = lo.ctls[id];
+    if (!c || c.x == null || c.y == null) continue;
+    const t = { x: +c.x, y: +c.y, s: Math.min(2, Math.max(0.5, +c.s || 1)) };
+    if (c.t != null) t.t = String(c.t).slice(0, 12);
+    if (c.i != null) t.i = String(c.i).slice(0, 4);
+    work.ctls[id] = t;
+    applyCtl(id, t);
+  }
+  el('ce-import').style.display = 'none';
+  save();
+  if (sel) select(sel);
+  ui.toast('LAYOUT APPLIED');
+}
+
+// ---- chrome wiring ----
+el('ce-done').onclick = () => closeCtlEditor();
+el('ce-copy').onclick = () => copyLayout();
+el('ce-paste').onclick = () => openImport('');
+el('ce-reset').onclick = () => {
+  for (const id of IDS) resetCtl(id);
+  try { localStorage.removeItem(STORE_KEY); } catch (_) {}
+  save();
+  if (sel) select(sel);
+  ui.toast('CONTROLS BACK TO DEFAULT');
+};
+el('ce-resetone').onclick = () => { if (!sel) return; resetCtl(sel); select(sel); save(); };
+el('ce-imapply').onclick = () => applyImport();
+el('ce-imcancel').onclick = () => { el('ce-import').style.display = 'none'; };
+el('ce-t').addEventListener('input', () => { if (!sel) return; const c = work.ctls[sel]; c.t = el('ce-t').value; applyCtl(sel, c); save(); });
+el('ce-i').addEventListener('input', () => { if (!sel) return; const c = work.ctls[sel]; const v = el('ce-i').value; if (v) c.i = v; else delete c.i; applyCtl(sel, c); save(); });
+el('ce-s').addEventListener('input', () => {
+  if (!sel) return;
+  const c = work.ctls[sel];
+  c.s = +el('ce-s').value / 100;
+  el('ce-sv').textContent = el('ce-s').value + '%';
+  applyCtl(sel, c);
+  save();
+});
+
+// ---- capture-phase touch interception: while editing, game handlers never fire ----
+const inChrome = (e) => e.target && e.target.closest && e.target.closest('#ctlui');
+window.addEventListener('touchstart', (e) => {
+  if (!editing) return;
+  const t = e.changedTouches[0];
+  // interactive editor chrome (inputs, buttons, sliders) keeps its taps
+  const interactive = e.target.closest && e.target.closest('#ctlui input, #ctlui button, #ctlui textarea, #ctlui label');
+  if (interactive) return;
+  // a tap anywhere else grabs the control under the finger, even through the card
+  const under = document.elementsFromPoint(t.clientX, t.clientY).find(n => n.classList && n.classList.contains('tbtn') && IDS.includes(n.id));
+  if (inChrome(e) && !under) return; // plain chrome background: let it be
+  e.preventDefault(); e.stopPropagation();
+  const b = under || (e.target.closest && e.target.closest('.tbtn'));
+  if (b && IDS.includes(b.id)) { dragId = b.id; select(b.id); }
+  else { dragId = null; select(null); }
+}, { capture: true, passive: false });
+window.addEventListener('touchmove', (e) => {
+  if (!editing) return;
+  if (!dragId) { if (!inChrome(e)) { e.preventDefault(); e.stopPropagation(); } return; }
+  e.preventDefault(); e.stopPropagation();
+  const t = e.changedTouches[0];
+  const c = work.ctls[dragId];
+  if (!c) return;
+  c.x = +Math.min(97, Math.max(3, (t.clientX / innerWidth) * 100)).toFixed(1);
+  c.y = +Math.min(97, Math.max(3, (t.clientY / innerHeight) * 100)).toFixed(1);
+  applyCtl(dragId, c);
+  updXy();
+}, { capture: true, passive: false });
+const endEdit = (e) => {
+  if (!editing) return;
+  if (!inChrome(e)) { e.preventDefault(); e.stopPropagation(); }
+  if (dragId) { dragId = null; save(); }
+};
+window.addEventListener('touchend', endEdit, { capture: true, passive: false });
+window.addEventListener('touchcancel', endEdit, { capture: true, passive: false });
