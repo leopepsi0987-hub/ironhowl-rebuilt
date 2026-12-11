@@ -103,6 +103,8 @@ export function damageAt(wid, dist, head) {
   return Math.max(1, Math.round(close + (far - close) * o));
 }
 
+// operatives with the female body: use the recovered women's idle clip
+export const FEMALE_OPS = new Set(['lumen', 'nyx']);
 export const OPERATIVES = [
   { id: 'body',  name: 'HOWL',  role: 'FROSTLINE VANGUARD' },
   { id: 'ember', name: 'EMBER', role: 'FLAME ASSAULT' },

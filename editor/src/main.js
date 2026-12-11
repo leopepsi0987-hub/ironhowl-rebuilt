@@ -11,7 +11,7 @@ import { openCtlEditor, applyStoredLayout } from './ctledit.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { ui } from './ui.js';
 import { submitScore } from './online.js';
-import { RULES, WEAPONS, OPERATIVES, BOT_NAMES, PETS, PACKS, MODES, MAPS, damageAt, MOVE, AMMO } from './config.js';
+import { RULES, WEAPONS, OPERATIVES, FEMALE_OPS, BOT_NAMES, PETS, PACKS, MODES, MAPS, damageAt, MOVE, AMMO } from './config.js';
 
 // ---------- renderer ----------
 const canvas = document.getElementById('game');
@@ -98,7 +98,7 @@ function setViewModel(wepId) {
   camera.add(viewModel);
 }
 
-const BUILD = '20261211-anims2';
+const BUILD = '20261211-anims3';
 { const bt = document.getElementById('buildtag'); if (bt) bt.textContent = 'build ' + BUILD; }
 
 // ---------- match setup ----------
@@ -122,7 +122,7 @@ function spawnFighters() {
   // third-person body
   p.char = makeCharacter(G.sel.op);
   world.scene.add(p.char.group);
-  playAnim(p.char, 'breathing_idle');
+  playAnim(p.char, idleClip());
   const mode = curMode();
   // hangout is weapon-free: no gun in hand, no crosshair, no walls
   if (!mode.hangout) {
@@ -302,10 +302,10 @@ function attachPack(char, packId) {
 function makeBotFighter(name, team, opId, wepId) {
   const char = makeCharacter(opId);
   world.scene.add(char.group);
-  playAnim(char, 'breathing_idle');
+  playAnim(char, (FEMALE_OPS.has(opId) && A.clips.breathing_idle_f) ? 'breathing_idle_f' : 'breathing_idle');
   attachWeapon(char, wepId);
   return {
-    name, team, isPlayer: false,
+    name, team, isPlayer: false, op: opId,
     pos: new THREE.Vector3(), height: MOVE.standH, radius: MOVE.radius,
     hp: RULES.hp, alive: true,
     weapon: new Weapon(wepId), char, wallCd: 0,
@@ -717,6 +717,10 @@ function meleeAttackClip(wid) {
   }
   return 'melee_attack';
 }
+// female operatives idle with the recovered women's breathing clip
+function idleClip() {
+  return (FEMALE_OPS.has(G.sel.op) && A.clips.breathing_idle_f) ? 'breathing_idle_f' : 'breathing_idle';
+}
 function playerShoot() {
   const p = G.player, w = p.weapon;
   if (w.melee) {
@@ -923,7 +927,7 @@ function menuScene() {
   lobby.char.group.position.set(0, 0, 0);
   lobby.char.group.rotation.y = 0; // model faces +Z, toward the camera
   lobby.scene.add(lobby.char.group);
-  playAnim(lobby.char, 'breathing_idle');
+  playAnim(lobby.char, idleClip());
   // like the original lobby: no gun in hand here; weapons show in-match only
   attachPack(lobby.char, G.sel.pack);
 
@@ -1374,7 +1378,7 @@ function frame(dt, doRender) {
         }
         else if (!un && p._firingT > 0) an = 'firing_rifle';
         else if (p._turnT > 0) playAnim(p.char, p._turnDir > 0 ? 'turn_left' : 'turning_right_45_degrees', .12, true);
-        else an = un ? 'breathing_idle' : 'rifle_aiming_idle';
+        else an = un ? idleClip() : 'rifle_aiming_idle';
         if (an) {
           playAnim(p.char, an);
           if (an === 'rifle_jump' || an === 'jump_unarmed' || an === 'pistol_jump') { const ja = p.char.actions[an]; if (ja) ja.timeScale = 2; }

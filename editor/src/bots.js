@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import { Mover, playAnim } from './actors.js';
 import { BOT_TUNING } from './config.js';
 import { losClear, deployWall, inZone, world } from './world.js';
-import { damageAt, WEAPONS } from './config.js';
-import { playSound } from './assets.js';
+import { damageAt, WEAPONS, FEMALE_OPS } from './config.js';
+import { playSound, A } from './assets.js';
 
 const tmp = new THREE.Vector3();
 const tmp2 = new THREE.Vector3();
@@ -158,7 +158,7 @@ export class Bot {
       else if (moving && sprint) playAnim(ch, 'run_unarmed');
       else if (moving) playAnim(ch, 'rifle_run');
       else if (this.reviving) playAnim(ch, 'revive');
-      else playAnim(ch, this.target ? 'rifle_aiming_idle' : 'breathing_idle');
+      else playAnim(ch, this.target ? 'rifle_aiming_idle' : (FEMALE_OPS.has(f.op) && A.clips.breathing_idle_f ? 'breathing_idle_f' : 'breathing_idle'));
       ch.mixer.update(dt);
     }
   }
