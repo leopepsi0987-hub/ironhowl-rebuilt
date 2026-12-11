@@ -197,7 +197,7 @@ const WEAPON_FIT = {
   m249:   { p: [7.011, 20, 7.783],   q: [-.3758, -.4035, -.621, .5571], s: 84.4 },
   deagle: { p: [2.253, 14.984, 7.011], q: [-.3636, -.4148, -.595, .5845], s: 27 },
   axe:    { p: [56, 20, -4.049],     q: [.326, .092, -.4356, .834], s: 44.9, heldLength: .75 },
-  katana: { p: [12.157, 48, 18.824], q: [.0179, .2162, -.7527, .6216], s: 47.5, normalize: true, heldLength: 1.08 },
+  katana: { p: [0, 0, 0], q: [.0179, .2162, -.7527, .6216], s: 47.5, grip: [.746, .009, .006], heldLength: 1.08 },
   knife:  { p: [6.013, 25, 10.458],  q: [-.4767, -.2818, -.5451, .6294], s: 44.6 },
 };
 
@@ -209,13 +209,14 @@ function attachWeapon(char, wepId) {
   if (!hand) return;
   const fit = WEAPON_FIT[wepId];
   if (fit) {
-    if (fit.normalize) {
-      const box = new THREE.Box3().setFromObject(w);
-      const d = box.getSize(new THREE.Vector3());
-      const k = 2 / Math.max(d.x, d.y, d.z, .001);
-      w.scale.multiplyScalar(k);
-      w.position.sub(box.getCenter(new THREE.Vector3()).multiplyScalar(k));
+    if (fit.grip) {
+      // The source pivot is the middle of the sword. Its handle geometry
+      // starts at x=.492 and ends at x=1; anchor that grip, not the blade.
+      w.updateMatrix();
+      const grip = new THREE.Vector3(...fit.grip).applyMatrix4(w.matrix);
+      w.position.sub(grip);
       const parent = new THREE.Group(); parent.add(w); w = parent;
+      w.userData.gripPivot = true;
     }
     w.position.set(fit.p[0], fit.p[1], fit.p[2]);
     w.quaternion.set(fit.q[0], fit.q[1], fit.q[2], fit.q[3]);
