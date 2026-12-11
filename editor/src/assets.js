@@ -15,6 +15,7 @@ const DEFS = {
   nade:      { url: 'models/bomb.glb', kind: 'gltf' },
   anims:     { url: 'models/operative-anims.glb', kind: 'gltf' },
   dances:    { url: 'models/operative-dances.glb', kind: 'gltf' },
+  animsx:    { url: 'models/operative-unarmed-extra.glb', kind: 'gltf' },
   backpack:  { url: 'models/backpack.glb', kind: 'gltf' },
   body:      { url: 'models/operative-body.glb', kind: 'gltf' },
   ember:     { url: 'models/operative-ember.glb', kind: 'gltf' },
@@ -48,7 +49,7 @@ const PET_KEY = { carrot: 'pet_carrot', leminha: 'pet_leminha', puppy: 'pet_pupp
 
 // bundle lists (keys into DEFS)
 export function lobbyList(sel) {
-  const l = ['body', 'anims', 'music', 'snd_click'];
+  const l = ['body', 'anims', 'animsx', 'music', 'snd_click'];
   if (sel.op && sel.op !== 'body' && DEFS[sel.op]) l.push(sel.op);
   const pk = PET_KEY[sel.pet || 'carrot'];
   if (pk) l.push(pk);
@@ -111,9 +112,11 @@ function refreshClips() {
   const LOCO = new Set(['walking', 'rifle_run', 'run_unarmed', 'run_backwards', 'walking_backwards',
     'crouch_walk', 'strafe', 'strafe_left', 'strafe_right', 'strafe_2', 'firing_rifle_walking',
     'walk_unarmed', 'walk_forward_rifle', 'pistol_walk', 'walk_backward_unarmed', 'run_backward_unarmed',
+    'walk_unarmed_v2', 'strafe_left_unarmed', 'strafe_right_unarmed',
     'prone_crawl', 'prone_forward', 'breathing_idle', 'rifle_aiming_idle', 'crouch_idle',
     'crouch_idle_unarmed', 'melee_idle', 'prone_idle']);
-  for (const clip of A.gltf.anims ? A.gltf.anims.animations : []) {
+  const animSources = [A.gltf.anims, A.gltf.animsx].filter(Boolean);
+  for (const clip of animSources.flatMap(g => g.animations)) {
     if (LOCO.has(clip.name)) {
       for (const tr of clip.tracks) {
         if (!tr.name.endsWith('.position') || tr.name.split('.')[0] !== 'Hips') continue;
@@ -333,7 +336,7 @@ export async function loadLobby(onProgress, renderer, sel) {
 }
 
 // ---- test-only lite manifest (full quality, fewer assets) for headless captures ----
-const LITE_KEYS = ['map', 'collision', 'wall', 'anims', 'body', 'ember', 'onyx', 'vireo', 'pet_carrot', 'ak47', 'm4a1', 'deagle',
+const LITE_KEYS = ['map', 'collision', 'wall', 'anims', 'animsx', 'body', 'ember', 'onyx', 'vireo', 'pet_carrot', 'ak47', 'm4a1', 'deagle',
   'snd_rifle', 'snd_carbine', 'snd_pistol', 'snd_kill', 'snd_death', 'snd_hurt', 'snd_jump', 'snd_land', 'snd_spawn', 'snd_dryfire', 'snd_reload', 'snd_hit', 'snd_click'];
 export async function loadAll(onProgress, renderer, sequential = false, lite = false) {
   R = renderer || R;

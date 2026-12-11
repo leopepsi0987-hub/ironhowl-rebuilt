@@ -80,7 +80,7 @@ function makePlayer() {
 // view model (only used for a first-person view; hidden in third person)
 let viewModel = null, viewBase = new THREE.Vector3(0.28, -0.26, -0.5), vmKick = 0;
 const THIRD_PERSON = true;
-function weaponModel(wepId) { return A.weapons[wepId] || A.weapons.ak47 || Object.values(A.weapons)[0] || null; }
+function weaponModel(wepId) { if (wepId === 'fists') return null; return A.weapons[wepId] || A.weapons.ak47 || Object.values(A.weapons)[0] || null; }
 function setViewModel(wepId) {
   if (viewModel) { camera.remove(viewModel); viewModel = null; }
   const src = weaponModel(wepId);
@@ -98,7 +98,7 @@ function setViewModel(wepId) {
   camera.add(viewModel);
 }
 
-const BUILD = '20261211-loot';
+const BUILD = '20261211-anims';
 { const bt = document.getElementById('buildtag'); if (bt) bt.textContent = 'build ' + BUILD; }
 
 // ---------- match setup ----------
@@ -568,7 +568,8 @@ function packRows() {
   if (!p || !it) return rows;
   const wimg = id => `art/weapons/${id}.webp`;
   const cnt = w => (w.def.mag === 0 ? '—' : (Number.isFinite(w.reserve) ? `${w.ammo} / ${w.reserve}` : `${w.ammo}`));
-  if (p.weapon) rows.push({ img: wimg(p.weapon.id), name: p.weapon.def.name + ' · IN HAND', count: cnt(p.weapon), drop: 'gun:active', canDrop: !!p.backup });
+  if (p.weapon && p.weapon.id !== 'fists') rows.push({ img: wimg(p.weapon.id), name: p.weapon.def.name + ' · IN HAND', count: cnt(p.weapon), drop: 'gun:active', canDrop: true });
+  else if (p.weapon) rows.push({ img: null, name: p.weapon.def.name + ' · IN HAND', count: cnt(p.weapon), drop: null, canDrop: false });
   if (p.backup) rows.push({ img: wimg(p.backup.id), name: p.backup.def.name, count: cnt(p.backup), drop: 'gun:backup', canDrop: true });
   rows.push({ img: 'art/icons/medkit.png', round: 1, name: 'MEDKIT', count: 'x' + it.kits });
   for (const k of NADE_KINDS) rows.push({ img: 'art/icons/nade.png', round: 1, name: NADE_INFO[k].name, count: 'x' + it.nades[k], drop: 'nade:' + k, canDrop: it.nades[k] > 0 });
@@ -647,10 +648,10 @@ function doDrop() {
     spawnDrop({ kind: 'ammo', ammoType: type, count: n, pos });
     ui.toast('DROPPED ' + n + ' ' + AMMO[type].label, 900);
   } else if (sel === 'gun:active') {
-    if (!p.backup) { ui.toast("CAN'T DROP LAST WEAPON", 1100); return; }
     const w = p.weapon;
     spawnDrop({ kind: 'gun', gun: { id: w.id, ammo: w.ammo, reserve: w.reserve }, count: 1, pos });
-    p.weapon = p.backup; p.backup = null;
+    // dropping the last weapon leaves the operative on fists (unarmed pack)
+    p.weapon = p.backup || new Weapon('fists'); p.backup = null;
     reattachHandWeapon(p);
     setViewModel(p.weapon.id);
     ui.toast('DROPPED ' + w.def.name, 900);
@@ -679,7 +680,12 @@ function updateDrops(dt, t) {
       else if (w) { w.reserve += d.count; taken = true; }
       if (taken) ui.toast('+' + d.count + ' ' + AMMO[d.ammoType].label, 900);
     } else if (d.kind === 'gun') {
-      if (!p.backup && p.weapon.id !== d.gun.id) {
+      if (p.weapon.id === 'fists') {
+        const nw = new Weapon(d.gun.id); nw.ammo = d.gun.ammo;
+        if (p.ammoPool) nw.ammoPool = p.ammoPool; else nw.reserve = d.gun.reserve;
+        p.weapon = nw; reattachHandWeapon(p); setViewModel(nw.id);
+        ui.toast('PICKED UP ' + nw.def.name, 1000); taken = true;
+      } else if (!p.backup && p.weapon.id !== d.gun.id) {
         const nw = new Weapon(d.gun.id); nw.ammo = d.gun.ammo;
         if (p.ammoPool) nw.ammoPool = p.ammoPool; else nw.reserve = d.gun.reserve;
         p.backup = nw; ui.toast('PICKED UP ' + nw.def.name, 1000); taken = true;
@@ -701,12 +707,23 @@ const itemCtx = {
   damage: damageFighter, thrower: () => G.player, uiFlash: flashBlind, playSnd: playSound,
   groundAt: (x, z, y) => { const g = groundAt(x, z, y + 0.6, 5); return g === null ? -999 : g; },
 };
+// fists use the recovered unarmed combo; katana rotates through its own
+// recovered/Mixamo swings when those clips are loaded, else the shared swing
+function meleeAttackClip(wid) {
+  if (wid === 'fists') return 'punch_combo';
+  if (wid === 'katana') {
+    const opts = ['katana_slash_1', 'katana_slash_2', 'katana_slash_3'].filter(n => A.clips[n]);
+    if (opts.length) return opts[(Math.random() * opts.length) | 0];
+  }
+  return 'melee_attack';
+}
 function playerShoot() {
   const p = G.player, w = p.weapon;
   if (w.melee) {
     p._meleeT = Math.min(w.def.cycle, .5);
-    p.char.actions.melee_attack?.reset();
-    if (p.char.current === 'melee_attack') p.char.current = null;
+    p._meleeClip = meleeAttackClip(w.id);
+    p.char.actions[p._meleeClip]?.reset();
+    if (p.char.current === p._meleeClip) p.char.current = null;
     const hit = hitscan(p, shotOrigin.copy(p.pos).addScaledVector(THREE.Object3D.DEFAULT_UP, p.height * .64), shotDir.set(-Math.sin(p.yaw), 0, -Math.cos(p.yaw)), G.fighters, 2.4);
     if (hit?.fighter) { damageFighter(hit.fighter, damageAt(w.id, hit.dist, hit.head), p, hit.head); ui.hitmarker(hit.head); playSound('hit', .45); }
     playSound(w.def.sound, .5);
@@ -1267,7 +1284,11 @@ function frame(dt, doRender) {
       if (input.nadePressed && G.state === 'live' && !curMode().hangout && p.alive) {
         const eye = p.pos.clone(); eye.y += p.height * 0.9;
         camera.getWorldDirection(nadeDir);
-        if (throwNade(G, world, eye, nadeDir)) playSound('click', 0.4);
+        if (throwNade(G, world, eye, nadeDir)) {
+          playSound('click', 0.4);
+          p._throwT = 0.75;
+          if (p.char) { p.char.actions.toss_grenade?.reset(); if (p.char.current === 'toss_grenade') p.char.current = null; }
+        }
         else ui.toast('OUT OF ' + NADE_INFO[G.items.sel].name, 900);
       }
       if (input.medkitPressed && G.state === 'live' && !curMode().hangout && p.alive) {
@@ -1311,26 +1332,30 @@ function frame(dt, doRender) {
         p.char.group.position.copy(p.pos);
         p.char.group.rotation.y = p.yaw + Math.PI;
         const hSpeed = Math.hypot(p.mover.vel.x, p.mover.vel.z);
-        const un = curMode().hangout;
+        const un = curMode().hangout || (p.weapon && p.weapon.id === 'fists');
         const pistol = p.weapon && p.weapon.id === 'deagle';
         if (p._hitT > 0) p._hitT -= dt;
         if (p._firingT > 0) p._firingT -= dt;
         if (p._meleeT > 0) p._meleeT -= dt;
+        if (p._throwT > 0) p._throwT -= dt;
         if (p._landT > 0) p._landT -= dt;
         if (!p.mover.grounded) p._minVy = Math.min(p._minVy || 0, p.mover.vel.y);
         else { if ((p._minVy || 0) < -10) { p._landT = 0.5; playAnim(p.char, 'hard_landing', 0.08, true); } p._minVy = 0; }
         let an = null;
         if (!p.alive) { /* death anim handled in damageFighter */ }
-        else if (p._hitT > 0) { playAnim(p.char, 'hit_reaction', 0.08, true); }
+        else if (p._hitT > 0) { playAnim(p.char, (un && A.clips.hit_face_unarmed) ? 'hit_face_unarmed' : 'hit_reaction', 0.08, true); }
         else if (p._landT > 0) { /* hard_landing one-shot already playing */ }
         else if (p._reviving) an = 'revive';
-        else if (!un && p.weapon.melee && p._meleeT > 0) playAnim(p.char, 'melee_attack', .10, true);
+        else if (p._throwT > 0) playAnim(p.char, 'toss_grenade', .10, true);
+        else if (p.weapon.melee && p._meleeT > 0) playAnim(p.char, p._meleeClip || 'melee_attack', .10, true);
         else if (!un && p.weapon.melee && p.mover.grounded && hSpeed <= 1 && !p.mover.crouched) an = 'melee_idle';
         else if (!p.mover.grounded) an = (p.mover.vel.y < -8 && !un) ? 'freefall' : (un ? 'jump_unarmed' : (pistol ? 'pistol_jump' : 'rifle_jump'));
         else if (!un && p.weapon.reloading > 0) an = 'reloading';
         else if (p.mover.crouched) an = hSpeed > 1 ? (un ? 'walk_unarmed' : 'crouch_walk') : (un ? 'crouch_idle_unarmed' : 'crouch_idle');
         else if (hSpeed > 1) {
-          if (un) an = (input.move.y < 0 && Math.abs(input.move.y) >= Math.abs(input.move.x)) ? 'run_backward_unarmed' : 'run_unarmed';
+          if (un) an = (input.move.y < 0 && Math.abs(input.move.y) >= Math.abs(input.move.x)) ? 'run_backward_unarmed'
+            : (input.move.x !== 0 && Math.abs(input.move.x) > Math.abs(input.move.y) && A.clips.strafe_left_unarmed) ? (input.move.x < 0 ? 'strafe_left_unarmed' : 'strafe_right_unarmed')
+            : 'run_unarmed';
           else if (p._firingT > 0) an = 'firing_rifle_walking';
           else if (input.move.y < 0 && Math.abs(input.move.y) >= Math.abs(input.move.x)) an = (input.sprint && !input.ads) ? 'run_backwards' : 'walking_backwards';
           else if (input.move.x !== 0 && Math.abs(input.move.x) > Math.abs(input.move.y)) an = input.move.x < 0 ? 'strafe_left' : 'strafe_right';

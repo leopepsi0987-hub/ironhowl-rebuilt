@@ -179,7 +179,7 @@ export const ui = {
       const el = $(id); const key = weapon?.id || '';
       if (el.dataset.weapon === key) return;
       el.dataset.weapon = key;
-      if (key) el.src = `art/weapons/${key}.webp`; else el.removeAttribute('src');
+      if (key && key !== 'fists') el.src = `art/weapons/${key}.webp`; else el.removeAttribute('src');
     };
     setIcon('slotActive', active); setIcon('slotBackup', backup);
     setText('slotAmmo', Number.isFinite(active.reserve) ? `${active.ammo} / ${active.reserve}` : `${active.ammo}`);
@@ -226,7 +226,7 @@ export const ui = {
     list.innerHTML = '';
     for (const r of rows) {
       const d = document.createElement('div'); d.className = 'pk-row';
-      const img = document.createElement('img'); if (r.round) img.className = 'pk-ic'; img.src = r.img; img.alt = '';
+      const img = document.createElement('img'); if (r.round) img.className = 'pk-ic'; if (r.img) img.src = r.img; else img.style.display = 'none'; img.alt = '';
       const b = document.createElement('b'); b.textContent = r.name;
       const n = document.createElement('span'); n.className = 'pk-n'; n.textContent = r.count;
       d.appendChild(img); d.appendChild(b); d.appendChild(n);
@@ -354,7 +354,7 @@ export const ui = {
           onPick: () => { sel.op = o.id; actions.onOp(); this.openPanel('backpack', sel, actions, sec); this.syncLobbyNames(sel); },
         })));
       } else if (sec === 'WEAPONS') {
-        cardGrid(box, Object.entries(WEAPONS).map(([id, w]) => ({
+        cardGrid(box, Object.entries(WEAPONS).filter(([id]) => id !== 'fists').map(([id, w]) => ({
           img: `art/weapons/${id}.png`, title: w.name, sub: w.mag ? `${w.cls} · MAG ${w.mag}` : w.cls, sel: sel.wep === id,
           onPick: () => { sel.wep = id; actions.onWep(); this.openPanel('backpack', sel, actions, sec); },
         })));

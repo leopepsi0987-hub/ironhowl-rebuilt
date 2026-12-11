@@ -61,6 +61,7 @@ export const WEAPONS = {
   axe:    { name: 'WAR AXE',       cls: 'Melee',   mode: 'melee', interval: 0,     cycle: 0.65, shots: 1, spread: 0, recoil: 0.45, zoom: 1, mag: 0, reload: 0, sound: 'knife' },
   katana: { name: 'KATANA',        cls: 'Melee',   mode: 'melee', interval: 0,     cycle: 0.65, shots: 1, spread: 0, recoil: 0.45, zoom: 1, mag: 0, reload: 0, sound: 'knife' },
   knife:  { name: 'COMBAT KNIFE',  cls: 'Melee',   mode: 'melee',  interval: 0,     cycle: 0.45, shots: 1, spread: 0,     recoil: 0.3,  zoom: 1,   mag: 0,  reload: 0,   sound: 'knife' },
+  fists:  { name: 'FISTS',         cls: 'Melee',   mode: 'melee',  interval: 0,     cycle: 0.45, shots: 1, spread: 0,     recoil: 0.3,  zoom: 1,   mag: 0,  reload: 0,   sound: 'knife' },
 };
 
 // damage: [far, close] for body and head; range = 20 + stat/100*180 m, falloff begins at falloffStart of it
@@ -90,6 +91,7 @@ export const DAMAGE = {
   axe:    { body: [110,130], head: [180,220], falloffStart: 1, rangeStat: 2 },
   katana: { body: [110,130], head: [180,220], falloffStart: 1, rangeStat: 2 },
   knife:  { body: [90, 110], head: [150, 200], falloffStart: 1,    rangeStat: 2 },
+  fists:  { body: [20, 30],  head: [35, 55],   falloffStart: 1,    rangeStat: 2 },
 };
 
 export function damageAt(wid, dist, head) {
