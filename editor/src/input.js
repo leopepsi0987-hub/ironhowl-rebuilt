@@ -7,6 +7,7 @@ export const input = {
   autoRun: false, wallSelectPressed: false, wallCancelPressed: false, placeWallPressed: false, fire: false, ads: false, sprint: false, crouch: false,
   jumpPressed: false,            // edge, consumed by player
   reloadPressed: false, wallPressed: false, swapPressed: false, pausePressed: false, settingsPressed: false,
+  medkitPressed: false, nadePressed: false, nadeCyclePressed: false,
 };
 
 const keys = {};
@@ -17,6 +18,9 @@ export function initInput(canvas, opts = {}) {
     if (e.code === 'Space') { input.jumpPressed = true; e.preventDefault(); }
     if (e.code === 'KeyR') input.reloadPressed = true;
     if (e.code === 'KeyE') input.wallPressed = true;
+    if (e.code === 'KeyG') input.nadePressed = true;
+    if (e.code === 'KeyX') input.nadeCyclePressed = true;
+    if (e.code === 'KeyH') input.medkitPressed = true;
     if (e.code === 'KeyQ') input.swapPressed = true;
     if (e.code === 'Escape') input.pausePressed = true;
     if (e.code === 'KeyC') input.crouch = !input.crouch;
@@ -122,6 +126,16 @@ function setupTouch() {
   bind('btnReload', () => { input.reloadPressed = true; });
   bind('btnWall', () => { input.wallSelectPressed = true; });
   bind('btnWallCancel', () => { input.wallCancelPressed = true; });
+  bind('btnMedkit', () => { input.medkitPressed = true; });
+  const nadeEl = document.getElementById('btnNade');
+  if (nadeEl) {
+    nadeEl.addEventListener('touchstart', (e) => {
+      e.preventDefault(); e.stopPropagation(); nadeEl.classList.add('on');
+      if (e.target.closest && e.target.closest('.next')) input.nadeCyclePressed = true; else input.nadePressed = true;
+    }, { passive: false });
+    const nadeUp = () => nadeEl.classList.remove('on');
+    nadeEl.addEventListener('touchend', nadeUp); nadeEl.addEventListener('touchcancel', nadeUp);
+  }
   bind('btnRun', () => { input.autoRun = !input.autoRun; if (input.autoRun) input.crouch = false; });
   document.addEventListener('visibilitychange', () => { if (document.hidden) input.autoRun = false; });
   const swapEl = document.getElementById('btnSwap');

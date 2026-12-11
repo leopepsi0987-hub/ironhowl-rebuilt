@@ -1,6 +1,7 @@
 // Ironhowl Rebuilt — main game orchestration.
 import * as THREE from 'three';
 import { loadAll, loadLobby, ensureKeys, isLoaded, matchList, A, audioUnlock, playSound, musicStart, musicStop, musicSet, WEAPON_IDS } from './assets.js';
+import { makeItems, throwNade, updateItems, useMedkit, cycleNade, NADE_INFO } from './items.js';
 import { buildWorld, world, deployWall, previewWall, clearWallPreview, updateWalls, zoneStart, zoneReset, updateZone, inZone, groundAt, rayHit, brSpawnPoints, placeCars } from './world.js';
 import { makeCharacter, playAnim, Mover } from './actors.js';
 import { Weapon, hitscan, applySpread, Effects } from './combat.js';
@@ -280,6 +281,12 @@ function resetTouchModes() {
 }
 function startRound() {
   resetTouchModes();
+  if (G.items) {
+    for (const n of G.items.live) world.scene.remove(n.mesh);
+    for (const pf of G.items.puffs) { const sc = pf.mesh.parent; if (sc) sc.remove(pf.mesh); }
+  }
+  G.items = makeItems();
+  world.nadeProto = (A.gltf && A.gltf.nade) ? A.gltf.nade.scene : null;
   const mode = curMode();
   spawnFighters();
   for (const w of [...world.walls]) { world.scene.remove(w.mesh); }
@@ -391,6 +398,17 @@ function damageFighter(victim, amount, killer, head) {
 
 // player shot with aim assist
 const shotOrigin = new THREE.Vector3(), shotDir = new THREE.Vector3();
+const nadeDir = new THREE.Vector3();
+function flashBlind() {
+  const f = document.getElementById('flashvin'); if (!f) return;
+  f.style.transition = 'none'; f.style.opacity = 1;
+  requestAnimationFrame(() => requestAnimationFrame(() => { f.style.transition = 'opacity 1.4s'; f.style.opacity = 0; }));
+}
+const itemCtx = {
+  fighters: () => G.fighters, player: () => G.player, maxHp: () => RULES.hp,
+  damage: damageFighter, thrower: () => G.player, uiFlash: flashBlind, playSnd: playSound,
+  groundAt: (x, z, y) => { const g = groundAt(x, z, y + 0.6, 5); return g === null ? -999 : g; },
+};
 function playerShoot() {
   const p = G.player, w = p.weapon;
   camera.getWorldPosition(shotOrigin);
@@ -888,6 +906,19 @@ function frame(dt, doRender) {
         p.wallCd = RULES.wallCooldown;
         playSound('buy', 0.4);
       }
+      if (input.nadeCyclePressed && !curMode().hangout) ui.toast(NADE_INFO[cycleNade(G)].name + ' SELECTED', 900);
+      if (input.nadePressed && G.state === 'live' && !curMode().hangout && p.alive) {
+        const eye = p.pos.clone(); eye.y += p.height * 0.9;
+        camera.getWorldDirection(nadeDir);
+        if (throwNade(G, world, eye, nadeDir)) playSound('click', 0.4);
+        else ui.toast('OUT OF ' + NADE_INFO[G.items.sel].name, 900);
+      }
+      if (input.medkitPressed && G.state === 'live' && !curMode().hangout && p.alive) {
+        if (p.hp >= RULES.hp) ui.toast('HEALTH FULL', 900);
+        else if (useMedkit(G) === 'ok') ui.toast('HEALING...', 1000);
+        else ui.toast('NO MEDKITS', 900);
+      }
+      input.medkitPressed = input.nadePressed = input.nadeCyclePressed = false;
       if (G.state === 'live' && !curMode().hangout) {
         const def = p.weapon.def;
         const semiOk = !p._fireHeld || (def.mode === 'burst' && p.weapon.burstLeft > 0);
@@ -1019,13 +1050,14 @@ function frame(dt, doRender) {
     }
   }
   updateWalls(dt);
+  if (G.items) updateItems(G, world, dt, itemCtx);
   if (crates.length && G.state === 'live') updateCrates(dt);
   G.effects.update(dt);
 
   // ---- HUD ----
   if (p && G.state !== 'menu') {
     const hg = curMode().hangout;
-    if (IS_TOUCH && !hg) ui.touchSlots(p.weapon, p.backup, p.wallCd);
+    if (IS_TOUCH && !hg) { ui.touchSlots(p.weapon, p.backup, p.wallCd); ui.touchItems(G.items); }
     ui.hud(p.hp, RULES.hp, hg ? '' : (Number.isFinite(p.weapon.reserve) ? p.weapon.ammo + ' / ' + p.weapon.reserve : p.weapon.ammo), hg ? 0 : p.weapon.def.mag, hg ? '' : p.weapon.def.name, hg ? null : p.wallCd, G.score.blue, G.score.red, G.state === 'live' ? G.roundT : G.countT);
   }
 

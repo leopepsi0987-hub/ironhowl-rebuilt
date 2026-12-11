@@ -193,6 +193,18 @@ export const ui = {
     if (wall.lastElementChild.textContent !== t) wall.lastElementChild.textContent = t;
   },
 
+  touchItems(it) {
+    const mk = $('btnMedkit'), nd = $('btnNade');
+    if (!it || !mk || !nd) return;
+    const setB = (el, t) => { const b = el.querySelector('.cnt'); if (b && b.textContent !== t) b.textContent = t; };
+    if (it.healing > 0) setB(mk, Math.max(1, Math.ceil(it.healing)) + 's');
+    else setB(mk, String(it.kits));
+    mk.style.opacity = (it.kits <= 0 && it.healing <= 0) ? '.45' : '1';
+    const short = { frag: 'F', flash: 'FL', smoke: 'SM' }[it.sel] || '?';
+    setB(nd, short + it.nades[it.sel]);
+    nd.style.opacity = it.nades[it.sel] <= 0 ? '.45' : '1';
+  },
+
   toast(msg, ms = 2200) {
     const t = $('toast');
     t.textContent = msg;

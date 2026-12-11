@@ -4,8 +4,8 @@
 // the text in WhatsApp. A pasted layout applies 1:1 (PASTE in the same panel).
 import { ui } from './ui.js';
 
-const IDS = ['btnFire', 'btnAds', 'btnJump', 'btnCrouch', 'btnReload', 'btnWall', 'btnRun', 'btnMenu', 'btnSettings', 'btnSwap', 'joy'];
-const ICONABLE = new Set(['btnFire', 'btnAds', 'btnJump', 'btnCrouch', 'btnReload', 'btnWall', 'btnRun', 'btnMenu', 'btnSettings']); // svg icon + caption span
+const IDS = ['btnFire', 'btnAds', 'btnJump', 'btnCrouch', 'btnReload', 'btnWall', 'btnNade', 'btnMedkit', 'btnRun', 'btnMenu', 'btnSettings', 'btnSwap', 'joy'];
+const ICONABLE = new Set(['btnFire', 'btnAds', 'btnJump', 'btnCrouch', 'btnReload', 'btnWall', 'btnNade', 'btnMedkit', 'btnRun', 'btnMenu', 'btnSettings']); // svg icon + caption span
 // Fares's tuned layout (WhatsApp 2026-12-11), shipped as the built-in default:
 // fresh sessions get it, and RESET returns to it.
 const DEFAULT_LAYOUT = { v: 1, ctls: {
@@ -15,6 +15,8 @@ const DEFAULT_LAYOUT = { v: 1, ctls: {
   btnCrouch: { x: 93.8, y: 89.6, s: 1 },
   btnReload: { x: 70.3, y: 84.4, s: 0.8 },
   btnWall: { x: 27.5, y: 44.6, s: 1 },
+  btnNade: { x: 27.5, y: 58, s: 0.9 },
+  btnMedkit: { x: 56, y: 84.4, s: 0.9 },
   btnRun: { x: 16.1, y: 51.8, s: 1 },
   btnMenu: { x: 4.3, y: 20.6, s: 1 },
   btnSettings: { x: 4.3, y: 30, s: 0.85 },
@@ -22,7 +24,7 @@ const DEFAULT_LAYOUT = { v: 1, ctls: {
   btnSwap: { x: 87.5, y: 8.5, s: 1 },
 } };
 const NOLABEL = new Set(['btnSwap', 'joy']);    // dynamic weapon card, joystick ring
-const NAMES = { btnFire: 'FIRE', btnAds: 'ADS', btnJump: 'JUMP', btnCrouch: 'CROUCH', btnReload: 'RELOAD', btnWall: 'WALL', btnRun: 'AUTO-RUN', btnMenu: 'PAUSE', btnSettings: 'SETTINGS', btnSwap: 'WEAPON CARD (TAP = RELOAD)', joy: 'JOYSTICK' };
+const NAMES = { btnFire: 'FIRE', btnAds: 'ADS', btnJump: 'JUMP', btnCrouch: 'CROUCH', btnReload: 'RELOAD', btnWall: 'WALL', btnNade: 'THROWABLE (CORNER = CYCLE)', btnMedkit: 'MEDKIT', btnRun: 'AUTO-RUN', btnMenu: 'PAUSE', btnSettings: 'SETTINGS', btnSwap: 'WEAPON CARD (TAP = RELOAD)', joy: 'JOYSTICK' };
 const STORE_KEY = 'ih_ctls';
 
 const el = (id) => document.getElementById(id);

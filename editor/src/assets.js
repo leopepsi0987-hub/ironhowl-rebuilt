@@ -6,12 +6,13 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 // ---- asset registry ----
 export const WEAPON_IDS = ['ak47','m4a1','scar','mp40','ump','m1014','spas12','awm','kar98k','m249','deagle','knife'];
-const SOUND_IDS = ['rifle','carbine','smg','mg','shotgun','sniper','pistol','deagle','knife','dryfire','reload','pump','kill','death','hurt','hurt2','jump','land','spawn','victory','buy','hit','click'];
+const SOUND_IDS = ['rifle','carbine','smg','mg','shotgun','sniper','pistol','deagle','knife','dryfire','reload','pump','kill','death','hurt','hurt2','jump','land','spawn','victory','buy','hit','click','medkit'];
 const CAR_IDS = ['corvette','gtr','monster','truck70'];
 const DEFS = {
   map:       { url: 'models/ice4v4.glb', kind: 'gltf' },
   collision: { url: 'models/ice4v4-collision.glb', kind: 'gltf' },
   wall:      { url: 'models/frost_wall.glb', kind: 'gltf' },
+  nade:      { url: 'models/bomb.glb', kind: 'gltf' },
   anims:     { url: 'models/operative-anims.glb', kind: 'gltf' },
   dances:    { url: 'models/operative-dances.glb', kind: 'gltf' },
   backpack:  { url: 'models/backpack.glb', kind: 'gltf' },
@@ -54,7 +55,7 @@ export function lobbyList(sel) {
   return l;
 }
 export function matchList(sel, mapKey) {
-  const l = ['wall', 'ak47', 'm4a1', 'deagle'];
+  const l = ['wall', 'nade', 'ak47', 'm4a1', 'deagle'];
   if (mapKey === 'verdant') l.push('verdant', 'verdantcol');
   // weapon crates use already-loaded gun models, so they add no download
   if (mapKey === 'verdant') l.push('ammo_light', 'ammo_heavy', 'ammo_pistol', 'ammo_shotgun', 'ammo_sniper');

@@ -138,6 +138,12 @@
   #btnSettings{ left:1.5%; top:27%; width:40px; height:40px; }
   #btnFire svg{ width:30px; height:30px; }
   #btnWall[aria-pressed=true]{ background:#44351ed9; border-color:#ffca6b; }
+  #btnNade svg, #btnMedkit svg{ width:24px; height:24px; }
+  .tbtn .cnt{ position:absolute; top:-5px; right:-6px; background:#f5a623; color:#101827; border-radius:8px; font-size:9px; font-weight:800; padding:1px 4px; min-width:13px; text-align:center; pointer-events:none; }
+  #btnNade .next{ position:absolute; bottom:-4px; right:-4px; width:17px; height:17px; font-size:10px; line-height:1; background:#18283c; border:1px solid #70829c; border-radius:50%; display:flex; align-items:center; justify-content:center; }
+  #btnNade{ right:auto; left:27.5%; top:58%; width:44px; height:44px; }
+  #btnMedkit{ right:auto; left:56%; top:84.4%; width:44px; height:44px; }
+  #flashvin{ position:absolute; inset:0; pointer-events:none; background:#fff; opacity:0; z-index:40; }
   #btnWall:disabled{ opacity:.45; }
   #btnRun{ top:calc(42% - 24px); left:calc(12% + env(safe-area-inset-left)); background:#18283cbb; width:53px; height:53px; flex-direction:column; gap:1px; }
   #btnRun[aria-pressed=true]{ border-color:#79eeed; background:#124e53d9; }
@@ -253,7 +259,7 @@
   <div id="wallcd">FROST WALL READY</div>
   <div id="crosshair"></div>
   <div id="hitmark"><div style="left:0;top:0;width:8px;height:2px"></div><div style="right:0;top:0;width:2px;height:8px"></div><div style="left:0;bottom:0;width:2px;height:8px"></div><div style="right:0;bottom:0;width:8px;height:2px"></div></div>
-  <div id="dmgvin"></div><div id="zonevin"></div>
+  <div id="dmgvin"></div><div id="zonevin"></div><div id="flashvin"></div>
   <div id="banner"></div>
   <div id="hint"></div>
   <div id="deskhint">WASD move · Shift sprint · C crouch · Space jump · R reload · E frost wall · RMB aim · Click canvas to lock mouse</div>
@@ -267,6 +273,8 @@
   <div class="tbtn" id="btnCrouch" aria-label="Crouch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v14.5"/><path d="M6 13l6 6 6-6"/></svg><span class="cecap">CRCH</span></div>
   <div class="tbtn" id="btnReload" aria-label="Reload"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.4-5.6"/><path d="M20 2.8V7h-4.2"/></svg><span class="cecap">RLD</span></div>
   <button type="button" class="tbtn" id="btnWall" aria-label="Select frost wall" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 20V6l4-2 5 2 5-2 4 2v14l-4-2-5 2-5-2zM7 4v14M12 6v14M17 4v14"/></svg><span class="cecap">WALL</span></button>
+  <div class="tbtn" id="btnNade" aria-label="Throw grenade"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="14" r="7"/><path d="M15.5 8.5l1.8-1.8a2.4 2.4 0 0 1 3.2-.4"/><path d="M18 3.6c.8.2 1.6.6 2.2 1.2" stroke-width="1.4"/></svg><span class="cecap">NADE</span><span class="next">&#8635;</span><span class="cnt">2</span></div>
+  <div class="tbtn" id="btnMedkit" aria-label="Use medkit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="2.5"/><path d="M12 10v6M9 13h6M9 6V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V6"/></svg><span class="cecap">KIT</span><span class="cnt">2</span></div>
   <button type="button" class="tbtn" id="btnWallCancel" aria-label="Cancel frost wall">×</button>
   <div id="wallprompt" role="status"></div>
   <button type="button" class="tbtn" id="btnRun" aria-pressed="false" aria-label="Toggle auto-run"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="15" cy="4" r="1.6"/><path d="m4 11 5-4 4 1 3 4 5 1m-8-5-3 7 5 2 1 5m-6-7-3 5H3"/></svg><span class="cecap">RUN</span></button>
