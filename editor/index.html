@@ -2,7 +2,6 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"/>
-<meta name="robots" content="noindex,nofollow"/>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"/>
 <title>Ironhowl — Frostline Arena (Rebuilt)</title>
 <style>
@@ -98,7 +97,7 @@
   #topbar{ position:absolute; top:max(8px, env(safe-area-inset-top)); left:50%; transform:translateX(-50%); display:flex; gap:10px; align-items:center; background:rgba(0,0,0,.45); padding:6px 14px; border-radius:10px; font-weight:900; }
   #topbar .blue{ color:var(--blue); } #topbar .red{ color:var(--red); }
   #timer{ font-variant-numeric:tabular-nums; color:#e5e7eb; }
-  #killfeed{ position:absolute; top:max(52px, calc(env(safe-area-inset-top) + 44px)); right:10px; display:flex; flex-direction:column; gap:4px; align-items:flex-end; }
+  #killfeed{ position:absolute; top:max(122px, calc(env(safe-area-inset-top) + 114px)); right:10px; display:flex; flex-direction:column; gap:4px; align-items:flex-end; }
   .kf{ background:rgba(0,0,0,.5); padding:4px 10px; border-radius:6px; font-size:12px; font-weight:600; }
   .kf .blue{ color:var(--blue);} .kf .red{ color:var(--red);}
   #health{ position:absolute; left:14px; bottom:max(14px, env(safe-area-inset-bottom)); width:min(38vw,240px); }
@@ -121,7 +120,9 @@
 
   /* touch controls */
   #touch{ position:fixed; inset:0; z-index:35; display:none; pointer-events:none; }
-  #joy{ position:absolute; width:120px; height:120px; border-radius:50%; border:2px solid rgba(255,255,255,.25); background:rgba(255,255,255,.06); display:none; pointer-events:none; }
+  #joy{ position:absolute; width:120px; height:120px; border-radius:50%; border:2px solid rgba(255,255,255,.25); background:rgba(255,255,255,.06); display:block; pointer-events:none; left:16.1%; top:66%; transform:translate(-50%,-50%); }
+  #btnWall.cooling .cecap{ display:block; }
+  #btnWall.cooling svg{ display:none; }
   #joyknob{ position:absolute; width:52px; height:52px; border-radius:50%; background:rgba(255,255,255,.35); left:34px; top:34px; }
   .tbtn{ position:absolute; pointer-events:auto; display:flex; align-items:center; justify-content:center; border-radius:50%; background:rgba(255,255,255,.12); border:1.5px solid rgba(255,255,255,.3); color:#fff; font-weight:800; font-size:11px; user-select:none; -webkit-user-select:none; touch-action:none; }
   .tbtn.on{ background:rgba(125,211,252,.4); border-color:var(--accent); }
@@ -131,7 +132,11 @@
   #btnCrouch{ right:112px; bottom:calc(138px + env(safe-area-inset-bottom)); width:46px; height:46px; }
   #btnReload{ right:172px; bottom:calc(70px + env(safe-area-inset-bottom)); width:46px; height:46px; }
   #btnWall{ right:calc(14% + env(safe-area-inset-right)); top:calc(60px + env(safe-area-inset-top)); width:52px; height:50px; border-radius:7px; flex-direction:column; gap:1px; }
-  #btnWall svg, #btnFire svg, #btnRun svg{ width:23px; height:23px; }
+  .tbtn .cecap{ display:none; }
+  #btnWall svg, #btnRun svg, #btnAds svg, #btnJump svg, #btnCrouch svg, #btnReload svg{ width:24px; height:24px; }
+  #btnMenu svg, #btnSettings svg{ width:20px; height:20px; }
+  #btnSettings{ left:1.5%; top:27%; width:40px; height:40px; }
+  #btnFire svg{ width:30px; height:30px; }
   #btnWall[aria-pressed=true]{ background:#44351ed9; border-color:#ffca6b; }
   #btnWall:disabled{ opacity:.45; }
   #btnRun{ top:calc(42% - 24px); left:calc(12% + env(safe-area-inset-left)); background:#18283cbb; width:53px; height:53px; flex-direction:column; gap:1px; }
@@ -236,6 +241,7 @@
   <div style="font-weight:900; letter-spacing:4px; font-size:22px; margin-bottom:6px;">PAUSED</div>
   <button id="btnResume" class="lbtn" style="justify-content:center; min-width:200px;">RESUME</button>
   <button id="btnCtls" class="lbtn" style="justify-content:center; min-width:200px;">EDIT CONTROLS</button>
+  <button id="btnPauseSettings" class="lbtn" style="justify-content:center; min-width:200px;">SETTINGS</button>
   <button id="btnQuit" class="lbtn" style="justify-content:center; min-width:200px;">QUIT TO LOBBY</button>
 </div>
 
@@ -255,17 +261,18 @@
 
 <div id="touch">
   <div id="joy"><div id="joyknob"></div></div>
-  <div class="tbtn" id="btnFire">FIRE</div>
-  <div class="tbtn" id="btnAds">ADS</div>
-  <div class="tbtn" id="btnJump">JUMP</div>
-  <div class="tbtn" id="btnCrouch">CRCH</div>
-  <div class="tbtn" id="btnReload">RLD</div>
-  <button type="button" class="tbtn" id="btnWall" aria-label="Select frost wall" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 20V6l4-2 5 2 5-2 4 2v14l-4-2-5 2-5-2zM7 4v14M12 6v14M17 4v14"/></svg><span>WALL</span></button>
+  <div class="tbtn" id="btnFire" aria-label="Fire"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5c1.7 2.1 2.6 3.9 2.6 6.1v6.6a2.6 2.6 0 0 1-5.2 0V8.6c0-2.2.9-4 2.6-6.1z"/><path d="M9.4 18.8h5.2"/></svg><span class="cecap">FIRE</span></div>
+  <div class="tbtn" id="btnAds" aria-label="Aim down sights"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7.2"/><path d="M12 1.8v3.4M12 18.8v3.4M1.8 12h3.4M18.8 12h3.4"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/></svg><span class="cecap">ADS</span></div>
+  <div class="tbtn" id="btnJump" aria-label="Jump"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V5.5"/><path d="M6 11l6-6 6 6"/></svg><span class="cecap">JUMP</span></div>
+  <div class="tbtn" id="btnCrouch" aria-label="Crouch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v14.5"/><path d="M6 13l6 6 6-6"/></svg><span class="cecap">CRCH</span></div>
+  <div class="tbtn" id="btnReload" aria-label="Reload"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.4-5.6"/><path d="M20 2.8V7h-4.2"/></svg><span class="cecap">RLD</span></div>
+  <button type="button" class="tbtn" id="btnWall" aria-label="Select frost wall" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 20V6l4-2 5 2 5-2 4 2v14l-4-2-5 2-5-2zM7 4v14M12 6v14M17 4v14"/></svg><span class="cecap">WALL</span></button>
   <button type="button" class="tbtn" id="btnWallCancel" aria-label="Cancel frost wall">×</button>
   <div id="wallprompt" role="status"></div>
-  <button type="button" class="tbtn" id="btnRun" aria-pressed="false" aria-label="Toggle auto-run"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="15" cy="4" r="1.6"/><path d="m4 11 5-4 4 1 3 4 5 1m-8-5-3 7 5 2 1 5m-6-7-3 5H3"/></svg><span>RUN</span></button>
+  <button type="button" class="tbtn" id="btnRun" aria-pressed="false" aria-label="Toggle auto-run"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="15" cy="4" r="1.6"/><path d="m4 11 5-4 4 1 3 4 5 1m-8-5-3 7 5 2 1 5m-6-7-3 5H3"/></svg><span class="cecap">RUN</span></button>
   <button class="tbtn" type="button" id="btnSwap" aria-label="Switch weapon"><img alt="" id="slotActive"><span><b id="slotAmmo"></b><small id="slotName"></small></span><span class="next"><img alt="" id="slotBackup"><small>⇄</small></span></button>
-  <div class="tbtn" id="btnMenu">| |</div>
+  <div class="tbtn" id="btnMenu" aria-label="Pause"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg><span class="cecap">| |</span></div>
+  <div class="tbtn" id="btnSettings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M18.5 5.5l-1.8 1.8M7.3 16.7l-1.8 1.8"/></svg><span class="cecap">SET</span></div>
 </div>
 
 <div id="ctlui" style="display:none">

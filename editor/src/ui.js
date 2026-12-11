@@ -124,6 +124,9 @@ function tabs(box, names, current, onPick) {
   box.appendChild(row);
 }
 
+const FIRE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5c1.7 2.1 2.6 3.9 2.6 6.1v6.6a2.6 2.6 0 0 1-5.2 0V8.6c0-2.2.9-4 2.6-6.1z"/><path d="M9.4 18.8h5.2"/></svg>';
+const PLACE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v9"/><path d="M7.5 9.5L12 14l4.5-4.5"/><path d="M5 19h14"/></svg>';
+
 export const ui = {
   showLoading(p, label) {
     $('loadbar').firstElementChild.style.width = Math.round(p * 100) + '%';
@@ -160,7 +163,8 @@ export const ui = {
     if ($('btnWall').getAttribute('aria-pressed') !== pressed) {
       $('btnWall').setAttribute('aria-pressed', pressed);
       layer.classList.toggle('wall-mode', !!wall);
-      $('btnFire').textContent = wall ? 'PLACE' : 'FIRE';
+      const bf = $('btnFire');
+      bf.innerHTML = (wall ? PLACE_ICON : FIRE_ICON) + '<span class="cecap">' + (wall ? 'PLACE' : 'FIRE') + '</span>';
     }
     if (wall) {
       const hint = valid ? 'FROST WALL · TAP PLACE' : 'FROST WALL · BLOCKED';
@@ -182,9 +186,9 @@ export const ui = {
     setText('slotName', active.def.name);
     const label = backup ? `Switch to ${backup.def.name}` : 'No backup weapon';
     if (slot.getAttribute('aria-label') !== label) slot.setAttribute('aria-label', label);
-    slot.disabled = !backup;
     const wall = $('btnWall'), sec = Math.ceil(wallCd);
     wall.disabled = sec > 0;
+    wall.classList.toggle('cooling', sec > 0);
     const t = sec > 0 ? `${sec}s` : 'WALL';
     if (wall.lastElementChild.textContent !== t) wall.lastElementChild.textContent = t;
   },

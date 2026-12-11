@@ -6,7 +6,7 @@ export const input = {
   lookDX: 0, lookDY: 0,          // accumulated pixels this frame
   autoRun: false, wallSelectPressed: false, wallCancelPressed: false, placeWallPressed: false, fire: false, ads: false, sprint: false, crouch: false,
   jumpPressed: false,            // edge, consumed by player
-  reloadPressed: false, wallPressed: false, swapPressed: false, pausePressed: false,
+  reloadPressed: false, wallPressed: false, swapPressed: false, pausePressed: false, settingsPressed: false,
 };
 
 const keys = {};
@@ -56,6 +56,7 @@ export function consumeLook(sens) {
 
 // ---------- touch ----------
 function setupTouch() {
+  window.__input = input; // test/debug hook
   const joy = document.getElementById('joy');
   const knob = document.getElementById('joyknob');
   let joyId = null, joyCX = 0, joyCY = 0;
@@ -70,9 +71,9 @@ function setupTouch() {
       if (t.target.closest && t.target.closest('.sheet, #menu, .card, button')) continue; // let UI taps through
       if (t.clientX < window.innerWidth * 0.45 && joyId === null) {
         input.autoRun = false;
-        joyId = t.identifier; joyCX = t.clientX; joyCY = t.clientY;
-        joy.style.display = 'block';
-        joy.style.left = (joyCX - 60) + 'px'; joy.style.top = (joyCY - 60) + 'px';
+        joyId = t.identifier;
+        const r = joy.getBoundingClientRect();
+        joyCX = (r.left + r.right) / 2; joyCY = (r.top + r.bottom) / 2;
         knob.style.left = '34px'; knob.style.top = '34px';
       } else if (lookId === null) {
         lookId = t.identifier; lookLX = t.clientX; lookLY = t.clientY;
@@ -101,7 +102,7 @@ function setupTouch() {
 
   const endTouch = (e) => {
     for (const t of e.changedTouches) {
-      if (t.identifier === joyId) { joyId = null; joy.style.display = 'none'; input.move.x = 0; input.move.y = 0; input.sprint = false; }
+      if (t.identifier === joyId) { joyId = null; knob.style.left = '34px'; knob.style.top = '34px'; input.move.x = 0; input.move.y = 0; input.sprint = false; }
       if (t.identifier === lookId) lookId = null;
     }
   };
@@ -123,6 +124,13 @@ function setupTouch() {
   bind('btnWallCancel', () => { input.wallCancelPressed = true; });
   bind('btnRun', () => { input.autoRun = !input.autoRun; if (input.autoRun) input.crouch = false; });
   document.addEventListener('visibilitychange', () => { if (document.hidden) input.autoRun = false; });
-  bind('btnSwap', () => { input.swapPressed = true; });
+  const swapEl = document.getElementById('btnSwap');
+  swapEl.addEventListener('touchstart', (e) => {
+    e.preventDefault(); e.stopPropagation(); swapEl.classList.add('on');
+    if (e.target.closest && e.target.closest('.next')) input.swapPressed = true; else input.reloadPressed = true;
+  }, { passive: false });
+  const swapUp = () => swapEl.classList.remove('on');
+  swapEl.addEventListener('touchend', swapUp); swapEl.addEventListener('touchcancel', swapUp);
   bind('btnMenu', () => { input.pausePressed = true; });
+  bind('btnSettings', () => { input.settingsPressed = true; });
 }

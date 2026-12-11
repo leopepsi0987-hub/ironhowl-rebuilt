@@ -801,6 +801,8 @@ const DEFS_PET_OK = (k) => PET_KEYS.has(k);
 const bc = document.getElementById('btnCtls');
 if (IS_TOUCH) bc.onclick = () => openCtlEditor(); else bc.style.display = 'none';
   document.getElementById('btnQuit').onclick = () => { togglePause(false); backToMenu(); };
+  document.getElementById('btnPauseSettings').onclick = () => ui.openSettings(lobbyActions);
+  G.settingsHook = () => ui.openSettings(lobbyActions);
   if (G.musicOn) { /* starts after first gesture */ }
   if (!URLQ.has('test') || URLQ.has('hq')) requestAnimationFrame(loop);
 })();
@@ -899,6 +901,7 @@ function frame(dt, doRender) {
       // player jumping forever after one tap)
       input.jumpPressed = input.reloadPressed = input.wallPressed = input.swapPressed = false;
       if (input.pausePressed) { input.pausePressed = false; togglePause(true); }
+      if (input.settingsPressed) { input.settingsPressed = false; togglePause(true); if (G.settingsHook) G.settingsHook(); }
 
       // zone damage
       G.zoneTick -= dt;

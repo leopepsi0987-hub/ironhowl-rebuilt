@@ -4,10 +4,25 @@
 // the text in WhatsApp. A pasted layout applies 1:1 (PASTE in the same panel).
 import { ui } from './ui.js';
 
-const IDS = ['btnFire', 'btnAds', 'btnJump', 'btnCrouch', 'btnReload', 'btnWall', 'btnRun', 'btnMenu', 'btnSwap'];
-const ICONABLE = new Set(['btnWall', 'btnRun']); // svg icon + caption span
-const NOLABEL = new Set(['btnSwap']);            // dynamic weapon card
-const NAMES = { btnFire: 'FIRE', btnAds: 'ADS', btnJump: 'JUMP', btnCrouch: 'CROUCH', btnReload: 'RELOAD', btnWall: 'WALL', btnRun: 'AUTO-RUN', btnMenu: 'PAUSE', btnSwap: 'WEAPON SWAP' };
+const IDS = ['btnFire', 'btnAds', 'btnJump', 'btnCrouch', 'btnReload', 'btnWall', 'btnRun', 'btnMenu', 'btnSettings', 'btnSwap', 'joy'];
+const ICONABLE = new Set(['btnFire', 'btnAds', 'btnJump', 'btnCrouch', 'btnReload', 'btnWall', 'btnRun', 'btnMenu', 'btnSettings']); // svg icon + caption span
+// Fares's tuned layout (WhatsApp 2026-12-11), shipped as the built-in default:
+// fresh sessions get it, and RESET returns to it.
+const DEFAULT_LAYOUT = { v: 1, ctls: {
+  btnFire: { x: 85.8, y: 72.9, s: 1.1 },
+  btnAds: { x: 94.5, y: 41.4, s: 1 },
+  btnJump: { x: 95.1, y: 62.4, s: 1.05 },
+  btnCrouch: { x: 93.8, y: 89.6, s: 1 },
+  btnReload: { x: 70.3, y: 84.4, s: 0.8 },
+  btnWall: { x: 27.5, y: 44.6, s: 1 },
+  btnRun: { x: 16.1, y: 51.8, s: 1 },
+  btnMenu: { x: 4.3, y: 20.6, s: 1 },
+  btnSettings: { x: 4.3, y: 30, s: 0.85 },
+  joy: { x: 16.1, y: 66, s: 1 },
+  btnSwap: { x: 87.5, y: 8.5, s: 1 },
+} };
+const NOLABEL = new Set(['btnSwap', 'joy']);    // dynamic weapon card, joystick ring
+const NAMES = { btnFire: 'FIRE', btnAds: 'ADS', btnJump: 'JUMP', btnCrouch: 'CROUCH', btnReload: 'RELOAD', btnWall: 'WALL', btnRun: 'AUTO-RUN', btnMenu: 'PAUSE', btnSettings: 'SETTINGS', btnSwap: 'WEAPON CARD (TAP = RELOAD)', joy: 'JOYSTICK' };
 const STORE_KEY = 'ih_ctls';
 
 const el = (id) => document.getElementById(id);
@@ -70,8 +85,9 @@ export function applyLayout(lo) {
 export function applyStoredLayout() {
   try {
     const raw = localStorage.getItem(STORE_KEY);
-    if (raw) applyLayout(JSON.parse(raw));
+    if (raw) { applyLayout(JSON.parse(raw)); return; }
   } catch (_) {}
+  applyLayout(DEFAULT_LAYOUT);
 }
 
 function save() {
@@ -96,6 +112,8 @@ function captureCurrent() {
 }
 
 function resetCtl(id) {
+  const d = DEFAULT_LAYOUT.ctls[id];
+  if (d) { work.ctls[id] = { ...d }; applyCtl(id, work.ctls[id]); return; }
   const e = el(id);
   if (!e || !originals[id]) return;
   e.innerHTML = originals[id].html;
@@ -137,6 +155,7 @@ function select(id) {
 export function openCtlEditor() {
   if (editing) return;
   editing = true;
+  const j = el('joy'); if (j) { j.classList.add('tbtn'); j.style.pointerEvents = 'auto'; }
   el('pausemenu').style.display = 'none';
   captureCurrent();
   el('ctlui').style.display = 'block';
@@ -147,6 +166,7 @@ export function openCtlEditor() {
 function closeCtlEditor() {
   editing = false;
   dragId = null;
+  const j = el('joy'); if (j) { j.classList.remove('tbtn'); j.style.pointerEvents = ''; }
   select(null);
   el('ctlui').style.display = 'none';
   el('touch').classList.remove('ce-edit');
@@ -209,7 +229,6 @@ el('ce-copy').onclick = () => copyLayout();
 el('ce-paste').onclick = () => openImport('');
 el('ce-reset').onclick = () => {
   for (const id of IDS) resetCtl(id);
-  try { localStorage.removeItem(STORE_KEY); } catch (_) {}
   save();
   if (sel) select(sel);
   ui.toast('CONTROLS BACK TO DEFAULT');
