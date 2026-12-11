@@ -22,6 +22,7 @@ function bvhify(root) {
 }
 const DOWN = new THREE.Vector3(0, -1, 0);
 const tmpV = new THREE.Vector3();
+const tmpV2 = new THREE.Vector3();
 
 export function buildWorld(mapId = 'frostline') {
   const cfg = MAPS[mapId] || MAPS.frostline;
@@ -156,7 +157,8 @@ function findSpawns(cfg) {
     const inBest = new Set(best.map(([i, j]) => i * N + j));
     const solid = best.filter(([i, j]) =>
       inBest.has((i-1)*N+j) && inBest.has((i+1)*N+j) && inBest.has(i*N+j-1) && inBest.has(i*N+j+1));
-    const pool = solid.length >= 8 ? solid : best;
+    const open = solid.filter(([i, j]) => { const x = ARENA.x0 + i * dx, z = ARENA.z0 + j * dz; const y = groundAt(x, z, floorY + 20, 40); return y !== null && spawnClear(x, y, z); });
+    const pool = open.length >= 8 ? open : (solid.length >= 8 ? solid : best);
     const zEdge = sizeZ * 0.15;
     const blueCells = pool.filter(([, j]) => ARENA.z0 + j * dz <= z0 + zEdge);
     const redCells = pool.filter(([, j]) => ARENA.z0 + j * dz >= z1 - zEdge);
@@ -184,6 +186,19 @@ function findSpawns(cfg) {
   world.zone.r0 = Math.min(sizeX, sizeZ) * RULES.zoneStart * 0.5;
 }
 
+// ---- spawn clearance: no collider within ~0.9m at chest height ----
+const CARDINALS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+export function spawnClear(x, y, z) {
+  if (!world.collision) return true;
+  for (const [dx, dz] of CARDINALS) {
+    tmpV.set(x, y + 0.9, z);
+    ray.set(tmpV, tmpV2.set(dx, 0, dz));
+    ray.far = 0.9;
+    if (ray.intersectObject(world.collision, true).length) return false;
+  }
+  return true;
+}
+
 // ---- BR spawn sampler: n spread points across the playable cluster ----
 export function brSpawnPoints(n) {
   const cfg = world.cfg || MAPS.frostline;
@@ -199,6 +214,7 @@ export function brSpawnPoints(n) {
     if (y === null) continue;
     if (cfg.land ? (y < cfg.land[0] || y > cfg.land[1]) : Math.abs(y - c.y) > 10) continue;
     if (pts.some(p => (p.x - x) * (p.x - x) + (p.z - z) * (p.z - z) < 18 * 18)) continue;
+    if (!spawnClear(x, y, z)) continue;
     pts.push(new THREE.Vector3(x, y, z));
   }
   while (pts.length < n) pts.push(new THREE.Vector3(c.x + (Math.random() - 0.5) * 40, c.y, c.z + (Math.random() - 0.5) * 40));

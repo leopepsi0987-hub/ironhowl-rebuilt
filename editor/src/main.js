@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { loadAll, loadLobby, ensureKeys, isLoaded, matchList, A, audioUnlock, playSound, musicStart, musicStop, musicSet, WEAPON_IDS , setSfxVolume } from './assets.js';
 import { makeItems, throwNade, updateItems, useMedkit, cycleNade, NADE_INFO, NADE_KINDS } from './items.js';
-import { buildWorld, world, deployWall, previewWall, clearWallPreview, updateWalls, zoneStart, zoneReset, updateZone, inZone, groundAt, rayHit, brSpawnPoints, placeCars } from './world.js';
+import { buildWorld, world, deployWall, previewWall, clearWallPreview, updateWalls, zoneStart, zoneReset, updateZone, inZone, groundAt, rayHit, brSpawnPoints, placeCars, spawnClear } from './world.js';
 import { makeCharacter, playAnim, Mover } from './actors.js';
 import { Weapon, hitscan, applySpread, Effects } from './combat.js';
 import { Bot } from './bots.js';
@@ -99,6 +99,11 @@ function setViewModel(wepId) {
 }
 
 // ---------- match setup ----------
+function faceCenter(bot, f) {
+  bot.yaw = Math.atan2(world.center.x - f.pos.x, world.center.z - f.pos.z);
+  if (f.char) f.char.group.rotation.y = bot.yaw;
+}
+
 function spawnFighters() {
   // clear old
   for (const f of G.fighters) if (f.char) world.scene.remove(f.char.group);
@@ -147,7 +152,7 @@ function spawnFighters() {
       const e = makeBotFighter(BOT_NAMES.red[i % BOT_NAMES.red.length] + '-' + (i + 1), 'e' + i, op, brPool[Math.floor(Math.random() * brPool.length)] || 'ak47');
       e.pos.copy(spots[i + 1]);
       e.hp = Math.round(RULES.hp * 1.0);
-      G.fighters.push(e); G.bots.push(new Bot(e, { br: true }));
+      const b = new Bot(e, { br: true }); faceCenter(b, e); G.fighters.push(e); G.bots.push(b);
     }
     return;
   }
@@ -156,7 +161,7 @@ function spawnFighters() {
   for (let i = 1; i < mode.blue; i++) {
     const mate = makeBotFighter(BOT_NAMES.blue[i - 1] || 'MATE', 'blue', OPERATIVES[Math.floor(Math.random() * OPERATIVES.length)].id, 'm4a1');
     mate.pos.copy(bs[Math.min(i, bs.length - 1)]).x += 2;
-    G.fighters.push(mate); G.bots.push(new Bot(mate));
+    const b = new Bot(mate); faceCenter(b, mate); G.fighters.push(mate); G.bots.push(b);
   }
 
   const rs = world.spawns.red;
@@ -166,7 +171,7 @@ function spawnFighters() {
     const op = OPERATIVES[Math.floor(Math.random() * OPERATIVES.length)].id;
     const e = makeBotFighter(BOT_NAMES.red[i] || 'FOE' + i, 'red', op, enemyPool[Math.floor(Math.random() * enemyPool.length)]);
     e.pos.copy(rs[Math.min(i, rs.length - 1)]).x += i * 2 - 1;
-    G.fighters.push(e); G.bots.push(new Bot(e));
+    const b = new Bot(e); faceCenter(b, e); G.fighters.push(e); G.bots.push(b);
   }
 }
 
@@ -1421,6 +1426,7 @@ window.__damage = (i, amt) => { const f = G.fighters[i]; if (f) damageFighter(f,
   };
   window.__crates = crates;
   window.__spawnCrates = spawnCrates;
+  window.__spawnClear = spawnClear;
   window.__update = (dt) => frame(dt, false);
   window.__bgRate = (r) => { if (lobby.bgVideo) lobby.bgVideo.playbackRate = r; };
   window.__render = (dt = 0.016) => {
