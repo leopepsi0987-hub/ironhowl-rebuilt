@@ -134,6 +134,7 @@ export const PETS = [
   { id: 'carrot',  name: 'NIBBLES', model: 'pet_carrot' },
   { id: 'leminha', name: 'LEMINHA', model: 'pet_leminha' },
   { id: 'puppy',   name: 'PUPPY',   model: 'pet_puppy' },
+  { id: 'doberman', name: 'DOBERMAN', model: 'pet_doberman' },
 ];
 
 // wearable backpack (model recovered from his original game); tint = recolor variant

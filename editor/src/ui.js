@@ -57,6 +57,7 @@ const CATALOG = {
   pet: [
     { id: 'leminha', name: 'LEMINHA', sub: 'Lobby companion', price: 300, img: 'art/pets/leminha.webp' },
     { id: 'puppy', name: 'PUPPY', sub: 'Lobby companion', price: 300, img: 'art/pets/puppy.webp' },
+    { id: 'doberman', name: 'DOBERMAN', sub: 'Lobby companion', price: 300, img: 'art/pets/doberman.webp' },
   ],
   pack: [
     { id: 'pack_arctic', name: 'ARCTIC PACK', sub: 'Worn on your back', price: 150, img: 'art/packs/pack-arctic.webp' },

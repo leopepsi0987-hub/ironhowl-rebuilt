@@ -98,7 +98,7 @@ function setViewModel(wepId) {
   camera.add(viewModel);
 }
 
-const BUILD = '20261211-katana';
+const BUILD = '20261211-anims2';
 { const bt = document.getElementById('buildtag'); if (bt) bt.textContent = 'build ' + BUILD; }
 
 // ---------- match setup ----------
@@ -722,6 +722,7 @@ function playerShoot() {
   if (w.melee) {
     p._meleeT = Math.min(w.def.cycle, .5);
     p._meleeClip = meleeAttackClip(w.id);
+    p._turnT = 0; p._turnAcc = 0;
     p.char.actions[p._meleeClip]?.reset();
     if (p.char.current === p._meleeClip) p.char.current = null;
     const hit = hitscan(p, shotOrigin.copy(p.pos).addScaledVector(THREE.Object3D.DEFAULT_UP, p.height * .64), shotDir.set(-Math.sin(p.yaw), 0, -Math.cos(p.yaw)), G.fighters, 2.4);
@@ -1046,7 +1047,7 @@ function ensureWorld(mapKey) {
   G.effects = new Effects(world.scene);
 }
 
-const PET_KEYS = new Set(['pet_carrot', 'pet_leminha', 'pet_puppy']);
+const PET_KEYS = new Set(['pet_carrot', 'pet_leminha', 'pet_puppy', 'pet_doberman']);
 const DEFS_PET_OK = (k) => PET_KEYS.has(k);
 
 // ---------- boot ----------
@@ -1338,6 +1339,16 @@ function frame(dt, doRender) {
         if (p._firingT > 0) p._firingT -= dt;
         if (p._meleeT > 0) p._meleeT -= dt;
         if (p._throwT > 0) p._throwT -= dt;
+        if (p._turnT > 0) p._turnT -= dt;
+        // stationary yaw swings trigger the recovered turn-in-place clips
+        if (p.mover.grounded && hSpeed <= 1) {
+          if (p._lastYaw === undefined) p._lastYaw = p.yaw;
+          let d = p.yaw - p._lastYaw; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+          p._lastYaw = p.yaw;
+          p._turnAcc = (p._turnAcc || 0) + d;
+          if (Math.abs(p._turnAcc) > 0.7 && (p._turnT || 0) <= 0) { p._turnT = 0.5; p._turnDir = Math.sign(p._turnAcc); p._turnAcc = 0; }
+          if (Math.abs(p._turnAcc) > 1.6) p._turnAcc = 0;
+        } else { p._turnAcc = 0; p._lastYaw = p.yaw; }
         if (p._landT > 0) p._landT -= dt;
         if (!p.mover.grounded) p._minVy = Math.min(p._minVy || 0, p.mover.vel.y);
         else { if ((p._minVy || 0) < -10) { p._landT = 0.5; playAnim(p.char, 'hard_landing', 0.08, true); } p._minVy = 0; }
@@ -1359,9 +1370,10 @@ function frame(dt, doRender) {
           else if (p._firingT > 0) an = 'firing_rifle_walking';
           else if (input.move.y < 0 && Math.abs(input.move.y) >= Math.abs(input.move.x)) an = (input.sprint && !input.ads) ? 'run_backwards' : 'walking_backwards';
           else if (input.move.x !== 0 && Math.abs(input.move.x) > Math.abs(input.move.y)) an = input.move.x < 0 ? 'strafe_left' : 'strafe_right';
-          else an = (input.sprint && !input.ads) ? 'run_unarmed' : (pistol ? 'pistol_walk' : 'rifle_run');
+          else an = (input.sprint && !input.ads) ? 'run_unarmed' : (pistol ? 'pistol_walk' : (input.ads ? 'walk_forward_rifle' : 'rifle_run'));
         }
         else if (!un && p._firingT > 0) an = 'firing_rifle';
+        else if (p._turnT > 0) playAnim(p.char, p._turnDir > 0 ? 'turn_left' : 'turning_right_45_degrees', .12, true);
         else an = un ? 'breathing_idle' : 'rifle_aiming_idle';
         if (an) {
           playAnim(p.char, an);

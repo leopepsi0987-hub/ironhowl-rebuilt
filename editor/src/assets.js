@@ -26,6 +26,7 @@ const DEFS = {
   pet_carrot:  { url: 'models/pets/carrot.glb', kind: 'gltf' },
   pet_leminha: { url: 'models/pets/leminha.glb', kind: 'gltf' },
   pet_puppy:   { url: 'models/pets/puppy.glb', kind: 'gltf' },
+  pet_doberman: { url: 'models/pets/doberman.glb', kind: 'gltf' },
   outpost:    { url: 'models/outpost.glb', kind: 'gltf' },
   outpostcol: { url: 'models/outpost-collision.glb', kind: 'gltf' },
   friend:    { url: 'models/friend-island.glb', kind: 'gltf' },
@@ -45,7 +46,7 @@ for (const w of WEAPON_IDS) DEFS[w] = { url: `models/weapons/${w}.glb`, kind: 'w
 for (const s of SOUND_IDS) DEFS['snd_' + s] = { url: `audio/${s}.mp3`, kind: 'sound', snd: s };
 for (const c of CAR_IDS) DEFS['car_' + c] = { url: `models/cars/${c}.glb`, kind: 'gltf' };
 
-const PET_KEY = { carrot: 'pet_carrot', leminha: 'pet_leminha', puppy: 'pet_puppy' };
+const PET_KEY = { carrot: 'pet_carrot', leminha: 'pet_leminha', puppy: 'pet_puppy', doberman: 'pet_doberman' };
 
 // bundle lists (keys into DEFS)
 export function lobbyList(sel) {
