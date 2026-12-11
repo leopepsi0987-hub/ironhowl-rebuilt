@@ -1236,6 +1236,7 @@ if (TEST) {
   window.__CAM = camera;
   window.__THREE = THREE;
   window.__groundAt = groundAt;
+  window.__nadeAimVisible = () => !!(nadeAim && nadeAim.shown);
   window.__input = input;
   window.__start = () => startMatch();
   window.__play = async (modeId) => {
