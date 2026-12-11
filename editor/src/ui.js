@@ -206,6 +206,12 @@ export const ui = {
     const short = { frag: 'F', flash: 'FL', smoke: 'SM' }[it.sel] || '?';
     setB(nd, short + it.nades[it.sel]);
     nd.style.opacity = it.nades[it.sel] <= 0 ? '.45' : '1';
+    // weapon-panel rows mirror the same live counts
+    const setT = (id, t) => { const el = $(id); if (el && el.textContent !== t) el.textContent = t; };
+    setT('slotNadeCnt', short + ' ×' + it.nades[it.sel]);
+    const nadeRow = document.querySelector('.wnade-row'); if (nadeRow) nadeRow.classList.toggle('empty', it.nades[it.sel] <= 0);
+    setT('slotMedCnt', '×' + (it.healing > 0 ? Math.max(1, Math.ceil(it.healing)) + 's' : it.kits));
+    const medRow = document.querySelector('.wmed-row'); if (medRow) medRow.classList.toggle('empty', it.kits <= 0 && it.healing <= 0);
   },
 
 

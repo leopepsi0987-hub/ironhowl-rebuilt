@@ -143,7 +143,11 @@ function setupTouch() {
   const swapEl = document.getElementById('btnSwap');
   swapEl.addEventListener('touchstart', (e) => {
     e.preventDefault(); e.stopPropagation(); swapEl.classList.add('on');
-    if (e.target.closest && e.target.closest('.wback')) input.swapPressed = true; else input.reloadPressed = true;
+    const row = e.target.closest ? e.target.closest('.wrow') : null;
+    if (row && row.classList.contains('wback')) input.swapPressed = true;
+    else if (row && row.classList.contains('wnade-row')) input.nadeCyclePressed = true;
+    else if (row && row.classList.contains('wmed-row')) input.medkitPressed = true;
+    else input.reloadPressed = true;
   }, { passive: false });
   const swapUp = () => swapEl.classList.remove('on');
   swapEl.addEventListener('touchend', swapUp); swapEl.addEventListener('touchcancel', swapUp);
