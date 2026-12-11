@@ -1,7 +1,7 @@
 // Combat: weapon runtime, firing, damage, tracers, hit feedback.
 import * as THREE from 'three';
 import { A, playSound } from './assets.js';
-import { WEAPONS, damageAt } from './config.js';
+import { WEAPONS, damageAt, ammoType } from './config.js';
 import { rayHit } from './world.js';
 
 const tmp = new THREE.Vector3();
@@ -19,6 +19,9 @@ export class Weapon {
     this.reserve = Infinity; // spare rounds (finite in battle royale)
   }
   set(id) { this.id = id; this.def = WEAPONS[id]; }
+  get ammoType() { return ammoType(this.def); }
+  get reserve() { return this.ammoPool && this.ammoType ? this.ammoPool[this.ammoType] || 0 : this._reserve; }
+  set reserve(n) { if (this.ammoPool && this.ammoType) this.ammoPool[this.ammoType] = n; else this._reserve = n; }
   get melee() { return this.def.mode === 'melee'; }
   canFire() { return this.cd <= 0 && this.reloading <= 0 && (this.def.mag === 0 || this.ammo > 0); }
   startReload() {

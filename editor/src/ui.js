@@ -354,8 +354,8 @@ export const ui = {
           onPick: () => { sel.op = o.id; actions.onOp(); this.openPanel('backpack', sel, actions, sec); this.syncLobbyNames(sel); },
         })));
       } else if (sec === 'WEAPONS') {
-        cardGrid(box, Object.entries(WEAPONS).filter(([id]) => id !== 'knife').map(([id, w]) => ({
-          img: `art/weapons/${id}.png`, title: w.name, sub: `${w.cls} · MAG ${w.mag}`, sel: sel.wep === id,
+        cardGrid(box, Object.entries(WEAPONS).map(([id, w]) => ({
+          img: `art/weapons/${id}.png`, title: w.name, sub: w.mag ? `${w.cls} · MAG ${w.mag}` : w.cls, sel: sel.wep === id,
           onPick: () => { sel.wep = id; actions.onWep(); this.openPanel('backpack', sel, actions, sec); },
         })));
       } else if (sec === 'DANCES') {

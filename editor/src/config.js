@@ -58,10 +58,23 @@ export const WEAPONS = {
   kar98k: { name: 'IRONSIGHT B',   cls: 'Sniper',  mode: 'bolt',   interval: 0,     cycle: 1.25, shots: 1, spread: 0.001, recoil: 2.1,  zoom: 5.2, mag: 5,  reload: 2.6, sound: 'sniper' },
   m249:   { name: 'MAULER LMG',    cls: 'Heavy',   mode: 'auto',   interval: 0.080, cycle: 0,    shots: 1, spread: 0.019, recoil: 1.05, zoom: 1.2, mag: 100, reload: 3.4, sound: 'mg' },
   deagle: { name: 'HANDCANNON .50',cls: 'Pistol',  mode: 'single', interval: 0,     cycle: 0.42, shots: 1, spread: 0.002, recoil: 1.7,  zoom: 1.5, mag: 7,  reload: 1.7, sound: 'deagle' },
+  axe:    { name: 'WAR AXE',       cls: 'Melee',   mode: 'melee', interval: 0,     cycle: 0.65, shots: 1, spread: 0, recoil: 0.45, zoom: 1, mag: 0, reload: 0, sound: 'knife' },
+  katana: { name: 'KATANA',        cls: 'Melee',   mode: 'melee', interval: 0,     cycle: 0.65, shots: 1, spread: 0, recoil: 0.45, zoom: 1, mag: 0, reload: 0, sound: 'knife' },
   knife:  { name: 'COMBAT KNIFE',  cls: 'Melee',   mode: 'melee',  interval: 0,     cycle: 0.45, shots: 1, spread: 0,     recoil: 0.3,  zoom: 1,   mag: 0,  reload: 0,   sound: 'knife' },
 };
 
 // damage: [far, close] for body and head; range = 20 + stat/100*180 m, falloff begins at falloffStart of it
+// Recovered ammo families. The heavy box is shared by assault rifles and LMGs.
+export const AMMO = {
+  rifle:   { label: 'RIFLE AMMO',   key: 'ammo_heavy',   count: 30 },
+  light:   { label: 'LIGHT AMMO',   key: 'ammo_light',   count: 45 },
+  shotgun: { label: 'SHELLS',       key: 'ammo_shotgun', count: 8 },
+  sniper:  { label: 'SNIPER AMMO',  key: 'ammo_sniper',  count: 5 },
+  pistol:  { label: 'PISTOL AMMO',  key: 'ammo_pistol',  count: 14 },
+};
+const AMMO_CLASS = { Assault: 'rifle', Heavy: 'rifle', SMG: 'light', Shotgun: 'shotgun', Sniper: 'sniper', Pistol: 'pistol' };
+export const ammoType = def => def ? AMMO_CLASS[def.cls] || null : null;
+
 export const DAMAGE = {
   ak47:   { body: [22, 45],  head: [62, 110],  falloffStart: 0.35, rangeStat: 72 },
   m4a1:   { body: [20, 41],  head: [55, 100],  falloffStart: 0.38, rangeStat: 70 },
@@ -74,6 +87,8 @@ export const DAMAGE = {
   kar98k: { body: [95, 150], head: [220, 300], falloffStart: 0.70, rangeStat: 90 },
   m249:   { body: [17, 35],  head: [45, 80],   falloffStart: 0.32, rangeStat: 64 },
   deagle: { body: [40, 72],  head: [100, 160], falloffStart: 0.30, rangeStat: 38 },
+  axe:    { body: [110,130], head: [180,220], falloffStart: 1, rangeStat: 2 },
+  katana: { body: [110,130], head: [180,220], falloffStart: 1, rangeStat: 2 },
   knife:  { body: [90, 110], head: [150, 200], falloffStart: 1,    rangeStat: 2 },
 };
 

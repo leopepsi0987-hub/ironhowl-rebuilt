@@ -5,7 +5,7 @@ import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 // ---- asset registry ----
-export const WEAPON_IDS = ['ak47','m4a1','scar','mp40','ump','m1014','spas12','awm','kar98k','m249','deagle','knife'];
+export const WEAPON_IDS = ['ak47','m4a1','scar','mp40','ump','m1014','spas12','awm','kar98k','m249','deagle','knife','axe','katana'];
 const SOUND_IDS = ['rifle','carbine','smg','mg','shotgun','sniper','pistol','deagle','knife','dryfire','reload','pump','kill','death','hurt','hurt2','jump','land','spawn','victory','buy','hit','click','medkit','equip','select'];
 const CAR_IDS = ['corvette','gtr','monster','truck70'];
 const DEFS = {
@@ -54,11 +54,12 @@ export function lobbyList(sel) {
   if (pk) l.push(pk);
   return l;
 }
+import { AMMO } from './config.js';
+
 export function matchList(sel, mapKey) {
   const l = ['wall', 'nade', 'ak47', 'm4a1', 'deagle'];
   if (mapKey === 'verdant') l.push('verdant', 'verdantcol');
-  // weapon crates use already-loaded gun models, so they add no download
-  if (mapKey === 'verdant') l.push('ammo_light', 'ammo_heavy', 'ammo_pistol', 'ammo_shotgun', 'ammo_sniper');
+  if (mapKey === 'verdant') l.push(...WEAPON_IDS.filter(id => !l.includes(id)), ...Object.values(AMMO).map(a => a.key));
   else if (mapKey === 'friend') l.push('friend', 'friendcol', ...CAR_IDS.map(c => 'car_' + c)); else if (mapKey === 'outpost') l.push('outpost', 'outpostcol'); else if (mapKey === 'garage') l.push('garage', 'garagecol'); else l.push('map', 'collision');
   for (const s of SOUND_IDS) l.push('snd_' + s);
   if (sel.wep && !l.includes(sel.wep)) l.push(sel.wep);
@@ -140,19 +141,21 @@ const fmtMB = (b) => (b / 1048576).toFixed(1) + ' MB';
 
 // ---- persistent cache (Cache API) ----
 const CACHE_NAME = 'ih-assets-v1';
+const RESIZED_LOOT = new Set(['scar','awm','m1014','mp40','spas12','ump','m249'].map(w => `models/weapons/${w}.glb`));
+const cacheURL = url => RESIZED_LOOT.has(url) ? url + '?v=loot-1k' : url;
 async function cacheGet(url) {
-  try { const c = await caches.open(CACHE_NAME); const hit = await c.match(url); return hit ? await hit.arrayBuffer() : null; }
+  try { const c = await caches.open(CACHE_NAME); const hit = await c.match(cacheURL(url)); return hit ? await hit.arrayBuffer() : null; }
   catch (e) { return null; }
 }
 async function cachePut(url, buf) {
-  try { const c = await caches.open(CACHE_NAME); await c.put(url, new Response(buf, { headers: { 'content-type': 'application/octet-stream' } })); }
+  try { const c = await caches.open(CACHE_NAME); await c.put(cacheURL(url), new Response(buf, { headers: { 'content-type': 'application/octet-stream' } })); }
   catch (e) {}
 }
 async function cachedKeys(keys) {
   const out = new Set();
   try {
     const c = await caches.open(CACHE_NAME);
-    for (const k of keys) if (await c.match(DEFS[k].url)) out.add(k);
+    for (const k of keys) if (await c.match(cacheURL(DEFS[k].url))) out.add(k);
   } catch (e) {}
   return out;
 }
@@ -165,7 +168,7 @@ async function dlBytes(url, onprog) {
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       if (attempt) await new Promise(r => setTimeout(r, 600 * attempt * attempt));
-      const resp = await fetch(url);
+      const resp = await fetch(cacheURL(url));
       if (!resp.ok) throw new Error('HTTP ' + resp.status + ' ' + url);
       const total = +resp.headers.get('content-length') || (MANIFEST && MANIFEST.files[url]) || 0;
       const reader = resp.body.getReader();
