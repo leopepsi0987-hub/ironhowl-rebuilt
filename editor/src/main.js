@@ -71,6 +71,7 @@ function makePlayer() {
     yaw: 0, pitch: 0, recoilP: 0,
     mover: null, weapon: new Weapon(G.sel.wep), backup: null,
     wallCd: 0, char: null, lastDmgDir: 0,
+    downed: false, bleedOut: 0, beingRevived: 0, _proneT: 0, _knocker: null, _reviving: false,
   };
 }
 
@@ -272,6 +273,7 @@ function makeBotFighter(name, team, opId, wepId) {
     pos: new THREE.Vector3(), height: MOVE.standH, radius: MOVE.radius,
     hp: RULES.hp, alive: true,
     weapon: new Weapon(wepId), char, wallCd: 0,
+    downed: false, bleedOut: 0, beingRevived: 0, _proneT: 0, _knocker: null, _reviving: false,
   };
 }
 
@@ -391,26 +393,98 @@ function aliveCount(team) { return G.fighters.filter(f => f.team === team && f.a
 
 // ---------- damage ----------
 function damageFighter(victim, amount, killer, head) {
-  if (!victim.alive || G.state !== 'live') return;
+  if (!victim.alive || victim.downed || G.state !== 'live') return;
   victim.hp -= amount;
   if (victim.isPlayer) { ui.damageFlash(); playSound(Math.random() < 0.5 ? 'hurt' : 'hurt2', 0.4); if (victim.hp > 0) victim._hitT = 0.4; }
   if (victim.hp <= 0) {
-    victim.hp = 0; victim.alive = false;
-    if (victim.isPlayer) resetTouchModes();
-    ui.killfeed(killer.name, killer.team, victim.name, victim.team, head);
-    if (killer.isPlayer) { playSound('kill', 0.6); G.playerKills = (G.playerKills || 0) + 1; }
-    if (victim.isPlayer) { playSound('death', 0.6); ui.banner('ELIMINATED', 'watching your teammate', 0); }
-    if (victim.char) playAnim(victim.char, Math.random() < 0.5 ? 'death_back' : 'rifle_death', 0.1, true);
-    // check round end
-    if (curMode().br) {
-      if (victim.isPlayer) {
-        const place = G.fighters.filter(f => f.alive && f.team !== 'blue').length + 1;
-        brEnd(false, place);
-      } else if (G.fighters.filter(f => f.alive && f.team !== 'blue').length === 0) brEnd(true, 1);
+    victim.hp = 0;
+    // knockdown (from the original): lethal damage drops you to a downed,
+    // bleeding-out state when a teammate is still up to revive you
+    const canKnock = G.fighters.some(f => f !== victim && f.team === victim.team && f.alive && !f.downed);
+    if (canKnock) {
+      victim.downed = true; victim.bleedOut = 20; victim.beingRevived = 0; victim._knocker = killer;
+      if (victim.isPlayer) resetTouchModes();
+      ui.killfeed(killer.name, killer.team, victim.name + ' · DOWN', victim.team, head);
+      if (victim.isPlayer) { playSound('death', 0.6); ui.banner('YOU ARE DOWN', 'a teammate can still revive you', 2500); }
+      if (victim.char) { playAnim(victim.char, 'crouch_to_prone', 0.15, true); victim._proneT = 0.9; }
+      checkTeamElim();
+    } else {
+      finishDeath(victim, killer, head);
     }
-    else if (aliveCount('blue') === 0) endRound('red');
-    else if (aliveCount('red') === 0) endRound('blue');
   }
+}
+
+function finishDeath(victim, killer, head) {
+  victim.alive = false; victim.downed = false; victim.beingRevived = 0;
+  if (victim.isPlayer) resetTouchModes();
+  ui.killfeed(killer.name, killer.team, victim.name, victim.team, head);
+  if (killer.isPlayer) { playSound('kill', 0.6); G.playerKills = (G.playerKills || 0) + 1; }
+  if (victim.isPlayer) { playSound('death', 0.6); ui.banner('ELIMINATED', 'watching your teammate', 0); }
+  if (victim.char) playAnim(victim.char, victim._wasDowned ? 'prone_death' : (Math.random() < 0.5 ? 'death_back' : 'rifle_death'), 0.1, true);
+  victim._wasDowned = false;
+  // check round end
+  if (curMode().br) {
+    if (victim.isPlayer) {
+      const place = G.fighters.filter(f => f.alive && f.team !== 'blue').length + 1;
+      brEnd(false, place);
+    } else if (G.fighters.filter(f => f.alive && f.team !== 'blue').length === 0) brEnd(true, 1);
+  }
+  else checkTeamElim();
+}
+
+// a team with nobody left standing loses the round (downed fighters don't count)
+function upCount(team) { return G.fighters.filter(f => f.team === team && f.alive && !f.downed).length; }
+function checkTeamElim() {
+  if (curMode().br) return;
+  if (upCount('blue') === 0) endRound('red');
+  else if (upCount('red') === 0) endRound('blue');
+}
+
+// downed fighters bleed out; a teammate standing still within 2.5m revives them (3s channel)
+const BLEED_OUT = 20, REVIVE_RANGE = 2.5, REVIVE_TIME = 3, REVIVE_HP = 100;
+function updateDowned(dt) {
+  let hintShown = false;
+  for (const d of G.fighters) {
+    d._reviving = false;
+    if (!d.downed || !d.alive) continue;
+    d.bleedOut -= dt;
+    if (d.bleedOut <= 0) {
+      d._wasDowned = true;
+      const knocker = d._knocker || { name: 'THE STORM', team: 'red' };
+      finishDeath(d, knocker, false);
+      continue;
+    }
+    if (d._proneT > 0) { d._proneT -= dt; if (d._proneT <= 0 && d.char) playAnim(d.char, 'prone_idle', 0.25); }
+    let rev = null, best = REVIVE_RANGE;
+    for (const f of G.fighters) {
+      if (f === d || f.team !== d.team || !f.alive || f.downed) continue;
+      const dist = f.pos.distanceTo(d.pos);
+      if (dist < best && f.mover && Math.hypot(f.mover.vel.x, f.mover.vel.z) < 0.4) { best = dist; rev = f; }
+    }
+    if (rev) {
+      d.beingRevived += dt;
+      rev._reviving = true;
+      if (d.beingRevived >= REVIVE_TIME) {
+        d.downed = false; d.beingRevived = 0; d.hp = REVIVE_HP;
+        playSound('equip', 0.6);
+        ui.killfeed(rev.name, rev.team, d.name + ' · REVIVED', d.team, false);
+        if (d.char) playAnim(d.char, 'revive', 0.2, true);
+        if (d.isPlayer) ui.banner('BACK UP', rev.name + ' picked you up', 1800);
+      }
+    } else d.beingRevived = 0;
+    // player-facing hints
+    if (d.isPlayer) {
+      ui.hint('DOWN · ' + Math.ceil(d.bleedOut) + (d.beingRevived > 0 ? ' · BEING REVIVED ' + Math.ceil(REVIVE_TIME - d.beingRevived) : ' — a teammate can revive you'), 800);
+      hintShown = true;
+    } else if (rev && rev.isPlayer) {
+      ui.hint('REVIVING ' + d.name + ' · ' + Math.ceil(REVIVE_TIME - d.beingRevived) + ' — STAY STILL', 800);
+      hintShown = true;
+    } else if (G.player && G.player.team === d.team) {
+      const pd = G.player.pos.distanceTo(d.pos);
+      if (pd < REVIVE_RANGE + 1.5 && G.player.alive && !G.player.downed) { ui.hint('STAY STILL TO REVIVE ' + d.name, 800); hintShown = true; }
+    }
+  }
+  return hintShown;
 }
 
 // player shot with aim assist
@@ -1049,10 +1123,29 @@ function frame(dt, doRender) {
     if (G.countT <= 0) startRound();
   }
 
+  if (G.state === 'live') updateDowned(dt);
+
   // ---- player ----
   const alive = p && p.alive;
   if (p && (G.state === 'live' || G.state === 'countdown')) {
-    if (alive) {
+    if (alive && p.downed) {
+      // downed: can look around, prone low camera, no movement or actions
+      const [dx, dy] = consumeLook(lookSensBase * G.sens);
+      p.yaw -= dx; p.pitch = THREE.MathUtils.clamp(p.pitch - dy * (G.invertY ? -1 : 1), -1.45, 1.45);
+      p.mover.update(dt, 0, 0, false, true, false, 1);
+      p.pos.copy(p.mover.pos);
+      if (p.char) { p.char.group.position.copy(p.pos); p.char.group.rotation.y = p.yaw + Math.PI; p.char.mixer.update(dt); }
+      camera.rotation.set(0, 0, 0);
+      camera.rotateY(p.yaw);
+      camera.rotateX(p.pitch);
+      const eye = new THREE.Vector3(p.pos.x, p.pos.y + 0.45, p.pos.z);
+      const off = new THREE.Vector3(0.4, 0.85, 1.6).applyQuaternion(camera.quaternion);
+      const desired = eye.clone().add(off);
+      const dir = desired.clone().sub(eye); const len = dir.length(); dir.normalize();
+      const hit = rayHit(eye, dir, len + 0.3);
+      if (hit) desired.copy(eye).addScaledVector(dir, Math.max(0.35, hit.distance - 0.3));
+      camera.position.copy(desired);
+    } else if (alive) {
       // look
       const [dx, dy] = consumeLook(lookSensBase * G.sens * (input.ads ? G.adsSens : 1));
       p.yaw -= dx; p.pitch = THREE.MathUtils.clamp(p.pitch - dy * (G.invertY ? -1 : 1), -1.45, 1.45);
@@ -1157,6 +1250,7 @@ function frame(dt, doRender) {
         if (!p.alive) { /* death anim handled in damageFighter */ }
         else if (p._hitT > 0) { playAnim(p.char, 'hit_reaction', 0.08, true); }
         else if (p._landT > 0) { /* hard_landing one-shot already playing */ }
+        else if (p._reviving) an = 'revive';
         else if (!p.mover.grounded) an = (p.mover.vel.y < -8 && !un) ? 'freefall' : (un ? 'jump_unarmed' : (pistol ? 'pistol_jump' : 'rifle_jump'));
         else if (!un && p.weapon.reloading > 0) an = 'reloading';
         else if (p.mover.crouched) an = hSpeed > 1 ? (un ? 'walk_unarmed' : 'crouch_walk') : (un ? 'crouch_idle_unarmed' : 'crouch_idle');
@@ -1305,6 +1399,7 @@ function frame(dt, doRender) {
 const TEST = new URLSearchParams(location.search).has('test');
 if (TEST) {
   window.__G = G;
+window.__damage = (i, amt) => { const f = G.fighters[i]; if (f) damageFighter(f, amt, G.player, false); };
   window.__LOBBY = lobby;
   window.__W = world;
   window.__CAM = camera;

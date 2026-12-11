@@ -14,6 +14,7 @@ export class Bot {
     this.f = fighter;              // shared fighter entity (pos, hp, team, weapon, char)
     this.T = opts.br ? BOT_TUNING.br : BOT_TUNING;
     this.mover = new Mover(fighter.pos);
+    fighter.mover = this.mover;   // alias: shared systems read f.mover
     this.state = 'seek';
     this.target = null;
     this.spottedAt = 0;
@@ -29,6 +30,12 @@ export class Bot {
   update(dt, fighters, hooks) {
     const f = this.f;
     if (!f.alive) return;
+    if (f.downed) {
+      this.mover.update(dt, 0, 0, false, true, false, 1);
+      f.pos.copy(this.mover.pos);
+      if (f.char) { f.char.group.position.copy(f.pos); f.char.mixer.update(dt); }
+      return;
+    }
     this.thinkT -= dt; this.wallCd -= dt;
 
     // pick nearest visible enemy (re-check periodically)
@@ -38,7 +45,7 @@ export class Bot {
       const SIGHT = 150; // beyond this a bot can't spot anyone; skips pricey LOS rays
       const near = [];
       for (const e of fighters) {
-        if (e === f || !e.alive || e.team === f.team) continue;
+        if (e === f || !e.alive || e.downed || e.team === f.team) continue;
         const d = f.pos.distanceTo(e.pos);
         if (d < SIGHT) near.push([d, e]);
       }
@@ -57,6 +64,7 @@ export class Bot {
     const T = this.T;
     let wx = 0, wz = 0, sprint = false, jump = false;
 
+    if (this.target && this.target.downed) this.target = null;
     if (this.target && this.target.alive) {
       const e = this.target;
       tmp.set(e.pos.x - f.pos.x, 0, e.pos.z - f.pos.z);
@@ -119,6 +127,23 @@ export class Bot {
       wx = tmp2.x; wz = tmp2.z; sprint = true;
     }
 
+    // revive a downed teammate: path to them, then stand still to channel
+    this.reviving = false;
+    const dn = fighters.find(x => x !== f && x.team === f.team && x.downed && x.alive);
+    if (dn) {
+      const dd = f.pos.distanceTo(dn.pos);
+      if (dd > 2.0) {
+        tmp.set(dn.pos.x - f.pos.x, 0, dn.pos.z - f.pos.z).normalize();
+        wx = tmp.x; wz = tmp.z; sprint = true; jump = false;
+        this.yaw = Math.atan2(wx, wz);
+      } else {
+        wx = 0; wz = 0;
+        this.reviving = true;
+        this.yaw = Math.atan2(dn.pos.x - f.pos.x, dn.pos.z - f.pos.z);
+      }
+    }
+
+
     this.mover.update(dt, wx, wz, sprint, false, jump, 0.92);
     f.pos.copy(this.mover.pos);
     f.weapon.update(dt);
@@ -132,6 +157,7 @@ export class Bot {
       if (!this.mover.grounded) playAnim(ch, 'rifle_jump');
       else if (moving && sprint) playAnim(ch, 'run_unarmed');
       else if (moving) playAnim(ch, 'rifle_run');
+      else if (this.reviving) playAnim(ch, 'revive');
       else playAnim(ch, this.target ? 'rifle_aiming_idle' : 'breathing_idle');
       ch.mixer.update(dt);
     }
