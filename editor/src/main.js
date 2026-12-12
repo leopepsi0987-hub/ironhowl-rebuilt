@@ -1182,6 +1182,21 @@ function takeNearby(p,c,e,slot=null) {
   }
   playSound('buy',.35); if(packUIOpen())refreshPack();return true;
 }
+function layoutNearbyLoot(node) {
+  const width=node.offsetWidth, height=node.offsetHeight;
+  const obstacles=['btnFire','btnJump','btnCrouch','btnReload','btnWall','btnAds','btnSwap','brcar']
+    .map(id=>document.getElementById(id)?.getBoundingClientRect()).filter(r=>r?.width&&r?.height);
+  let best=Infinity, placement=[8,100];
+  // Choose an edge-adjacent column in the free space left by the user's HUD.
+  for(let right=8;right<=Math.max(8,innerWidth*.36);right+=16)for(let top=6;top+height<innerHeight-4;top+=9){
+    const left=innerWidth-right-width;
+    const overlap=obstacles.reduce((sum,r)=>sum+Math.max(0,Math.min(left+width+4,r.right)-Math.max(left-4,r.left))*Math.max(0,Math.min(top+height+4,r.bottom)-Math.max(top-4,r.top)),0);
+    const score=overlap*20+right*2+Math.abs(top+height/2-innerHeight/2);
+    if(score<best){best=score;placement=[right,top];}
+  }
+  node.style.right=placement[0]+'px';node.style.top=placement[1]+'px';
+}
+window.addEventListener('resize',()=>{const node=document.getElementById('nearloot');if(!node.hidden)layoutNearbyLoot(node);});
 function updateNearbyLoot() {
   const p=G.player;
   if(drivenCar || !p?.ammoPool || !p.alive || p.downed || G.state!=='live' || G.paused || packUIOpen()){hideLoot();return;}
@@ -1220,6 +1235,7 @@ function updateNearbyLoot() {
     },lootIcon(e)));
     if(max){const nav=document.createElement('div');nav.className='loot-nav';nav.append(button('‹',()=>{lootUI.page=Math.max(0,lootUI.page-1);updateNearbyLoot();}),button('›',()=>{lootUI.page=Math.min(max,lootUI.page+1);updateNearbyLoot();}));node.append(nav);}
   }
+  layoutNearbyLoot(node);
 }
 
 function curMode() { return MODES.find(md => md.id === G.sel.mode) || MODES[1]; }
