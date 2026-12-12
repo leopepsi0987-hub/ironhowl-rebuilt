@@ -8,6 +8,9 @@ import { A } from './assets.js';
 import { RULES, MAPS } from './config.js';
 import { makeVerdantCuller } from './verdant-scenery.js';
 import { bakeVerdantScenery } from './verdant-light.js';
+import { indexStaticCollider } from './verdant-collision.js';
+const legacyCollision = new URLSearchParams(location.search).has('test') && new URLSearchParams(location.search).has('legacyCollision');
+let castVerdantStatic = null;
 
 export const world = {
   scene: null, collision: null, walls: [],   // walls: {mesh, hp, ttl}
@@ -85,6 +88,7 @@ export function buildWorld(mapId = 'frostline') {
   col.traverse(o => { if (o.material) { o.material.side = THREE.DoubleSide; } });
   col.updateMatrixWorld(true);
   bvhify(col);
+  castVerdantStatic = mapId === 'verdant' && !legacyCollision ? indexStaticCollider(col) : null;
   scene.add(col);
   world.collision = col;
   world.scene = scene;
@@ -230,7 +234,7 @@ export function spawnClear(x, y, z) {
     tmpV.set(x, y + 0.9, z);
     ray.set(tmpV, tmpV2.set(dx, 0, dz));
     ray.far = 0.9;
-    if (ray.intersectObject(world.collision, true).length) return false;
+    if (tileHits().length) return false;
   }
   return true;
 }
@@ -258,19 +262,28 @@ export function brSpawnPoints(n) {
 }
 
 // ---- collision queries ----
+const closestFirst = (a, b) => a.distance - b.distance;
+function tileHits(includeWalls = false) {
+  if (!castVerdantStatic) {
+    if (includeWalls && world.walls.length) return ray.intersectObjects([world.collision, ...world.walls.map(w => w.mesh)], true);
+    return ray.intersectObject(world.collision, true);
+  }
+  const hits = castVerdantStatic(ray, []);
+  if (includeWalls && world.walls.length) return ray.intersectObjects(world.walls.map(w => w.mesh), true, hits);
+  return hits.sort(closestFirst);
+}
 export function groundAt(x, z, fromY = 50, maxDist = 200) {
   tmpV.set(x, fromY, z);
   ray.set(tmpV, DOWN);
   ray.far = maxDist;
-  const hits = ray.intersectObject(world.collision, true);
+  const hits = tileHits();
   return hits.length ? hits[0].point.y : null;
 }
 
 export function rayHit(origin, dir, far = 100) {
   ray.set(origin, dir);
   ray.far = far;
-  const targets = [world.collision, ...world.walls.map(w => w.mesh)];
-  const hits = ray.intersectObjects(targets, true);
+  const hits = tileHits(true);
   return hits.length ? hits[0] : null;
 }
 

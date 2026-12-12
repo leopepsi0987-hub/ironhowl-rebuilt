@@ -1482,17 +1482,18 @@ function frame(dt, doRender, rawDt) {
   // ---- bots ----
   if (G.state === 'live' || G.state === 'countdown') {
     G._botTick = (G._botTick || 0) + 1;
+    const verdant = world.mapId === 'verdant';
     let botPhase = 0;
     for (const b of G.bots) {
       botPhase++;
-      if (G.state !== 'live') { b.f.char && b.f.char.mixer.update(dt); continue; }
-      // far bots run their full update every fourth tick with the accumulated
-      // dt: mover raycasts were ~90% of the 29-bot tick cost. Bot-vs-bot
-      // fights beyond 80 m keep correct game-time pacing through the scaled
-      // dt, while anything near the player stays full-rate for combat feel.
+      if (G.state !== 'live') { if (b.f.char) b.advancePose(dt, {verdant}); continue; }
+      // Verdant spreads due target/LOS work across four phases. Movement and
+      // weapons still advance every simulation frame, regardless of camera.
       const far = b.f.alive && !b.f.downed && b.f.pos.distanceToSquared(G.player.pos) > 80 * 80;
-      if (far && (G._botTick + botPhase) % 4 !== 0) continue; // mixer advances with the scaled dt on the bot's own tick
-      b.update(far ? dt * 4 : dt, G.fighters, {
+      const phase = (G._botTick + botPhase) % 4;
+      if (!verdant && far && phase !== 0) continue;
+      b.update(!verdant && far ? dt * 4 : dt, G.fighters, {
+        verdant: verdant ? { far, think: phase === 0 } : null,
         sound: (name, volume, rate) => playBotSound(b.f, name, volume, rate),
         botShot: (botF, origin, dir) => {
           const hit = hitscan(botF, origin, dir, G.fighters);
@@ -1560,11 +1561,12 @@ const actorBounds = new THREE.Sphere(new THREE.Vector3(), 5);
 function cullVerdantActors() {
   camera.updateMatrixWorld();
   actorFrustum.setFromProjectionMatrix(actorPV.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-  // Culling the character group changes rendering only, not animation, hitboxes or AI.
+  // Cull visual pose work, not movement, combat, or capsule hitboxes.
   for (const bot of G.bots) if (bot.f.char) {
     actorBounds.center.copy(bot.f.pos);
     actorBounds.center.y += 1;
     bot.f.char.group.visible = actorFrustum.intersectsSphere(actorBounds);
+    if (bot.f.char.group.visible) bot.flushPose();
   }
 }
 

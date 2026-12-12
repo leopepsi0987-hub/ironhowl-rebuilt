@@ -33,14 +33,15 @@ export class Bot {
     if (f.downed) {
       this.mover.update(dt, 0, 0, false, true, false, 1);
       f.pos.copy(this.mover.pos);
-      if (f.char) { f.char.group.position.copy(f.pos); f.char.mixer.update(dt); }
+      if (f.char) { f.char.group.position.copy(f.pos); this.advancePose(dt, hooks); }
       return;
     }
+    const perf = hooks.verdant;
     this.thinkT -= dt; this.wallCd -= dt;
 
     // pick nearest visible enemy (re-check periodically)
-    if (this.thinkT <= 0) {
-      this.thinkT = 0.15 + Math.random() * 0.1;
+    if (this.thinkT <= 0 && (!perf || perf.think)) {
+      this.thinkT = perf ? (perf.far ? 0.65 + Math.random() * 0.2 : 0.20 + Math.random() * 0.1) : 0.15 + Math.random() * 0.1;
       let best = null, bestD = 1e9;
       const SIGHT = 150; // beyond this a bot can't spot anyone; skips pricey LOS rays
       const near = [];
@@ -159,8 +160,25 @@ export class Bot {
       else if (moving) playAnim(ch, 'rifle_run');
       else if (this.reviving) playAnim(ch, 'revive');
       else playAnim(ch, this.target ? 'rifle_aiming_idle' : (FEMALE_OPS.has(f.op) && A.clips.breathing_idle_f ? 'breathing_idle_f' : 'breathing_idle'));
-      ch.mixer.update(dt);
+      this.advancePose(dt, hooks);
     }
+  }
+
+  advancePose(dt, hooks) {
+    const ch = this.f.char;
+    if (!hooks.verdant) { ch.mixer.update(dt); return; }
+    if (ch.pendingPoseClip !== ch.current) {
+      ch.pendingPoseClip = ch.current;
+      ch.pendingPoseTime = 0;
+    }
+    ch.pendingPoseTime = (ch.pendingPoseTime || 0) + dt;
+  }
+
+  flushPose() {
+    const ch = this.f.char;
+    if (!ch?.pendingPoseTime) return;
+    ch.mixer.update(ch.pendingPoseTime);
+    ch.pendingPoseTime = 0;
   }
 
   shoot(hooks) {
