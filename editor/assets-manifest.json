@@ -110,6 +110,7 @@
   "models/garage-collision.glb": 315676,
   "models/bomb.glb": 44504,
   "models/weapons/axe.glb": 1185932,
-  "models/weapons/katana.glb": 113572
+  "models/weapons/katana.glb": 113572,
+  "audio/step.mp3": 1087
  }
 }

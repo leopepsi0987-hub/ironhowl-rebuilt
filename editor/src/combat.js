@@ -93,7 +93,7 @@ export function hitscan(shooter, origin, dir, fighters, maxDist = 250) {
     tmp.copy(origin).addScaledVector(dir, best.t);
     return { fighter: best.fighter, point: tmp.clone(), head: best.head, dist: best.t };
   }
-  if (wall) return { point: wall.point, dist: wallT };
+  if (wall) return { point: wall.point, dist: wallT, object: wall.object };
   return null;
 }
 

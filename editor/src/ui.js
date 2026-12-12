@@ -455,22 +455,25 @@ export const ui = {
     $('timer').textContent = `${m}:${String(s).padStart(2, '0')}`;
   },
 
-  crosshair(spreadPx, visible = true) {
+  crosshair(spreadPx, visible = true, onTarget = false) {
     const c = $('crosshair');
-    const gap = 6 + spreadPx, len = 7, th = 2;
-    c.innerHTML = visible ? `
-      <div class="l" style="left:${-gap - len}px;top:-1px;width:${len}px;height:${th}px"></div>
-      <div class="l" style="left:${gap}px;top:-1px;width:${len}px;height:${th}px"></div>
-      <div class="l" style="left:-1px;top:${-gap - len}px;width:${th}px;height:${len}px"></div>
-      <div class="l" style="left:-1px;top:${gap}px;width:${th}px;height:${len}px"></div>` : '';
+    c.style.display = visible ? 'block' : 'none';
+    c.classList.toggle('on-target', onTarget);
+    c.style.setProperty('--aim-size', `${Math.round(9 + Math.min(10, spreadPx))}px`);
   },
 
-  hitmarker(head) {
-    const h = $('hitmark');
-    h.className = head ? 'head' : '';
+  hitmarker(head, damage) {
+    const h = $('hitmark'), n = $('dmgnum');
+    h.className = n.className = head ? 'head' : '';
     h.style.opacity = 1;
     clearTimeout(this._hm);
     this._hm = setTimeout(() => { h.style.opacity = 0; }, 90);
+    if (Number.isFinite(damage)) {
+      n.textContent = Math.round(damage);
+      n.style.opacity = 1;
+      clearTimeout(this._dn);
+      this._dn = setTimeout(() => { n.style.opacity = 0; }, 410);
+    }
   },
 
   damageFlash() {

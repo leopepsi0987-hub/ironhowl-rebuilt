@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { loadAll, loadLobby, ensureKeys, isLoaded, matchList, A, audioUnlock, playSound, musicStart, musicStop, musicSet, WEAPON_IDS , setSfxVolume } from './assets.js';
 import { makeItems, throwNade, updateItems, useMedkit, cycleNade, NADE_INFO, NADE_KINDS } from './items.js';
-import { buildWorld, cullFriendScenery, cullVerdantScenery, world, deployWall, previewWall, clearWallPreview, updateWalls, zoneStart, zoneReset, updateZone, inZone, groundAt, rayHit, brSpawnPoints, placeCars, spawnClear } from './world.js';
+import { buildWorld, cullFriendScenery, cullVerdantScenery, world, deployWall, previewWall, clearWallPreview, damageWall, updateWalls, zoneStart, zoneReset, updateZone, inZone, groundAt, rayHit, brSpawnPoints, placeCars, spawnClear } from './world.js';
 import { makeCharacter, playAnim, Mover } from './actors.js';
 import { Weapon, hitscan, applySpread, Effects } from './combat.js';
 import { Bot } from './bots.js';
@@ -378,6 +378,8 @@ function startRound() {
   G.countT = (mode.br || mode.hangout) ? 3 : RULES.buySeconds;
   G.roundT = (mode.br || mode.hangout || !mode.red) ? 5999 : RULES.roundSeconds; // no enemies = open sandbox round
   G.player.wallCd = 0;
+  G.onTarget = false; G.aimProbeT = 0;
+  ui.zoneTint(false);
   setViewModel(G.player.weapon.id);
   playSound('spawn', 0.5);
   if (mode.br) ui.banner('LAST HOWL', '29 others. One survivor.', 2500);
@@ -420,6 +422,7 @@ function backToMenu() {
   applyRenderScale(false);
   resetTouchModes();
   G.paused = false;
+  ui.zoneTint(false);
   const pm = document.getElementById('pausemenu'); if (pm) pm.style.display = 'none';
   G.state = 'menu';
   ui.showHud(false);
@@ -456,10 +459,13 @@ function brEnd(won, place) {
 function aliveCount(team) { return G.fighters.filter(f => f.team === team && f.alive).length; }
 
 // ---------- damage ----------
-function damageFighter(victim, amount, killer, head) {
+function damageFighter(victim, amount, killer, head, source = 'combat') {
   if (!victim.alive || victim.downed || G.state !== 'live') return;
   victim.hp -= amount;
-  if (victim.isPlayer) { ui.damageFlash(); playSound(Math.random() < 0.5 ? 'hurt' : 'hurt2', 0.4); if (victim.hp > 0) victim._hitT = 0.4; }
+  if (victim.isPlayer) {
+    if (source !== 'storm') { ui.damageFlash(); if (victim.hp > 0) victim._hitT = 0.24; }
+    playSound(Math.random() < 0.5 ? 'hurt' : 'hurt2', source === 'storm' ? 0.38 : 0.72);
+  }
   if (victim.hp <= 0) {
     victim.hp = 0;
     // knockdown (from the original): lethal damage drops you to a downed,
@@ -484,7 +490,13 @@ function finishDeath(victim, killer, head) {
   ui.killfeed(killer.name, killer.team, victim.name, victim.team, head);
   if (killer.isPlayer) { playSound('kill', 0.6); G.playerKills = (G.playerKills || 0) + 1; }
   if (victim.isPlayer) { playSound('death', 0.6); ui.banner('ELIMINATED', 'watching your teammate', 0); }
-  if (victim.char) playAnim(victim.char, victim._wasDowned ? 'prone_death' : (Math.random() < 0.5 ? 'death_back' : 'rifle_death'), 0.1, true);
+  if (victim.char) {
+    const clip = victim._wasDowned ? 'prone_death' : (Math.random() < 0.5 ? 'death_back' : 'rifle_death');
+    victim.char.pendingPoseTime = 0;
+    playAnim(victim.char, clip, 0.10, true);
+    victim.deathRemaining = (victim.char.actions[clip]?.getClip().duration || 0.85) + 0.10;
+  }
+  if (victim.isPlayer) ui.zoneTint(false);
   victim._wasDowned = false;
   // check round end
   if (curMode().br) {
@@ -754,7 +766,8 @@ function playerShoot() {
     p.char.actions[p._meleeClip]?.reset();
     if (p.char.current === p._meleeClip) p.char.current = null;
     const hit = hitscan(p, shotOrigin.copy(p.pos).addScaledVector(THREE.Object3D.DEFAULT_UP, p.height * .64), shotDir.set(-Math.sin(p.yaw), 0, -Math.cos(p.yaw)), G.fighters, 2.4);
-    if (hit?.fighter) { damageFighter(hit.fighter, damageAt(w.id, hit.dist, hit.head), p, hit.head); ui.hitmarker(hit.head); playSound('hit', .45); }
+    if (hit?.fighter) { const dmg = damageAt(w.id, hit.dist, hit.head); damageFighter(hit.fighter, dmg, p, hit.head); ui.hitmarker(hit.head, dmg); playSound('hit', .45); }
+    else if (hit?.object) damageWall(hit.object, damageAt(w.id, hit.dist, false));
     playSound(w.def.sound, .5);
     w.onShot();
     return;
@@ -794,9 +807,9 @@ function playerShoot() {
     if (hit && hit.fighter) {
       const dmg = damageAt(w.id, hit.dist, hit.head);
       damageFighter(hit.fighter, dmg, p, hit.head);
-      ui.hitmarker(hit.head);
+      ui.hitmarker(hit.head, dmg);
       playSound('hit', 0.45);
-    }
+    } else if (hit?.object) damageWall(hit.object, damageAt(w.id, hit.dist, false));
   }
   playSound(def.sound, 0.5);
   vmKick = 1;
@@ -1258,6 +1271,7 @@ function frame(dt, doRender, rawDt) {
       if (hit) desired.copy(eye).addScaledVector(dir, Math.max(0.35, hit.distance - 0.3));
       camera.position.copy(desired);
     } else if (alive) {
+      if (p.weapon.def.zoom <= 1) { input.ads = false; document.getElementById('btnAds')?.classList.remove('on'); }
       // look
       const [dx, dy] = consumeLook(lookSensBase * G.sens * (input.ads ? G.adsSens : 1));
       p.yaw -= dx; p.pitch = THREE.MathUtils.clamp(p.pitch - dy * (G.invertY ? -1 : 1), -1.45, 1.45);
@@ -1269,7 +1283,15 @@ function frame(dt, doRender, rawDt) {
       const wx = input.move.x * cos - forward * sin;
       const wz = -input.move.x * sin - forward * cos;
       const speedMul = input.ads ? MOVE.adsMul : 1;
-      p.mover.update(dt, wx, wz, (input.sprint || input.autoRun) && !input.ads, input.crouch, input.jumpPressed, speedMul);
+      const canSprintArmed = p.weapon.id === 'fists' || p.weapon.id === 'axe';
+      const sprinting = (input.sprint || input.autoRun) && canSprintArmed && !input.ads && !input.fire && (p._firingT || 0) <= 0;
+      const beforeX = p.mover.pos.x, beforeZ = p.mover.pos.z;
+      p.mover.update(dt, wx, wz, sprinting, input.crouch, input.jumpPressed, speedMul);
+      if (p.mover.grounded && !curMode().hangout) {
+        p.stepDistance = (p.stepDistance || 0) + Math.hypot(p.mover.pos.x - beforeX, p.mover.pos.z - beforeZ);
+        const stride = input.crouch ? 1.35 : sprinting ? 1.65 : 1.55;
+        if (p.stepDistance >= stride) { p.stepDistance %= stride; playSound('step', input.crouch ? .19 : .35, p._stepPitch ? .95 : 1.07); p._stepPitch = !p._stepPitch; }
+      } else p.stepDistance = 0;
       p.pos.copy(p.mover.pos);
       p.height = p.mover.heightNow();
       p.weapon.update(dt);
@@ -1342,14 +1364,13 @@ function frame(dt, doRender, rawDt) {
       if (input.pausePressed) { input.pausePressed = false; togglePause(true); }
       if (input.settingsPressed) { input.settingsPressed = false; togglePause(true); if (G.settingsHook) G.settingsHook(); }
 
-      // zone damage
+      // Storm damage never takes the player's movement pose.
+      const outsideStorm = G.state === 'live' && world.zone.active && !inZone(p.pos);
+      ui.zoneTint(outsideStorm);
       G.zoneTick -= dt;
       if (G.zoneTick <= 0) {
         G.zoneTick = 0.5;
-        if (!inZone(p.pos) && world.zone.dps > 0) {
-          damageFighter(p, world.zone.dps * 0.5, { name: 'THE STORM', team: 'red' }, false);
-          ui.zoneTint(true);
-        } else ui.zoneTint(false);
+        if (outsideStorm && world.zone.dps > 0) damageFighter(p, world.zone.dps * 0.5, { name: 'THE STORM', team: 'red' }, false, 'storm');
       }
 
       // re-apply the control layout once the touch layer is actually visible
@@ -1361,7 +1382,7 @@ function frame(dt, doRender, rawDt) {
         p.char.group.rotation.y = p.yaw + Math.PI;
         const hSpeed = Math.hypot(p.mover.vel.x, p.mover.vel.z);
         const un = curMode().hangout || (p.weapon && p.weapon.id === 'fists');
-        const pistol = p.weapon && p.weapon.id === 'deagle';
+        const pistol = p.weapon && p.weapon.def.cls === 'Pistol';
         if (p._hitT > 0) p._hitT -= dt;
         if (p._firingT > 0) p._firingT -= dt;
         if (p._meleeT > 0) p._meleeT -= dt;
@@ -1381,23 +1402,24 @@ function frame(dt, doRender, rawDt) {
         else { if ((p._minVy || 0) < -10) { p._landT = 0.5; playAnim(p.char, 'hard_landing', 0.08, true); } p._minVy = 0; }
         let an = null;
         if (!p.alive) { /* death anim handled in damageFighter */ }
-        else if (p._hitT > 0) { playAnim(p.char, (un && A.clips.hit_face_unarmed) ? 'hit_face_unarmed' : 'hit_reaction', 0.08, true); }
+        else if (p._hitT > 0 && hSpeed <= 1) { playAnim(p.char, (un && A.clips.hit_face_unarmed) ? 'hit_face_unarmed' : 'hit_reaction', 0.08, true); }
         else if (p._landT > 0) { /* hard_landing one-shot already playing */ }
         else if (p._reviving) an = 'revive';
         else if (p._throwT > 0) playAnim(p.char, 'toss_grenade', .10, true);
         else if (p.weapon.melee && p._meleeT > 0) playAnim(p.char, p._meleeClip || 'melee_attack', .10, true);
         else if (!un && p.weapon.melee && p.mover.grounded && hSpeed <= 1 && !p.mover.crouched) an = 'melee_idle';
         else if (!p.mover.grounded) an = (p.mover.vel.y < -8 && !un) ? 'freefall' : (un ? 'jump_unarmed' : (pistol ? 'pistol_jump' : 'rifle_jump'));
-        else if (!un && p.weapon.reloading > 0) an = 'reloading';
+        else if (!un && p.weapon.reloading > 0 && hSpeed <= 1) an = 'reloading';
         else if (p.mover.crouched) an = hSpeed > 1 ? (un ? 'walk_unarmed' : 'crouch_walk') : (un ? 'crouch_idle_unarmed' : 'crouch_idle');
         else if (hSpeed > 1) {
           if (un) an = (input.move.y < 0 && Math.abs(input.move.y) >= Math.abs(input.move.x)) ? 'run_backward_unarmed'
             : (input.move.x !== 0 && Math.abs(input.move.x) > Math.abs(input.move.y) && A.clips.strafe_left_unarmed) ? (input.move.x < 0 ? 'strafe_left_unarmed' : 'strafe_right_unarmed')
-            : 'run_unarmed';
-          else if (p._firingT > 0) an = 'firing_rifle_walking';
-          else if (input.move.y < 0 && Math.abs(input.move.y) >= Math.abs(input.move.x)) an = (input.sprint && !input.ads) ? 'run_backwards' : 'walking_backwards';
+            : (sprinting ? 'run_unarmed' : 'walk_unarmed');
+          else if (p.weapon.id === 'axe' && sprinting) an = 'run_unarmed';
+          else if (!pistol && (p._firingT > 0 || input.fire) && A.clips.firing_rifle_walking) an = 'firing_rifle_walking';
+          else if (input.move.y < 0 && Math.abs(input.move.y) >= Math.abs(input.move.x)) an = sprinting ? 'run_backwards' : 'walking_backwards';
           else if (input.move.x !== 0 && Math.abs(input.move.x) > Math.abs(input.move.y)) an = input.move.x < 0 ? 'strafe_left' : 'strafe_right';
-          else an = (input.sprint && !input.ads) ? 'run_unarmed' : (pistol ? 'pistol_walk' : (input.ads ? 'walk_forward_rifle' : 'rifle_run'));
+          else an = pistol ? 'pistol_walk' : 'walk_forward_rifle';
         }
         else if (!un && p._firingT > 0) an = 'firing_rifle';
         else if (p._turnT > 0) playAnim(p.char, p._turnDir > 0 ? 'turn_left' : 'turning_right_45_degrees', .12, true);
@@ -1467,7 +1489,14 @@ function frame(dt, doRender, rawDt) {
         viewModel.rotation.set(vmKick * 0.09, Math.PI, 0);
       }
       const hg = curMode().hangout;
-      ui.crosshair(hg ? 0 : p.weapon.def.spread * 2200 * (input.ads ? 0.4 : 1) + p.weapon.recoil * 26, hg ? false : (!input.ads || p.weapon.def.zoom < 2));
+      G.aimProbeT = (G.aimProbeT || 0) - dt;
+      if (G.aimProbeT <= 0) {
+        G.aimProbeT = 0.085;
+        const target = G.fighters.some(f => f.alive && f.team !== p.team);
+        camera.getWorldPosition(shotOrigin); camera.getWorldDirection(shotDir);
+        G.onTarget = !hg && target && !!hitscan(p, shotOrigin, shotDir, G.fighters, 200)?.fighter;
+      }
+      ui.crosshair(p.weapon.def.spread * 420 * (input.ads ? 0.4 : 1) + p.weapon.recoil * 7, !hg && (!input.ads || p.weapon.def.zoom < 2), G.onTarget);
     } else {
       consumeLook(1);
       // spectate teammate
@@ -1503,10 +1532,18 @@ function frame(dt, doRender, rawDt) {
             // in BR, bot-vs-bot damage is damped so fights breathe
             const damp = curMode().br && !hit.fighter.isPlayer ? 0.55 : 1;
             damageFighter(hit.fighter, damageAt(botF.weapon.id, hit.dist, hit.head) * damp, botF, hit.head);
-          }
+          } else if (hit?.object) damageWall(hit.object, damageAt(botF.weapon.id, hit.dist, false));
         },
       });
     }
+  }
+
+  // Death continues even after the fighter leaves the AI loop or ends the round.
+  for (const f of G.fighters) if (f.deathRemaining > 0 && f.char) {
+    f.deathRemaining -= dt;
+    if (f.char.group.visible || world.mapId !== 'verdant' || f.isPlayer) f.char.mixer.update(dt);
+    else f.char.pendingPoseTime = (f.char.pendingPoseTime || 0) + dt;
+    if (f.deathRemaining <= 0 && curMode().br) f.char.group.removeFromParent();
   }
 
   // ---- world systems ----

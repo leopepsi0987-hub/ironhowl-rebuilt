@@ -66,6 +66,7 @@ function setupTouch() {
   const knob = document.getElementById('joyknob');
   let joyId = null, joyCX = 0, joyCY = 0;
   let lookId = null, lookLX = 0, lookLY = 0;
+  let fireId = null, fireLX = 0, fireLY = 0;
   const JOY_R = 55;
 
   const isBtn = (t) => t.closest && t.closest('.tbtn');
@@ -97,6 +98,10 @@ function setupTouch() {
         knob.style.left = (34 + dx) + 'px'; knob.style.top = (34 + dy) + 'px';
         input.move.x = dx / JOY_R; input.move.y = -dy / JOY_R;
         input.sprint = d > JOY_R * 0.92;
+      } else if (t.identifier === fireId && input.fire) {
+        input.lookDX += (t.clientX - fireLX) * 2.4;
+        input.lookDY += (t.clientY - fireLY) * 2.4;
+        fireLX = t.clientX; fireLY = t.clientY;
       } else if (t.identifier === lookId) {
         input.lookDX += (t.clientX - lookLX) * 2.4;
         input.lookDY += (t.clientY - lookLY) * 2.4;
@@ -109,6 +114,7 @@ function setupTouch() {
     for (const t of e.changedTouches) {
       if (t.identifier === joyId) { joyId = null; knob.style.left = '34px'; knob.style.top = '34px'; input.move.x = 0; input.move.y = 0; input.sprint = false; }
       if (t.identifier === lookId) lookId = null;
+      if (t.identifier === fireId) { fireId = null; input.fire = false; }
     }
   };
   window.addEventListener('touchend', endTouch);
@@ -116,11 +122,16 @@ function setupTouch() {
 
   const bind = (id, down, up) => {
     const el = document.getElementById(id);
-    el.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); el.classList.add('on'); down(); }, { passive: false });
+    el.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); el.classList.add('on'); down(e); }, { passive: false });
     const u = (e) => { el.classList.remove('on'); up && up(); };
     el.addEventListener('touchend', u); el.addEventListener('touchcancel', u);
   };
-  bind('btnFire', () => { if (document.getElementById('touch').classList.contains('wall-mode')) input.placeWallPressed = true; else input.fire = true; }, () => { input.fire = false; });
+  bind('btnFire', e => {
+    if (document.getElementById('touch').classList.contains('wall-mode')) { input.placeWallPressed = true; return; }
+    const t = e.changedTouches[0];
+    fireId = t.identifier; fireLX = t.clientX; fireLY = t.clientY;
+    input.fire = true;
+  });
   bind('btnAds', () => { input.ads = !input.ads; if (!input.ads) document.getElementById('btnAds').classList.remove('on'); });
   bind('btnJump', () => { input.jumpPressed = true; });
   bind('btnCrouch', () => { input.autoRun = false; input.crouch = !input.crouch; if (!input.crouch) document.getElementById('btnCrouch').classList.remove('on'); });

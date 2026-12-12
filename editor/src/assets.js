@@ -6,7 +6,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 // ---- asset registry ----
 export const WEAPON_IDS = ['ak47','m4a1','scar','mp40','ump','m1014','spas12','awm','kar98k','m249','deagle','knife','axe'];
-const SOUND_IDS = ['rifle','carbine','smg','mg','shotgun','sniper','pistol','deagle','knife','dryfire','reload','pump','kill','death','hurt','hurt2','jump','land','spawn','victory','buy','hit','click','medkit','equip','select'];
+const SOUND_IDS = ['rifle','carbine','smg','mg','shotgun','sniper','pistol','deagle','knife','dryfire','reload','pump','kill','death','hurt','hurt2','jump','land','step','spawn','victory','buy','hit','click','medkit','equip','select'];
 const CAR_IDS = ['corvette','gtr','monster','truck70'];
 const DEFS = {
   map:       { url: 'models/ice4v4.glb', kind: 'gltf' },
@@ -264,7 +264,7 @@ async function registerKey(key, buf) {
     refreshClips();
   } else if (d.kind === 'sound') {
     A.sounds[d.snd] = buf;
-    if (ctx) ctx.decodeAudioData(buf.slice(0), (ab) => { buffers[d.snd] = ab; });
+    if (ctx) decodeSfx(d.snd, buf);
   } else if (d.kind === 'music') {
     A.music = buf;
     if (ctx) ctx.decodeAudioData(buf.slice(0), (ab) => { buffers.__music = ab; });
@@ -340,7 +340,7 @@ export async function loadLobby(onProgress, renderer, sel) {
 
 // ---- test-only lite manifest (full quality, fewer assets) for headless captures ----
 const LITE_KEYS = ['map', 'collision', 'wall', 'anims', 'animsx', 'idlef', 'body', 'ember', 'onyx', 'vireo', 'pet_carrot', 'ak47', 'm4a1', 'deagle',
-  'snd_rifle', 'snd_carbine', 'snd_pistol', 'snd_kill', 'snd_death', 'snd_hurt', 'snd_jump', 'snd_land', 'snd_spawn', 'snd_dryfire', 'snd_reload', 'snd_hit', 'snd_click'];
+  'snd_rifle', 'snd_carbine', 'snd_pistol', 'snd_kill', 'snd_death', 'snd_hurt', 'snd_hurt2', 'snd_step', 'snd_jump', 'snd_land', 'snd_spawn', 'snd_dryfire', 'snd_reload', 'snd_hit', 'snd_click'];
 export async function loadAll(onProgress, renderer, sequential = false, lite = false) {
   R = renderer || R;
   const keys = lite ? LITE_KEYS : Object.keys(DEFS);
@@ -357,14 +357,18 @@ export async function loadAll(onProgress, renderer, sequential = false, lite = f
 let ctx = null;
 const buffers = {};
 let decodingMusic = false;
+const decodingSfx = new Set();
+function decodeSfx(key, buf) {
+  if (!buf || buffers[key] || decodingSfx.has(key)) return;
+  decodingSfx.add(key);
+  ctx.decodeAudioData(buf.slice(0), ab => { buffers[key] = ab; decodingSfx.delete(key); }, () => decodingSfx.delete(key));
+}
 export function audioUnlock() {
   if (!ctx) {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
   }
   if (ctx.state === 'suspended') ctx.resume();
-  for (const [k, buf] of Object.entries(A.sounds)) {
-    if (buf && !buffers[k]) ctx.decodeAudioData(buf.slice(0), (ab) => { buffers[k] = ab; });
-  }
+  for (const [k, buf] of Object.entries(A.sounds)) decodeSfx(k, buf);
   // music often isn't downloaded yet on the first tap (slow connections), so retry
   // the decode on every gesture until it lands - otherwise it never plays
   if (A.music && !buffers.__music && !decodingMusic) {
@@ -372,10 +376,11 @@ export function audioUnlock() {
     ctx.decodeAudioData(A.music.slice(0), (ab) => { buffers.__music = ab; decodingMusic = false; if (wantMusic) musicStart(); }, () => { decodingMusic = false; });
   }
 }
+const audioTest = new URLSearchParams(location.search).has('test');
 let sfxVol = 1;
 export function setSfxVolume(v) { sfxVol = Math.max(0, Math.min(1, v)); }
 export function playSound(name, vol = 1, rate = 1) {
-  if (typeof window !== 'undefined') { const l = window.__sndLog = window.__sndLog || []; l.push(name); if (l.length > 120) l.shift(); }
+  if (audioTest) { const l = window.__sndLog = window.__sndLog || []; l.push(name); if (l.length > 120) l.shift(); }
   if (!ctx || !buffers[name]) return;
   const src = ctx.createBufferSource();
   src.buffer = buffers[name];

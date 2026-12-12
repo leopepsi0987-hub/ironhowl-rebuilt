@@ -9,7 +9,7 @@ export const MOVE = {
 
 export const RULES = {
   hp: 200, roundsToWin: 4, roundSeconds: 90, buySeconds: 8,   // Free Fire clash-squad rules: first to 4
-  wallLifetime: 22, wallCooldown: 14, wallHp: 500,
+  wallLifetime: 60, wallCooldown: 14, wallHp: 300,
   zone: [ // gentler than the original's 40 dps melt
     { delay: 25, shrink: 12, dps: 6 },
     { delay: 12, shrink: 10, dps: 12 },
@@ -50,14 +50,14 @@ export const WEAPONS = {
   ak47:   { name: 'VYPR-7',        cls: 'Assault', mode: 'auto',   interval: 0.100, cycle: 0,    shots: 1, spread: 0.010, recoil: 1.15, zoom: 1.4, mag: 30, reload: 2.1, sound: 'rifle' },
   m4a1:   { name: 'CARBINE-9',     cls: 'Assault', mode: 'auto',   interval: 0.075, cycle: 0,    shots: 1, spread: 0.007, recoil: 0.85, zoom: 1.4, mag: 30, reload: 2.0, sound: 'carbine' },
   scar:   { name: 'RAVEN AR',      cls: 'Assault', mode: 'burst',  interval: 0.060, cycle: 0.30, shots: 3, spread: 0.008, recoil: 1.0,  zoom: 1.4, mag: 30, reload: 2.0, sound: 'rifle' },
-  mp40:   { name: 'SPITTER',       cls: 'SMG',     mode: 'auto',   interval: 0.055, cycle: 0,    shots: 1, spread: 0.016, recoil: 0.7,  zoom: 1.25, mag: 40, reload: 1.8, sound: 'smg' },
+  mp40:   { name: 'SPITTER',       cls: 'SMG',     mode: 'auto',   interval: 0.055, cycle: 0,    shots: 1, spread: 0.016, recoil: 0.7,  zoom: 1, mag: 40, reload: 1.8, sound: 'smg' },
   ump:    { name: 'HUSK SMG',      cls: 'SMG',     mode: 'auto',   interval: 0.070, cycle: 0,    shots: 1, spread: 0.013, recoil: 0.65, zoom: 1.25, mag: 30, reload: 1.8, sound: 'smg' },
-  m1014:  { name: 'BREACHER',      cls: 'Shotgun', mode: 'single', interval: 0,     cycle: 0.30, shots: 6, spread: 0.042, recoil: 1.6,  zoom: 1.1, mag: 7,  reload: 2.4, sound: 'shotgun' },
-  spas12: { name: 'SCATTERGUN 12', cls: 'Shotgun', mode: 'pump',   interval: 0,     cycle: 0.85, shots: 6, spread: 0.050, recoil: 2.0,  zoom: 1.1, mag: 6,  reload: 2.6, sound: 'shotgun' },
+  m1014:  { name: 'BREACHER',      cls: 'Shotgun', mode: 'single', interval: 0,     cycle: 0.30, shots: 6, spread: 0.042, recoil: 1.6,  zoom: 1, mag: 7,  reload: 2.4, sound: 'shotgun' },
+  spas12: { name: 'SCATTERGUN 12', cls: 'Shotgun', mode: 'pump',   interval: 0,     cycle: 0.85, shots: 6, spread: 0.050, recoil: 2.0,  zoom: 1, mag: 6,  reload: 2.6, sound: 'shotgun' },
   awm:    { name: 'LONGFANG',      cls: 'Sniper',  mode: 'bolt',   interval: 0,     cycle: 1.55, shots: 1, spread: 0.0005, recoil: 2.4, zoom: 6.5, mag: 5,  reload: 2.8, sound: 'sniper' },
   kar98k: { name: 'IRONSIGHT B',   cls: 'Sniper',  mode: 'bolt',   interval: 0,     cycle: 1.25, shots: 1, spread: 0.001, recoil: 2.1,  zoom: 5.2, mag: 5,  reload: 2.6, sound: 'sniper' },
   m249:   { name: 'MAULER LMG',    cls: 'Heavy',   mode: 'auto',   interval: 0.080, cycle: 0,    shots: 1, spread: 0.019, recoil: 1.05, zoom: 1.2, mag: 100, reload: 3.4, sound: 'mg' },
-  deagle: { name: 'HANDCANNON .50',cls: 'Pistol',  mode: 'single', interval: 0,     cycle: 0.42, shots: 1, spread: 0.002, recoil: 1.7,  zoom: 1.5, mag: 7,  reload: 1.7, sound: 'deagle' },
+  deagle: { name: 'HANDCANNON .50',cls: 'Pistol',  mode: 'single', interval: 0,     cycle: 0.42, shots: 1, spread: 0.002, recoil: 1.7,  zoom: 1, mag: 7,  reload: 1.7, sound: 'deagle' },
   axe:    { name: 'WAR AXE',       cls: 'Melee',   mode: 'melee', interval: 0,     cycle: 0.65, shots: 1, spread: 0, recoil: 0.45, zoom: 1, mag: 0, reload: 0, sound: 'knife' },
   knife:  { name: 'COMBAT KNIFE',  cls: 'Melee',   mode: 'melee',  interval: 0,     cycle: 0.45, shots: 1, spread: 0,     recoil: 0.3,  zoom: 1,   mag: 0,  reload: 0,   sound: 'knife' },
   fists:  { name: 'FISTS',         cls: 'Melee',   mode: 'melee',  interval: 0,     cycle: 0.45, shots: 1, spread: 0,     recoil: 0.3,  zoom: 1,   mag: 0,  reload: 0,   sound: 'knife' },

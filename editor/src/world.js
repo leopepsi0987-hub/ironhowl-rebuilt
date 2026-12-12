@@ -333,15 +333,27 @@ export function deployWall(pos, yaw) {
   const mesh = A.gltf.wall.scene.clone(true);
   setWallPose(mesh, pos, yaw, wallPoint(pos, yaw));
   world.scene.add(mesh);
-  world.walls.push({ mesh, ttl: RULES.wallLifetime });
+  mesh.updateMatrixWorld(true);
+  world.walls.push({ mesh, ttl: RULES.wallLifetime, hp: RULES.wallHp });
   return mesh;
+}
+
+export function damageWall(object, damage) {
+  let root = object;
+  while (root && root.parent !== world.scene) root = root.parent;
+  const n = world.walls.findIndex(w => w.mesh === root);
+  if (n < 0) return false;
+  const w = world.walls[n];
+  w.hp -= damage;
+  if (w.hp <= 0) { world.scene.remove(w.mesh); world.walls.splice(n, 1); }
+  return true;
 }
 
 export function updateWalls(dt) {
   for (let i = world.walls.length - 1; i >= 0; i--) {
     const w = world.walls[i];
     w.ttl -= dt;
-    if (w.ttl < 2) w.mesh.position.y -= dt * 1.2;
+    if (w.ttl < 2 && w.ttl > 0) { w.mesh.position.y -= dt * 1.2; w.mesh.updateMatrixWorld(true); }
     if (w.ttl <= 0) { world.scene.remove(w.mesh); world.walls.splice(i, 1); }
   }
 }
