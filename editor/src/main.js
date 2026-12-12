@@ -1178,14 +1178,16 @@ const lookSensBase = 0.0023;
 
 function loop() {
   requestAnimationFrame(loop);
-  const dt = Math.min(clock.getDelta(), 0.05);
-  frame(dt, true);
+  const raw = clock.getDelta();
+  frame(Math.min(raw, 0.05), true, raw);
 }
 
 let fpsAcc = 0, fpsT = 0;
 const fpsEl = () => document.getElementById('fps');
-function frame(dt, doRender) {
-  fpsAcc++; fpsT += dt;
+function frame(dt, doRender, rawDt) {
+  // the counter uses real elapsed time, not the 50 ms sim cap, so a slow
+  // frame rate reads as the true FPS instead of a floored 20
+  fpsAcc++; fpsT += (rawDt ?? dt);
   if (fpsT >= 0.5) { const f = fpsEl(); if (f) { f.textContent = Math.round(fpsAcc / fpsT) + ' FPS'; f.style.display = G.showFps ? 'block' : 'none'; } fpsAcc = 0; fpsT = 0; }
   const p = G.player;
 
@@ -1460,9 +1462,18 @@ function frame(dt, doRender) {
 
   // ---- bots ----
   if (G.state === 'live' || G.state === 'countdown') {
+    G._botTick = (G._botTick || 0) + 1;
+    let botPhase = 0;
     for (const b of G.bots) {
+      botPhase++;
       if (G.state !== 'live') { b.f.char && b.f.char.mixer.update(dt); continue; }
-      b.update(dt, G.fighters, {
+      // far bots run their full update every fourth tick with the accumulated
+      // dt: mover raycasts were ~90% of the 29-bot tick cost. Bot-vs-bot
+      // fights beyond 80 m keep correct game-time pacing through the scaled
+      // dt, while anything near the player stays full-rate for combat feel.
+      const far = b.f.alive && !b.f.downed && b.f.pos.distanceToSquared(G.player.pos) > 80 * 80;
+      if (far && (G._botTick + botPhase) % 4 !== 0) continue; // mixer advances with the scaled dt on the bot's own tick
+      b.update(far ? dt * 4 : dt, G.fighters, {
         botShot: (botF, origin, dir) => {
           const hit = hitscan(botF, origin, dir, G.fighters);
           const end = hit ? hit.point : origin.clone().addScaledVector(dir, 120);
