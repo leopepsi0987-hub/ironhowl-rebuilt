@@ -35,7 +35,8 @@ export function tickQueue(q, dt, input, look, camera) {
 export function makeDrop(player, planeSource) {
   const route=player.pos.clone();
   const plane=planeSource.clone(true);flattenVerdantProp(plane);plane.position.set(route.x,156,route.z-220);world.scene.add(plane);
-  return {route,plane,propellers:plane.children.flatMap(n=>n.children).filter(n=>n.name.includes('propeller')),planeT:0,airT:0,phase:'plane',yaw:0,pitch:0};
+  const gear=[];player.char.group.traverse(o=>{if(o.userData.handWeapon&&o.visible){gear.push(o);o.visible=false;}});
+  return {route,plane,gear,propellers:plane.children.flatMap(n=>n.children).filter(n=>n.name.includes('propeller')),planeT:0,airT:0,phase:'plane',yaw:0,pitch:0};
 }
 export function tickDrop(drop,p,dt,input,look,camera) {
   const {route,plane}=drop;
@@ -62,6 +63,7 @@ export function tickDrop(drop,p,dt,input,look,camera) {
   camera.rotation.set(drop.pitch,drop.yaw,0,'YXZ');camera.position.copy(p.pos).add(v(.55,1.5,3.6).applyQuaternion(camera.quaternion));
   if(ground!==null&&p.pos.y<=ground+.45){
     p.pos.y=ground;p.mover.pos.copy(p.pos);p.mover.lastSafe.copy(p.pos);p.mover.vel.set(0,0,0);p.mover.grounded=true;p.yaw=drop.yaw;p.pitch=0;
+    for(const o of drop.gear)o.visible=true;
     p._landT=.52;playAnim(p.char,'hard_landing',.08,true);plane.removeFromParent();return true;
   }
   return false;

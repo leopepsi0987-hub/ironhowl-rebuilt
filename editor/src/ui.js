@@ -455,10 +455,11 @@ export const ui = {
     $('timer').textContent = `${m}:${String(s).padStart(2, '0')}`;
   },
 
-  crosshair(spreadPx, visible = true, onTarget = false) {
+  crosshair(spreadPx, visible = true, onTarget = false, target = null) {
     const c = $('crosshair');
     c.style.display = visible ? 'block' : 'none';
     c.classList.toggle('on-target', onTarget);
+    c.style.left=target?`${50+target[0]*50}%`:'';c.style.top=target?`${50-target[1]*50}%`:'';
     c.style.setProperty('--aim-size', `${Math.round(9 + Math.min(10, spreadPx))}px`);
   },
 

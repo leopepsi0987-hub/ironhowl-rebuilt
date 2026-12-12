@@ -6,7 +6,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 // ---- asset registry ----
 export const WEAPON_IDS = ['ak47','m4a1','scar','mp40','ump','m1014','spas12','awm','kar98k','m249','deagle','knife','axe'];
-const SOUND_IDS = ['rifle','carbine','smg','mg','shotgun','sniper','pistol','deagle','knife','dryfire','reload','pump','kill','death','hurt','hurt2','jump','land','step','spawn','victory','buy','hit','click','medkit','equip','select'];
+const SOUND_IDS = ['rifle','carbine','smg','mg','shotgun','sniper','pistol','deagle','knife','dryfire','reload','pump','kill','death','hurt','hurt2','jump','land','step','step_hard','br_wind','spawn','victory','buy','hit','click','medkit','equip','select'];
 const CAR_IDS = ['corvette','gtr','monster','truck70'];
 const DEFS = {
   waiting:   { url:'models/waiting-island.glb',kind:'gltf' },
@@ -46,7 +46,8 @@ const DEFS = {
   music:     { url: 'audio/lobby.mp3', kind: 'music' },
 };
 for (const w of WEAPON_IDS) DEFS[w] = { url: `models/weapons/${w}.glb`, kind: 'weapon' };
-for (const s of SOUND_IDS) DEFS['snd_' + s] = { url: `audio/${s}.mp3`, kind: 'sound', snd: s };
+const alternateAudio = {step:'step-soft.ogg',step_hard:'step-hard.ogg',br_wind:'br-wind.ogg'};
+for (const s of SOUND_IDS) DEFS['snd_' + s] = { url: 'audio/'+(alternateAudio[s]||`${s}.mp3`), kind:'sound', snd:s };
 for (const c of CAR_IDS) DEFS['car_' + c] = { url: `models/cars/${c}.glb`, kind: 'gltf' };
 
 const PET_KEY = { carrot: 'pet_carrot', leminha: 'pet_leminha', puppy: 'pet_puppy', doberman: 'pet_doberman' };
@@ -412,6 +413,20 @@ export function playSound(name, vol = 1, rate = 1) {
   const g = ctx.createGain(); g.gain.value = vol * sfxVol;
   src.connect(g).connect(ctx.destination);
   src.start();
+}
+let windNode = null, windGain = null;
+export function glideWind(intensity = 0) {
+  if (!intensity) {
+    if (windNode) { windNode.stop(); windNode = windGain = null; }
+    return;
+  }
+  if (!ctx || !buffers.br_wind) return;
+  if(!windNode){
+    windNode=ctx.createBufferSource();windNode.buffer=buffers.br_wind;windNode.loop=true;
+    windGain=ctx.createGain();windGain.gain.value=0;windNode.connect(windGain).connect(ctx.destination);windNode.start();
+  }
+  windGain.gain.setTargetAtTime(.31 * sfxVol * intensity, ctx.currentTime, .12);
+  windNode.playbackRate.setTargetAtTime(.86+.35*intensity,ctx.currentTime,.13);
 }
 let musicNode = null, musicGain = null;
 let wantMusic = false;
