@@ -172,24 +172,25 @@ export const ui = {
       if ($('wallprompt').textContent !== hint) $('wallprompt').textContent = hint;
     }
   },
-  touchSlots(active, backup, wallCd) {
-    const slot = $('btnSwap');
-    if (!slot || !$('slotActive')) return;
-    const setText = (id, t) => { const el = $(id); if (el.textContent !== t) el.textContent = t; };
-    const setIcon = (id, weapon) => {
-      const el = $(id); const key = weapon?.id || '';
-      if (el.dataset.weapon === key) return;
-      el.dataset.weapon = key;
-      if (key && key !== 'fists') el.src = `art/weapons/${key}.webp`; else el.removeAttribute('src');
-    };
-    setIcon('slotActive', active); setIcon('slotBackup', backup);
-    setText('slotAmmo', Number.isFinite(active.reserve) ? `${active.ammo} / ${active.reserve}` : `${active.ammo}`);
-    setText('slotName', active.def.name);
-    setText('slotBackupAmmo', backup ? String(backup.ammo) : '');
-    const backRow = slot.querySelector('.wback');
-    if (backRow) backRow.classList.toggle('empty', !backup);
-    const label = backup ? `Active ${active.def.name}, tap to reload. Switch to ${backup.def.name} below.` : `Active ${active.def.name}, tap to reload. No backup weapon.`;
-    if (slot.getAttribute('aria-label') !== label) slot.setAttribute('aria-label', label);
+  touchSlots(slots, active, wallCd) {
+    const panel = $('btnSwap');
+    if (slots && panel) for (const row of panel.querySelectorAll('[data-slot]')) {
+      const key = row.dataset.slot, w = slots[key], selected = key === active;
+      const image = row.querySelector('img'), status = row.querySelector('.wstate');
+      const label = row.querySelector('.wlabel'), count = row.querySelector('.wcount');
+      const role = {primary1:'Weapon 1',primary2:'Weapon 2',sidearm:'Sidearm',melee:'Melee'}[key];
+      const src = w ? `art/weapons/${w.id}.webp` : '';
+      row.classList.toggle('wactive', selected); row.classList.toggle('empty', !w); row.disabled = !w;
+      row.setAttribute('aria-pressed', String(selected));
+      const text = w ? w.def.name : role;
+      row.setAttribute('aria-label', w ? `${role}: ${text}${selected && w.def.mag ? ', tap to reload' : ''}` : `${role}: empty`);
+      if (image.getAttribute('src') !== (src || null)) { if(src) image.src=src; else image.removeAttribute('src'); }
+      image.hidden = !!(!src); status.hidden = !!src;
+      if (!src) { const value = w ? 'FISTS' : '·'; if(status.textContent !== value)status.textContent=value; }
+      if (label.textContent !== text) label.textContent=text;
+      count.hidden = !w?.def.mag;
+      if (!count.hidden) { const value = selected && Number.isFinite(w.reserve) ? `${w.ammo} / ${w.reserve}` : String(w.ammo); if(count.textContent !== value)count.textContent=value; }
+    }
     const wall = $('btnWall'), sec = Math.ceil(wallCd);
     wall.disabled = sec > 0;
     wall.classList.toggle('cooling', sec > 0);
@@ -207,12 +208,7 @@ export const ui = {
     const short = { frag: 'F', flash: 'FL', smoke: 'SM' }[it.sel] || '?';
     setB(nd, short + it.nades[it.sel]);
     nd.style.opacity = it.nades[it.sel] <= 0 ? '.45' : '1';
-    // weapon-panel rows mirror the same live counts
-    const setT = (id, t) => { const el = $(id); if (el && el.textContent !== t) el.textContent = t; };
-    setT('slotNadeCnt', short + ' ×' + it.nades[it.sel]);
-    const nadeRow = document.querySelector('.wnade-row'); if (nadeRow) nadeRow.classList.toggle('empty', it.nades[it.sel] <= 0);
-    setT('slotMedCnt', '×' + (it.healing > 0 ? Math.max(1, Math.ceil(it.healing)) + 's' : it.kits));
-    const medRow = document.querySelector('.wmed-row'); if (medRow) medRow.classList.toggle('empty', it.kits <= 0 && it.healing <= 0);
+
   },
 
 

@@ -174,22 +174,18 @@
   #touch.wall-mode #btnWallCancel{ display:flex; }
   #wallprompt{ position:absolute; display:none; top:16%; left:50%; transform:translateX(-50%); background:#122137e6; padding:5px 12px; border:1px solid #86cbff; border-radius:5px; color:white; font-size:11px; font-weight:800; white-space:nowrap; }
   #touch.wall-mode #wallprompt{ display:block; }
-  /* one continuous weapon panel: big active section + 3 small sections, divider lines */
-  #btnSwap{ right:calc(12px + env(safe-area-inset-right)); top:calc(6px + env(safe-area-inset-top)); width:clamp(150px,26vw,220px); height:auto; background:#101827d9; border:1.5px solid #2a3a52; border-radius:10px; display:flex; flex-direction:column; gap:0; padding:0; overflow:hidden; }
-  #btnSwap .wrow{ display:grid; align-items:center; background:transparent; border:none; text-align:left; gap:6px; padding:4px 8px; }
-  #btnSwap .wactive{ grid-template-columns:56px 1fr 20px; min-height:54px; box-shadow:inset 0 0 0 1.5px #f5a62366; border-radius:9px 9px 0 0; background:#16213aE6; }
-  #btnSwap .wsub{ grid-template-columns:36px 1fr 14px; min-height:32px; border-top:1px solid #2a3a52; }
-  #btnSwap .wsub.empty{ opacity:.4; }
-  #btnSwap img{ width:100%; object-fit:contain; }
-  #btnSwap .wactive img{ max-height:34px; }
-  #btnSwap .wsub img{ max-height:20px; }
-  #btnSwap .wsub img.wicon{ width:22px; max-height:20px; justify-self:center; border-radius:50%; }
-  #btnSwap b,#btnSwap small{ display:block; line-height:1.15; }
-  #btnSwap .wactive b{ font-size:16px; }
-  #btnSwap small{ color:#b9d1e6; font-size:9px; }
-  #btnSwap .wsub b{ font-size:11px; color:#cfe3f5; }
-  #btnSwap .wrel{ font-size:15px; color:#ffca6b; opacity:.85; text-align:center; }
-  #btnSwap .wsw{ font-size:12px; opacity:.7; text-align:center; }
+  /* one large selected card above the other three weapon slots */
+  #btnSwap{right:calc(12px + env(safe-area-inset-right));top:calc(6px + env(safe-area-inset-top));width:clamp(150px,28vw,233px);height:auto;background:none;border:0;border-radius:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:0;overflow:visible}
+  #btnSwap .wrow{position:relative;isolation:isolate;display:grid;grid-template-rows:1fr auto;place-items:center;min-width:0;min-height:52px;gap:0;padding:3px;background:linear-gradient(145deg,#141613eb,#060706f2 80%);color:#e9dcb0;border:1px solid #ac9257;border-radius:1px;box-shadow:inset 0 0 0 2px #281f12;font:inherit;cursor:pointer;touch-action:none}
+  #btnSwap .wrow::after{content:'';position:absolute;inset:2px;pointer-events:none;border:1px solid #8c754880;clip-path:polygon(0 5px,5px 0,calc(100% - 5px) 0,100% 5px,100% calc(100% - 5px),calc(100% - 5px) 100%,5px 100%,0 calc(100% - 5px));box-shadow:inset 0 0 5px #c99f5035}
+  #btnSwap .wactive{grid-column:1/-1;grid-row:1;min-height:62px;border-color:#dec086}
+  #btnSwap img{width:98%;height:30px;object-fit:contain;filter:drop-shadow(0 1px 2px #000)}
+  #btnSwap .wactive img{width:94%;height:41px}
+  #btnSwap img[hidden],#btnSwap .wstate[hidden],#btnSwap .wcount[hidden]{display:none}
+  #btnSwap .wstate{color:#dfc793;font-size:12px;line-height:1}
+  #btnSwap .wlabel{color:#e9dcb0;font-size:7px;line-height:1.05;letter-spacing:.065em;text-transform:uppercase;text-align:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #btnSwap .wcount{position:absolute;z-index:1;top:3px;right:4px;font-size:8px;color:#f8e5b6;background:#0b0b0bcc;padding:0 2px}
+  #btnSwap .empty{opacity:.59;cursor:default}
   body.touch-controls #ammo, body.touch-controls #wallcd{ visibility:hidden; }
   #btnMenu{ position:absolute; left:12px; top:max(52px, calc(env(safe-area-inset-top) + 44px)); width:44px; height:44px; border-radius:10px; }
   /* control editor (Test build) */
@@ -315,7 +311,7 @@
   <button type="button" class="tbtn" id="btnWallCancel" aria-label="Cancel frost wall">×</button>
   <div id="wallprompt" role="status"></div>
   <button type="button" class="tbtn" id="btnRun" aria-pressed="false" aria-label="Toggle auto-run"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="15" cy="4" r="1.6"/><path d="m4 11 5-4 4 1 3 4 5 1m-8-5-3 7 5 2 1 5m-6-7-3 5H3"/></svg><span class="cecap">RUN</span></button>
-  <button class="tbtn" type="button" id="btnSwap" aria-label="Weapon slots"><span class="wrow wactive"><img alt="" id="slotActive"><span><b id="slotAmmo"></b><small id="slotName"></small></span><span class="wrel">&#8635;</span></span><span class="wrow wsub wback"><img alt="" id="slotBackup"><b id="slotBackupAmmo"></b><span class="wsw">&#8646;</span></span><span class="wrow wsub wnade-row"><img alt="" id="slotNade" class="wicon" src="art/icons/nade.png"><b id="slotNadeCnt"></b><span class="wsw">&#8646;</span></span><span class="wrow wsub wmed-row"><img alt="" id="slotMed" class="wicon" src="art/icons/medkit.png"><b id="slotMedCnt"></b><span class="wsw">+</span></span></button>
+  <div class="tbtn" id="btnSwap" role="group" aria-label="Weapon slots"><button type="button" class="wrow" data-slot="primary1"><img alt="" hidden><span class="wstate" hidden></span><small class="wlabel"></small><b class="wcount" hidden></b></button><button type="button" class="wrow" data-slot="primary2"><img alt="" hidden><span class="wstate" hidden></span><small class="wlabel"></small><b class="wcount" hidden></b></button><button type="button" class="wrow" data-slot="sidearm"><img alt="" hidden><span class="wstate" hidden></span><small class="wlabel"></small><b class="wcount" hidden></b></button><button type="button" class="wrow" data-slot="melee"><img alt="" hidden><span class="wstate" hidden></span><small class="wlabel"></small><b class="wcount" hidden></b></button></div>
   <div class="tbtn" id="btnMenu" aria-label="Pause"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg><span class="cecap">| |</span></div>
   <div class="tbtn" id="btnSettings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M18.5 5.5l-1.8 1.8M7.3 16.7l-1.8 1.8"/></svg><span class="cecap">SET</span></div>
 </div>

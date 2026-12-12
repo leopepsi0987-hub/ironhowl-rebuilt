@@ -6,7 +6,7 @@ export const input = {
   lookDX: 0, lookDY: 0,          // accumulated pixels this frame
   autoRun: false, wallSelectPressed: false, wallCancelPressed: false, placeWallPressed: false, fire: false, ads: false, sprint: false, crouch: false,
   jumpPressed: false,            // edge, consumed by player
-  reloadPressed: false, wallPressed: false, swapPressed: false, pausePressed: false, settingsPressed: false,
+  reloadPressed: false, wallPressed: false, swapPressed: false, weaponSlot: null, pausePressed: false, settingsPressed: false,
   medkitPressed: false, nadePressed: false, nadeCyclePressed: false, packPressed: false, nadeHeld: false,
 };
 
@@ -142,15 +142,15 @@ function setupTouch() {
   document.addEventListener('visibilitychange', () => { if (document.hidden) input.autoRun = false; });
   const swapEl = document.getElementById('btnSwap');
   swapEl.addEventListener('touchstart', (e) => {
-    e.preventDefault(); e.stopPropagation(); swapEl.classList.add('on');
-    const row = e.target.closest ? e.target.closest('.wrow') : null;
-    if (row && row.classList.contains('wback')) input.swapPressed = true;
-    else if (row && row.classList.contains('wnade-row')) input.nadeCyclePressed = true;
-    else if (row && row.classList.contains('wmed-row')) input.medkitPressed = true;
-    else input.reloadPressed = true;
+    const row = e.target.closest('[data-slot]');
+    if (!row || row.disabled) return;
+    e.preventDefault(); e.stopPropagation();
+    input.weaponSlot = row.dataset.slot;
   }, { passive: false });
-  const swapUp = () => swapEl.classList.remove('on');
-  swapEl.addEventListener('touchend', swapUp); swapEl.addEventListener('touchcancel', swapUp);
+  swapEl.addEventListener('click', (e) => {
+    const row = e.target.closest('[data-slot]');
+    if (row && !row.disabled) input.weaponSlot = row.dataset.slot;
+  });
   bind('btnMenu', () => { input.pausePressed = true; });
   bind('btnSettings', () => { input.settingsPressed = true; });
 }
