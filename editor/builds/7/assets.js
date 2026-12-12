@@ -136,6 +136,28 @@ function refreshClips() {
     if (clip.name === 'breathing_idle_f') clip.tracks = clip.tracks.filter(t => !/^(Cloak|Neck1)/.test(t.name));
     A.clips[clip.name] = clip;
   }
+  // Compose recovered upper-body firing over direction-specific lower-body
+  // motion. Legs keep their original gait; the arms loop a firing motion.
+  const fire = A.clips.firing_rifle;
+  if (fire) for (const gait of ['walk_forward_rifle','walking_backwards','strafe_left','strafe_right','crouch_walk']) {
+    const base = A.clips[gait]; if (!base) continue;
+    const upper = name => /^(Spine[12]?|Neck|Head|(?:Left|Right)(?:Shoulder|Arm|ForeArm|Hand))/.test(name);
+    const fireTracks = new Map(fire.tracks.filter(t=>upper(t.name)).map(t=>[t.name,t]));
+    const tracks = base.tracks.map(t=>{
+      const f=fireTracks.get(t.name);if(!f||!fire.duration)return t;
+      const q=t.clone(), sample=f.createInterpolant(new Float32Array(f.getValueSize()));
+      const count=Math.max(2,Math.round(base.duration*30)+1), size=f.getValueSize();
+      const times=new Float32Array(count), values=new Float32Array(count*size);
+      const loop=Math.max(1,Math.round(base.duration/fire.duration));
+      for(let i=0;i<count;i++){
+        times[i]=i*base.duration/(count-1);
+        const phase=(i*loop/(count-1))%1;
+        values.set(sample.evaluate(phase*fire.duration),i*size);
+      }
+      return new q.constructor(q.name,times,values,q.getInterpolation());
+    });
+    A.clips[gait+'__fire']=new THREE.AnimationClip(gait+'__fire',base.duration,tracks);
+  }
   A.danceClips = A.gltf.dances ? A.gltf.dances.animations : [];
 }
 

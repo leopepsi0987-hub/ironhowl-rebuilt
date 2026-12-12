@@ -351,6 +351,7 @@ function startMatch() {
   ui.hideLoading();
   ui.showMenu(false);
   ui.showHud(true, curMode().hangout);
+  G.playerAimAt = 0;
   // lobby scene stays alive in the background; we just stop rendering it
   startRound();
 }
@@ -1267,7 +1268,7 @@ let brQueue=null, brDrop=null;
 brJump.onclick=()=>{input.jumpPressed=true;};
 brCancel.onclick=()=>{
   if(!brQueue)return;
-  brQueue.cancelled=true;brQueue=null;showBRStage();G.state='menu';ui.showHud(false);ui.showMenu(true);ui.hideLoading();menuScene();
+  brQueue.cancelled=true;brQueue.avatar?.char.group.removeFromParent();brQueue=null;showBRStage();G.state='menu';ui.showHud(false);ui.showMenu(true);ui.hideLoading();menuScene();
 };
 function showBRStage(text='',stage='') {
   brStage.hidden=!text;if(brStage.textContent!==text)brStage.textContent=text;
@@ -1284,7 +1285,7 @@ async function enterBRQueue() {
   showBRStage('WAITING FOR ENOUGH PLAYERS\n'+queueStatus(0,false,BR_NO_BOTS),'queue');
   const built=await ensureKeys(matchList(G.sel,'verdant'),{onProgress:(f)=>{q.progress=f;}});
   if(brQueue!==q||q.cancelled)return;
-  if(!built){brQueue=null;showBRStage();G.state='menu';ui.showHud(false);ui.showMenu(true);return;}
+  if(!built){q.avatar.char.group.removeFromParent();brQueue=null;showBRStage();G.state='menu';ui.showHud(false);ui.showMenu(true);return;}
   q.ready=true;
 }
 function stepBRQueue(dt,rawDt,draw) {
@@ -1542,7 +1543,7 @@ function frame(dt, doRender, rawDt) {
         input.weaponSlot = null;
       }
       if (input.swapPressed) swapWeapons(p);
-      const wallReady = p.wallCd <= 0 && !curMode().hangout && (!p.ammoPool || G.items.walls > 0);
+      const wallReady = p.wallCd <= 0 && !drivenCar && !curMode().hangout && (!p.ammoPool || G.items.walls > 0);
       if (input.wallSelectPressed && wallReady) { p.wallMode = !p.wallMode; input.fire = false; }
       if (input.wallCancelPressed || input.swapPressed || input.reloadPressed || !wallReady) p.wallMode = false;
       const validWall = p.wallMode && previewWall(p.pos, p.yaw + Math.PI);
@@ -1570,7 +1571,7 @@ function frame(dt, doRender, rawDt) {
         updateNadeAim(nadeAiming, eye, nadeDir, itemCtx.groundAt);
       }
       if (input.nadeHeld && (G.state !== 'live' || !p.alive)) input.nadeHeld = false;
-      if (input.nadePressed && G.state === 'live' && !curMode().hangout && p.alive) {
+      if (input.nadePressed && G.state === 'live' && !drivenCar && !curMode().hangout && p.alive) {
         const eye = p.pos.clone(); eye.y += p.height * 0.9;
         camera.getWorldDirection(nadeDir);
         if (throwNade(G, world, eye, nadeDir)) {
@@ -1580,7 +1581,7 @@ function frame(dt, doRender, rawDt) {
         }
         else ui.toast('OUT OF ' + NADE_INFO[G.items.sel].name, 900);
       }
-      if (input.medkitPressed && G.state === 'live' && !curMode().hangout && p.alive) {
+      if (input.medkitPressed && G.state === 'live' && !drivenCar && !curMode().hangout && p.alive) {
         if (p.hp >= RULES.hp) ui.toast('HEALTH FULL', 900);
         else if (useMedkit(G) === 'ok') ui.toast('HEALING...', 1000);
         else ui.toast('NO MEDKITS', 900);
@@ -1659,16 +1660,25 @@ function frame(dt, doRender, rawDt) {
             : (input.move.x !== 0 && Math.abs(input.move.x) > Math.abs(input.move.y) && A.clips.strafe_left_unarmed) ? (input.move.x < 0 ? 'strafe_left_unarmed' : 'strafe_right_unarmed')
             : (sprinting ? 'run_unarmed' : 'walk_unarmed');
           else if (p.weapon.id === 'axe' && sprinting) an = 'run_unarmed';
-          else if (!pistol && (p._firingT > 0 || input.fire) && A.clips.firing_rifle_walking) an = 'firing_rifle_walking';
           else if (input.move.y < 0 && Math.abs(input.move.y) >= Math.abs(input.move.x)) an = sprinting ? 'run_backwards' : 'walking_backwards';
           else if (input.move.x !== 0 && Math.abs(input.move.x) > Math.abs(input.move.y)) an = input.move.x < 0 ? 'strafe_left' : 'strafe_right';
           else an = pistol ? 'pistol_walk' : 'walk_forward_rifle';
         }
-        else if (!un && p._firingT > 0) an = 'firing_rifle';
+        else if (!un && p._firingT > 0 && !pistol) an = 'firing_rifle';
         else if (p._turnT > 0) playAnim(p.char, p._turnDir > 0 ? 'turn_left' : 'turning_right_45_degrees', .12, true);
         else an = un ? idleClip() : 'rifle_aiming_idle';
         if (an) {
-          playAnim(p.char, an);
+          if(curMode().br && !pistol && !p.weapon.melee && p.mover.grounded && hSpeed>1 && p._firingT>0 && A.clips[an+'__fire']) {
+            const from=an;an+='__fire';playAnim(p.char,an,.10);
+            if(p.char._lastFireGait!==an && p.char.actions[from])p.char.actions[an].time=p.char.actions[from].time;
+            p.char._lastFireGait=an;
+          } else {
+            const previous=p.char._lastFireGait;
+            if(previous===an+'__fire'&&p.char.actions[an]) {
+              const phase=p.char.actions[previous].time;playAnim(p.char,an,.10);p.char.actions[an].time=phase;
+            }else playAnim(p.char,an);
+            p.char._lastFireGait=null;
+          }
           if (an === 'rifle_jump' || an === 'jump_unarmed' || an === 'pistol_jump') { const ja = p.char.actions[an]; if (ja) ja.timeScale = 2; }
         }
         p.char.mixer.update(dt);
