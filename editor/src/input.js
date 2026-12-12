@@ -15,6 +15,7 @@ export function initInput(canvas, opts = {}) {
   window.addEventListener('keydown', (e) => {
     if (e.repeat) return;
     keys[e.code] = true;
+    if(e.code==='KeyF'&&!e.repeat)input.vehiclePressed=true;
     if (e.code === 'Space') { input.jumpPressed = true; e.preventDefault(); }
     if (e.code === 'KeyR') input.reloadPressed = true;
     if (e.code === 'KeyE') input.wallPressed = true;

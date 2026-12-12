@@ -11,6 +11,8 @@ import { input, initInput, pollKeys, consumeLook, IS_TOUCH } from './input.js';
 import { openCtlEditor, applyStoredLayout } from './ctledit.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { ui } from './ui.js';
+import { WAIT_MIN, WAIT_SOFT_MAX, queueStatus, makeQueueAvatar, tickQueue, makeDrop, tickDrop } from './br-entry.js';
+import { makeCar, stepCar } from './br-vehicles.js';
 import { BR_CAP, carryUsed, carryFit, gunWeight } from './br-carry.js';
 import { SLOTS, initialSlots, slotForPickup, weaponSlotType, removeSlotWeapon } from './weapon-slots.js';
 import { submitScore } from './online.js';
@@ -165,7 +167,8 @@ function spawnFighters() {
       w.ammoPool = p.ammoPool;
       if (w.ammoType) w.reserve += w.def.mag * 2;
     }
-    spawnCrates(28);
+    spawnCrates(38);
+    spawnBRCars();
     p.yaw = Math.atan2(-(world.center.x - p.pos.x), -(world.center.z - p.pos.z));
     if (BR_NO_BOTS) return; // Same first spawn and crates, no opponents.
     const brPool = ['ak47', 'mp40', 'scar', 'ump', 'm1014', 'kar98k', 'm4a1', 'spas12'].filter(w => A.weapons[w]);
@@ -367,7 +370,7 @@ function startRound() {
   }
   G.items = makeItems();
   G.items.walls = curMode().br ? 3 : null;
-  clearDeathLoot();
+  clearDeathLoot();clearBRCars();
   if (G.drops) for (const d of G.drops) world.scene.remove(d.mesh);
   G.drops = [];
   world.nadeProto = (A.gltf && A.gltf.nade) ? A.gltf.nade.scene : null;
@@ -385,8 +388,8 @@ function startRound() {
   ui.zoneTint(false);
   setViewModel(G.player.weapon.id);
   playSound('spawn', 0.5);
-  if (mode.br) ui.banner('LAST HOWL', '29 others. One survivor.', 2500);
-  if (mode.hangout) ui.banner('FRIEND ISLAND', 'No weapons. Just vibes.', 2500);
+  if (mode.br) ui.banner('LAST HOWL', BR_NO_BOTS?'Solo test':'29 others. One survivor.', 2500);
+  else if (mode.hangout) ui.banner('FRIEND ISLAND', 'No weapons. Just vibes.', 2500);
   else ui.banner('ROUND ' + (G.score.blue + G.score.red + 1), 'GET READY', 1800);
 }
 
@@ -416,7 +419,7 @@ function endRound(winner) {
 
 function togglePause(on) {
   if (G.state !== 'live' && G.state !== 'countdown') on = false;
-  if (on) resetTouchModes();
+  if (on) {resetTouchModes();hideLoot();}
   G.paused = on;
   document.getElementById('pausemenu').style.display = on ? 'flex' : 'none';
 }
@@ -425,7 +428,7 @@ function backToMenu() {
   applyRenderScale(false);
   resetTouchModes();
   G.paused = false;
-  ui.zoneTint(false); hideLoot();
+  ui.zoneTint(false); clearDeathLoot();clearBRCars();
   const pm = document.getElementById('pausemenu'); if (pm) pm.style.display = 'none';
   G.state = 'menu';
   ui.showHud(false);
@@ -489,7 +492,7 @@ function damageFighter(victim, amount, killer, head, source = 'combat') {
 
 function finishDeath(victim, killer, head) {
   victim.alive = false; victim.downed = false; victim.beingRevived = 0;
-  if (victim.isPlayer) resetTouchModes();
+  if (victim.isPlayer) {resetTouchModes();drivenCar=null;brCarBtn.hidden=true;}
   ui.killfeed(killer.name, killer.team, victim.name, victim.team, head);
   if (killer.isPlayer) { playSound('kill', 0.6); G.playerKills = (G.playerKills || 0) + 1; }
   if (victim.isPlayer) { playSound('death', 0.6); ui.banner('ELIMINATED', 'watching your teammate', 0); }
@@ -1034,24 +1037,88 @@ function spawnCrates(n) {
     [wpool[i], wpool[j]] = [wpool[j], wpool[i]];
   }
   const nWep = wpool.length;
-  const spots = brSpawnPoints(n + nWep);
+  const spots = brSpawnPoints(n + nWep + 22);
+  const indoor = indoorLootPoints(Math.min(12, spots.length));
+  indoor.forEach((spot,i)=>{spots[i*3]=spot;});
   spots.forEach((s, i) => {
-    let mesh, wep = null, ammoType = null;
+    let mesh, wep = null, ammoType = null, extra = null;
     if (i < nWep) {
       wep = wpool[i];
       mesh = A.weapons[wep].clone(true);
       mesh.rotation.z = Math.PI / 2;
-    } else {
+    } else if (i < nWep + n) {
       if (!types.length) return;
       ammoType = types[(i - nWep) % types.length];
       mesh = A.gltf[AMMO[ammoType].key].scene.clone(true);
+    } else {
+      const j=i-nWep-n;
+      extra=j<13?{kind:'wall',count:3}:j<18?{kind:'kit',count:1}:{kind:'nade',id:NADE_KINDS[j%3],count:1};
+      const source=extra.kind==='wall'?A.gltf.wall?.scene:extra.kind==='kit'?A.gltf.ammo_pistol?.scene:A.gltf.nade?.scene;
+      if(!source)return;mesh=source.clone(true);
     }
     const bb = new THREE.Box3().setFromObject(mesh); const sz = bb.getSize(new THREE.Vector3());
     mesh.scale.multiplyScalar(0.8 / Math.max(sz.x, sz.y, sz.z, 0.01));
     mesh.position.set(s.x, s.y + 0.6, s.z);
     world.scene.add(mesh);
-    crates.push({mesh,base:s.y+.6,wep,ammoType,pos:s.clone(),entries:[wep?{kind:'gun',id:wep,count:1}:{kind:'ammo',id:ammoType,count:AMMO[ammoType].count}]});
+    crates.push({mesh,base:s.y+.6,wep,ammoType,pos:s.clone(),entries:[extra||(wep?{kind:'gun',id:wep,count:1}:{kind:'ammo',id:ammoType,count:AMMO[ammoType].count})]});
   });
+}
+function indoorLootPoints(n) {
+  const roof=[], coll=world.collision;
+  if(!coll)return roof;
+  const meters=new THREE.Vector3(), mx=new THREE.Matrix4();
+  const a=world.cfg.arena;
+  coll.traverse(o=>{
+    if(!o.isInstancedMesh||!/(house|Mesh_65|Object_6|Object_0)/i.test(o.name))return;
+    for(let i=0;i<o.count&&roof.length<n;i++){
+      o.getMatrixAt(i,mx);meters.setFromMatrixPosition(mx).applyMatrix4(o.matrixWorld);
+      if(meters.x<a.x0||meters.x>a.x1||meters.z<a.z0||meters.z>a.z1||Math.abs(meters.y)>80)continue;
+      const outer=groundAt(meters.x,meters.z,115,200);if(outer===null)continue;
+      const inner=groundAt(meters.x,meters.z,outer-.8,12);
+      if(inner===null||outer-inner<2.3||outer-inner>9||!spawnClear(meters.x,inner,meters.z))continue;
+      if(roof.some(v=>(v.x-meters.x)**2+(v.z-meters.z)**2<10))continue;
+      roof.push(new THREE.Vector3(meters.x,inner,meters.z));
+    }
+  });return roof;
+}
+const brCars=[];let drivenCar=null;
+const brCarBtn=document.getElementById('brcar');
+brCarBtn.onclick=()=>{input.vehiclePressed=true;};
+function clearBRCars(){for(const c of brCars)c.mesh.removeFromParent();brCars.length=0;drivenCar=null;brCarBtn.hidden=true;}
+function spawnBRCars(){
+  const models=['car_gtr','car_truck70'].map(k=>A.gltf[k]?.scene).filter(Boolean);if(!models.length)return;
+  for(const p of brSpawnPoints(30)){
+    if(brCars.length>=8)break;
+    const orig=p.clone();orig.y+=.7;
+    const angles=[0,Math.PI*.5,Math.PI,Math.PI*1.5];
+    const yaw=angles.find(a=>{
+      const d=new THREE.Vector3(-Math.sin(a),0,-Math.cos(a));
+      const next=p.clone().addScaledVector(d,5);
+      const y=groundAt(next.x,next.z,p.y+2,6);
+      return y!=null&&Math.abs(y-p.y)<1.8&&!rayHit(orig,d,6)&&!rayHit(orig,d.clone().negate(),3);
+    });
+    if(yaw!==undefined)brCars.push(makeCar(models[brCars.length%models.length],p,yaw));
+  }
+}
+function manageBRCars(p) {
+  if(G.state!=='live'||!p.ammoPool){brCarBtn.hidden=true;input.vehiclePressed=false;return;}
+  let nearby=null,best=4;
+  if(!drivenCar)for(const c of brCars){const d=c.mesh.position.distanceTo(p.pos);if(d<best){nearby=c;best=d;}}
+  if(input.vehiclePressed){
+    if(drivenCar){
+      const c=drivenCar,side=new THREE.Vector3(Math.cos(c.yaw),0,-Math.sin(c.yaw)),o=c.mesh.position.clone();o.y+=.7;
+      for(const sign of [1,-1]){
+        const dx=side.x*sign,dz=side.z*sign;
+        const dest=c.mesh.position.clone().addScaledVector(side,sign*2.1);const y=groundAt(dest.x,dest.z,dest.y+2,5);
+        if(y!=null&&!rayHit(o,new THREE.Vector3(dx,0,dz),2.1)&&spawnClear(dest.x,y,dest.z)){
+          p.mover.pos.copy(dest).y=y;p.mover.vel.set(0,0,0);p.pos.copy(p.mover.pos);p.char.group.visible=true;c.speed=0;drivenCar=null;break;
+        }
+      }
+      if(drivenCar)ui.toast('NO ROOM TO EXIT',800);
+    } else if(nearby){drivenCar=nearby;p.mover.vel.set(0,0,0);input.fire=false;input.ads=false;resetTouchModes();}
+  }
+  input.vehiclePressed=false;brCarBtn.hidden=!(nearby||drivenCar);
+  brCarBtn.textContent=drivenCar?'EXIT':'DRIVE';
 }
 function updateCrates(dt) {
   if (!G.player?.ammoPool) return;
@@ -1114,11 +1181,11 @@ function takeNearby(p,c,e,slot=null) {
 }
 function updateNearbyLoot() {
   const p=G.player;
-  if(!p?.ammoPool || !p.alive || p.downed || G.state!=='live' || G.paused || packUIOpen()){hideLoot();return;}
+  if(drivenCar || !p?.ammoPool || !p.alive || p.downed || G.state!=='live' || G.paused || packUIOpen()){hideLoot();return;}
   let c=null, distance=3;
   const consider=obj=>{const d=p.pos.distanceTo(obj.pos);if(d<distance){c=obj;distance=d;}};
   for(const box of deathLoot)if(box.entries.some(e=>e.count>0))consider(box);
-  for(const box of crates)if(box.entries[0].count>0)consider(box);
+  for(const box of crates)if(box.entries[0]?.count>0)consider(box);
   for(const d of G.drops){if(d.leaveRadius){if(p.pos.distanceTo(d.pos)>3.3)d.leaveRadius=false;continue;}if(d.entries?.[0]?.count>0)consider(d);}
   if(!c){hideLoot();return;}
   let entries=c.entries.filter(e=>e.count>0);
@@ -1174,6 +1241,52 @@ function ensureWorld(mapKey) {
     world.scene.environmentIntensity = 0.8;
   }
   G.effects = new Effects(world.scene);
+}
+
+const brStage = document.getElementById('brstage'), brJump=document.getElementById('brjump'), brCancel=document.getElementById('brcancel');
+let brQueue=null, brDrop=null;
+brJump.onclick=()=>{input.jumpPressed=true;};
+brCancel.onclick=()=>{
+  if(!brQueue)return;
+  brQueue.cancelled=true;brQueue=null;showBRStage();G.state='menu';ui.showHud(false);ui.showMenu(true);ui.hideLoading();menuScene();
+};
+function showBRStage(text='',stage='') {
+  brStage.hidden=!text;if(brStage.textContent!==text)brStage.textContent=text;
+  document.body.classList.toggle('br-queue',stage==='queue');document.body.classList.toggle('br-air',stage==='air');
+  brJump.hidden=!(stage==='air'&&brDrop?.phase==='plane');brCancel.hidden=stage!=='queue';
+}
+async function enterBRQueue() {
+  const q={seconds:0,ready:false,cancelled:false,avatar:null};brQueue=q;
+  G.state='loading';ui.showMenu(false);ui.showSplash('LAST HOWL · WAITING ISLAND','art/card-verdant.jpg');
+  const ok=await ensureKeys(['waiting'],{onProgress:(f)=>ui.showLoading(f,'WAITING ISLAND')});
+  if(brQueue!==q)return;
+  if(!ok){brQueue=null;G.state='menu';ui.hideLoading();ui.showMenu(true);return;}
+  ensureWorld('waiting');q.avatar=makeQueueAvatar(G.sel.op);G.state='brQueue';resetTouchModes();ui.hideLoading();ui.showHud(true);
+  showBRStage('WAITING FOR ENOUGH PLAYERS\n'+queueStatus(0,false,BR_NO_BOTS),'queue');
+  const built=await ensureKeys(matchList(G.sel,'verdant'),{onProgress:(f)=>{q.progress=f;}});
+  if(brQueue!==q||q.cancelled)return;
+  if(!built){brQueue=null;showBRStage();G.state='menu';ui.showHud(false);ui.showMenu(true);return;}
+  q.ready=true;
+}
+function stepBRQueue(dt,rawDt,draw) {
+  const q=brQueue;if(!q?.avatar)return;
+  q.seconds+=Math.min(rawDt??dt,.25);pollKeys();tickQueue(q.avatar,dt,input,consumeLook(lookSensBase*G.sens),camera);
+  const status=q.seconds>=WAIT_SOFT_MAX&&!q.ready?'FINISHING MAP DOWNLOAD':'WAITING FOR ENOUGH PLAYERS';
+  showBRStage(status+'\n'+queueStatus(q.seconds,q.ready,BR_NO_BOTS),'queue');
+  if(q.ready&&q.seconds>=WAIT_MIN){
+    q.avatar.char.group.removeFromParent();brQueue=null;ensureWorld('verdant');startMatch();
+    if(A.gltf.transport){brDrop=makeDrop(G.player,A.gltf.transport.scene);G.player.char.group.visible=false;G.state='brDrop';showBRStage(IS_TOUCH?'ON THE TRANSPORT · TAP JUMP':'ON THE TRANSPORT · SPACE TO JUMP','air');}
+    else showBRStage();
+    return;
+  }
+  if(draw)renderer.render(world.scene,camera);
+}
+function stepBRDrop(dt,draw){
+  const d=brDrop;if(!d)return;pollKeys();
+  const landed=tickDrop(d,G.player,dt,input,consumeLook(lookSensBase*G.sens),camera);
+  if(landed){brDrop=null;showBRStage();G.state='live';zoneStart(RULES.zoneBR);resetTouchModes();ui.banner('LAST HOWL','',1100);}
+  else showBRStage(d.phase==='plane'?(IS_TOUCH?'ON THE TRANSPORT · TAP JUMP':'ON THE TRANSPORT · SPACE TO JUMP'):d.phase==='glide'?`GLIDING · ${Math.max(0,Math.ceil(20-d.airT))}s`:'LANDING','air');
+  if(draw)renderMatch();
 }
 
 const PET_KEYS = new Set(['pet_carrot', 'pet_leminha', 'pet_puppy', 'pet_doberman']);
@@ -1254,6 +1367,7 @@ const DEFS_PET_OK = (k) => PET_KEYS.has(k);
       const mode = curMode();
       const mk = mode.mapKey || 'frostline';
       ui.showMenu(false);
+      if(mode.br&&!TESTMODE){ await enterBRQueue();return; }
       ui.showSplash(mode.name + ' · ' + mode.map, mode.card);
       const ok = await ensureKeys(matchList(G.sel, mk), { onProgress: (f, k) => ui.showLoading(f, mode.name + ' · ' + k.replace(/^snd_/, '').replace(/_/g, ' ')) });
       if (!ok) { ui.hideLoading(); ui.showMenu(true); return; }
@@ -1290,7 +1404,7 @@ const DEFS_PET_OK = (k) => PET_KEYS.has(k);
     if (e.target.closest && e.target.closest('#menu button, #sheet button, #sheet .pick')) playSound('click', 0.5);
   });
 
-  initInput(canvas, { canLock: () => G.state === 'live' || G.state === 'countdown' });
+  initInput(canvas, { canLock: () => G.state === 'live' || G.state === 'countdown' || G.state === 'brQueue' || G.state === 'brDrop' });
   document.getElementById('btnResume').onclick = () => togglePause(false);
 const bc = document.getElementById('btnCtls');
 if (IS_TOUCH) bc.onclick = () => openCtlEditor(); else bc.style.display = 'none';
@@ -1319,6 +1433,9 @@ function frame(dt, doRender, rawDt) {
   fpsAcc++; fpsT += (rawDt ?? dt);
   if (fpsT >= 0.5) { const f = fpsEl(); if (f) { f.textContent = Math.round(fpsAcc / fpsT) + ' FPS'; f.style.display = G.showFps ? 'block' : 'none'; } fpsAcc = 0; fpsT = 0; }
   const p = G.player;
+  if(G.state==='brQueue'){stepBRQueue(dt,rawDt,doRender);return;}
+  if(G.state==='brDrop'){stepBRDrop(dt,doRender);return;}
+  if(G.state==='loading')return;
 
   if (G.state === 'menu') {
     if (doRender) lobbyFrame(dt);
@@ -1374,6 +1491,7 @@ function frame(dt, doRender, rawDt) {
       p.yaw -= dx; p.pitch = THREE.MathUtils.clamp(p.pitch - dy * (G.invertY ? -1 : 1), -1.45, 1.45);
       p.recoilP = Math.max(0, p.recoilP - dt * 0.35);
 
+      manageBRCars(p);
       // move (camera-relative)
       const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
       const forward = input.autoRun ? 1 : input.move.y;
@@ -1383,8 +1501,11 @@ function frame(dt, doRender, rawDt) {
       const canSprintArmed = p.weapon.id === 'fists' || p.weapon.id === 'axe';
       const sprinting = (input.sprint || input.autoRun) && canSprintArmed && !input.ads && !input.fire && (p._firingT || 0) <= 0;
       const beforeX = p.mover.pos.x, beforeZ = p.mover.pos.z;
-      p.mover.update(dt, wx, wz, sprinting, input.crouch, input.jumpPressed, speedMul);
-      if (p.mover.grounded && !curMode().hangout) {
+      if(drivenCar){
+        stepCar(drivenCar,dt,input.move.x,input.move.y);
+        p.yaw=drivenCar.yaw;p.mover.pos.copy(drivenCar.mesh.position);p.mover.grounded=true;
+      } else p.mover.update(dt, wx, wz, sprinting, input.crouch, input.jumpPressed, speedMul);
+      if (p.mover.grounded && G.state==='live' && !curMode().hangout && !drivenCar) {
         p.stepDistance = (p.stepDistance || 0) + Math.hypot(p.mover.pos.x - beforeX, p.mover.pos.z - beforeZ);
         const stride = input.crouch ? 1.35 : sprinting ? 1.65 : 1.55;
         if (p.stepDistance >= stride) { p.stepDistance %= stride; playSound('step', input.crouch ? .19 : .35, p._stepPitch ? .95 : 1.07); p._stepPitch = !p._stepPitch; }
@@ -1447,7 +1568,7 @@ function frame(dt, doRender, rawDt) {
       }
       if (input.packPressed) togglePack();
       input.medkitPressed = input.nadePressed = input.nadeCyclePressed = input.packPressed = false;
-      if (G.state === 'live' && !curMode().hangout) {
+      if (G.state === 'live' && !curMode().hangout && !drivenCar) {
         const def = p.weapon.def;
         const semiOk = !p._fireHeld || (def.mode === 'burst' && p.weapon.burstLeft > 0);
         if (!p.wallMode && input.fire && p.weapon.canFire() && (def.mode === 'auto' || semiOk)) {
@@ -1500,7 +1621,11 @@ function frame(dt, doRender, rawDt) {
         if (!p.mover.grounded) p._minVy = Math.min(p._minVy || 0, p.mover.vel.y);
         else { if ((p._minVy || 0) < -10) { p._landT = 0.5; playAnim(p.char, 'hard_landing', 0.08, true); } p._minVy = 0; }
         let an = null;
-        if (!p.alive) { /* death anim handled in damageFighter */ }
+        if(drivenCar) {p.char.group.position.y+=.55;an='sit_car';}
+        else if (G.items.healing>0 && p.mover.grounded && hSpeed<=1 && !input.fire) {
+          an = 'revive'; // recovered kneel-and-use motion until a dedicated medkit clip is found
+        }
+        else if (!p.alive) { /* death anim handled in damageFighter */ }
         else if (p._hitT > 0 && hSpeed <= 1) { playAnim(p.char, (un && A.clips.hit_face_unarmed) ? 'hit_face_unarmed' : 'hit_reaction', 0.08, true); }
         else if (p._landT > 0) { /* hard_landing one-shot already playing */ }
         else if (p._reviving) an = 'revive';
@@ -1530,22 +1655,24 @@ function frame(dt, doRender, rawDt) {
         p.char.mixer.update(dt);
       }
 
-      // optional scope magnet: gentle crosshair pull toward a near enemy while ADS (touch only, default off)
-      if (IS_TOUCH && G.scopePull && input.ads && p.alive) {
+      // Player-controlled assist, with mode-specific settings and an occlusion check.
+      const brAssist = curMode().br && G.assist && !p.weapon.melee;
+      if (IS_TOUCH && !drivenCar && p.alive && (brAssist || (G.scopePull && input.ads))) {
         camera.getWorldPosition(shotOrigin); camera.getWorldDirection(shotDir);
-        let bestA = 0.15, bt = null;
+        let bestA = brAssist ? (G.assistWin==='wide'?.10:.06) : .15, bt = null, bd = 0;
         for (const f of G.fighters) {
-          if (f.team === 'blue' || !f.alive) continue;
-          const to = new THREE.Vector3(f.pos.x, f.pos.y + f.height * 0.55, f.pos.z).sub(shotOrigin).normalize();
-          const ang = to.angleTo(shotDir);
-          if (ang < bestA) { bestA = ang; bt = to; }
+          if (f.team === p.team || !f.alive) continue;
+          const to = new THREE.Vector3(f.pos.x,f.pos.y+f.height*.55,f.pos.z).sub(shotOrigin), dist=to.length();
+          if(dist>Math.min(camera.far,160))continue;
+          to.normalize();const ang=to.angleTo(shotDir);
+          if (ang < bestA) { bestA=ang;bt=to;bd=dist; }
         }
-        if (bt) {
+        if (bt && !rayHit(shotOrigin,bt,Math.max(0,bd-.6))) {
           const want = Math.atan2(-bt.x, -bt.z);
           let dy = want - p.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
           const flat = Math.hypot(bt.x, bt.z);
           const wantP = Math.atan2(bt.y, flat);
-          const k = 1 - Math.exp(-7 * dt);
+          const k = 1 - Math.exp(-(brAssist?(input.ads||input.fire?4.5:2.0):7) * dt);
           p.yaw += dy * k;
           p.pitch += THREE.MathUtils.clamp(wantP - p.pitch, -0.6, 0.6) * k;
           window.__lastPull = { ang: bestA, pulled: true };
@@ -1558,8 +1685,8 @@ function frame(dt, doRender, rawDt) {
       camera.rotateY(p.yaw);
       camera.rotateX(p.pitch + p.recoilP);
       if (THIRD_PERSON) {
-        const back = input.ads ? 1.15 : 1.85;
-        const up = (input.ads ? 1.25 : 1.45) - eyeH;
+        const back = drivenCar ? 6.5 : input.ads ? 1.15 : 1.85;
+        const up = (drivenCar ? 3.3 : input.ads ? 1.25 : 1.45) - eyeH;
         const side = input.ads ? 0.38 : 0.55;
         const eye = new THREE.Vector3(p.pos.x, p.pos.y + eyeH, p.pos.z);
         const off = new THREE.Vector3(side, up, back).applyQuaternion(camera.quaternion);
@@ -1595,7 +1722,7 @@ function frame(dt, doRender, rawDt) {
         camera.getWorldPosition(shotOrigin); camera.getWorldDirection(shotDir);
         G.onTarget = !hg && target && !!hitscan(p, shotOrigin, shotDir, G.fighters, 200)?.fighter;
       }
-      ui.crosshair(p.weapon.def.spread * 420 * (input.ads ? 0.4 : 1) + p.weapon.recoil * 7, !hg && (!input.ads || p.weapon.def.zoom < 2), G.onTarget);
+      ui.crosshair(p.weapon.def.spread * 420 * (input.ads ? 0.4 : 1) + p.weapon.recoil * 7, !drivenCar && !hg && (!input.ads || p.weapon.def.zoom < 2), G.onTarget);
     } else {
       consumeLook(1);
       // spectate teammate
@@ -1745,8 +1872,10 @@ window.__damage = (i, amt) => { const f = G.fighters[i]; if (f) damageFighter(f,
   };
   window.__slotTest = { spawnDrop, refreshPack };
   window.__playBotSound = playBotSound;
+  window.__entryTest={enterBRQueue,get queue(){return brQueue;},get drop(){return brDrop;}};
   window.__crates = crates;
-  window.__lootTest = {deathLoot,addDeathLoot,updateNearbyLoot,carryUsed,carryFit};
+  window.__lootTest = {deathLoot,addDeathLoot,updateNearbyLoot,carryUsed,carryFit,indoorLootPoints};
+  window.__carTest={brCars,get driven(){return drivenCar;}};
   window.__spawnCrates = spawnCrates;
   window.__spawnClear = spawnClear;
   window.__update = (dt) => frame(dt, false);

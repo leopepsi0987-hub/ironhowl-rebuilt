@@ -111,6 +111,8 @@
   "models/bomb.glb": 44504,
   "models/weapons/axe.glb": 1185932,
   "models/weapons/katana.glb": 113572,
-  "audio/step.mp3": 1087
+  "audio/step.mp3": 1087,
+  "models/waiting-island.glb": 1007140,
+  "models/br-transport.glb": 839380
  }
 }

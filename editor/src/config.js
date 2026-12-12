@@ -36,6 +36,7 @@ export const ARENA = { x0: -180, x1: 100, z0: -50, z1: 130 };
 export const VARENA = { x0: -400, x1: 400, z0: -400, z1: 400 };
 
 export const MAPS = {
+  waiting: { mapKey:'waiting', colKey:null, arena:{x0:1,x1:28,z0:-8,z1:8}, sky:0x0b121c, fog:[25,80],camFar:100 },
   frostline: { mapKey: 'map', colKey: 'collision', arena: ARENA, sky: 0x9ab8d4, fog: [50, 200], camFar: 400 },
   outpost:   { mapKey: 'outpost', colKey: 'outpostcol', arena: { x0: -130, x1: 100, z0: 290, z1: 500 }, sky: 0x9ab8d4, fog: [80, 400], camFar: 700 },
   friend:    { mapKey: 'friend', colKey: 'friendcol', arena: { x0: -300, x1: 300, z0: -300, z1: 300 }, sky: 0x9fd0e8, fog: [125, 355], camFar: 385 },

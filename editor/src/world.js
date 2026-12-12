@@ -82,10 +82,10 @@ export function buildWorld(mapId = 'frostline') {
   }
 
   // collision mesh: invisible, used for all raycasts
-  const col = A.gltf[cfg.colKey].scene;
+  const col = cfg.colKey ? A.gltf[cfg.colKey].scene : map.clone(true);
   col.visible = false;
   // double-sided so downward rays cannot slip through faces wound the wrong way
-  col.traverse(o => { if (o.material) { o.material.side = THREE.DoubleSide; } });
+  col.traverse(o => { if (o.material) { if (mapId === 'waiting') o.material = o.material.clone(); o.material.side = THREE.DoubleSide; } });
   col.updateMatrixWorld(true);
   bvhify(col);
   castVerdantStatic = mapId === 'verdant' && !legacyCollision ? indexStaticCollider(col) : null;
@@ -105,7 +105,7 @@ export function buildWorld(mapId = 'frostline') {
   world.zone.mesh.visible = false;
   scene.add(world.zone.mesh);
 
-  findSpawns(cfg);
+  if (mapId !== 'waiting') findSpawns(cfg);
   world.carProps = [];
   return scene;
 }
