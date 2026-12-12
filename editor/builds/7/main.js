@@ -470,7 +470,10 @@ function damageFighter(victim, amount, killer, head, source = 'combat') {
   victim.hp -= amount;
   if (victim.isPlayer) {
     if (source !== 'storm') { ui.damageFlash(); if (victim.hp > 0) victim._hitT = 0.24; }
-    playSound(Math.random() < 0.5 ? 'hurt' : 'hurt2', source === 'storm' ? 0.38 : 0.72);
+    playSound(victim._hurtTone ? 'hurt' : 'hurt2', source === 'storm' ? 0.38 : 0.72);
+    victim._hurtTone = !victim._hurtTone;
+  } else if(source!=='storm' && amount>0 && (!victim._hurtSfxAt || performance.now()-victim._hurtSfxAt>310)) {
+    victim._hurtSfxAt=performance.now();playBotSound(victim, 'hurt', .50, .95);
   }
   if (victim.hp <= 0) {
     victim.hp = 0;
@@ -1815,8 +1818,8 @@ function frame(dt, doRender, rawDt) {
 // Use the viewer position so spectating keeps the same audible ranges.
 function playBotSound(fighter, name, volume, rate) {
   if (G.state !== 'live' || G.paused || !G.fighters.includes(fighter)) return;
-  const quiet = name === 'reload' || name === 'dryfire';
-  const near = quiet ? 5 : 10, far = quiet ? 24 : 90;
+  const step=name==='step'; const quiet = step || name === 'reload' || name === 'dryfire' || name === 'hurt';
+  const near = step ? 4 : quiet ? 5 : 10, far = step ? 17 : quiet ? 24 : 90;
   const d2 = fighter.pos.distanceToSquared(camera.position);
   if (d2 >= far * far) return;
   const t = THREE.MathUtils.clamp((far - Math.sqrt(d2)) / (far - near), 0, 1);

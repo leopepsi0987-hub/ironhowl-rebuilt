@@ -145,7 +145,13 @@ export class Bot {
     }
 
 
+    const x0=this.mover.pos.x,z0=this.mover.pos.z;
     this.mover.update(dt, wx, wz, sprint, false, jump, 0.92);
+    if(this.mover.grounded){
+      this.stepDistance=(this.stepDistance||0)+Math.hypot(this.mover.pos.x-x0,this.mover.pos.z-z0);
+      const step=sprint?1.7:1.45;
+      if(this.stepDistance>=step){this.stepDistance%=step;hooks.sound('step',.27,this.stepPitch?.95:1.06);this.stepPitch=!this.stepPitch;}
+    }else this.stepDistance=0;
     f.pos.copy(this.mover.pos);
     f.weapon.update(dt);
 
