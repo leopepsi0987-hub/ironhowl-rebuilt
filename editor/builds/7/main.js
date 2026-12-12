@@ -122,7 +122,7 @@ function faceCenter(bot, f) {
   if (f.char) f.char.group.rotation.y = bot.yaw;
 }
 
-function spawnFighters() {
+function spawnFighters(deployByAir = false) {
   // clear old
   for (const f of G.fighters) if (f.char) world.scene.remove(f.char.group);
   G.fighters = []; G.bots = [];
@@ -171,14 +171,8 @@ function spawnFighters() {
     spawnBRCars();
     p.yaw = Math.atan2(-(world.center.x - p.pos.x), -(world.center.z - p.pos.z));
     if (BR_NO_BOTS) return; // Same first spawn and crates, no opponents.
-    const brPool = ['ak47', 'mp40', 'scar', 'ump', 'm1014', 'kar98k', 'm4a1', 'spas12'].filter(w => A.weapons[w]);
-    for (let i = 0; i < mode.red; i++) {
-      const op = OPERATIVES[Math.floor(Math.random() * OPERATIVES.length)].id;
-      const e = makeBotFighter(BOT_NAMES.red[i % BOT_NAMES.red.length] + '-' + (i + 1), 'e' + i, op, brPool[Math.floor(Math.random() * brPool.length)] || 'ak47');
-      e.pos.copy(spots[i + 1]);
-      e.hp = Math.round(RULES.hp * 1.0);
-      const b = new Bot(e, { br: true }); faceCenter(b, e); G.fighters.push(e); G.bots.push(b);
-    }
+    if (deployByAir) {G.pendingBRSpawns=spots.slice(1);return;}
+    spawnBRBots(spots.slice(1));
     return;
   }
 
@@ -341,7 +335,17 @@ function makeBotFighter(name, team, opId, wepId) {
   };
 }
 
-function startMatch() {
+function spawnBRBots(spots) {
+  const brPool = ['ak47','mp40','scar','ump','m1014','kar98k','m4a1','spas12'].filter(w=>A.weapons[w]);
+  for (const [i,spot] of spots.entries()) {
+    const op=OPERATIVES[Math.floor(Math.random()*OPERATIVES.length)].id;
+    const e=makeBotFighter(BOT_NAMES.red[i%BOT_NAMES.red.length]+'-'+(i+1),'e'+i,op,brPool[Math.floor(Math.random()*brPool.length)]||'ak47');
+    e.pos.copy(spot);e.hp=RULES.hp;
+    const b=new Bot(e,{br:true});faceCenter(b,e);G.fighters.push(e);G.bots.push(b);
+  }
+}
+
+function startMatch(deployByAir = false) {
   applyRenderScale(true);
   G._layoutApplied = false;
   applyStoredLayout();
@@ -352,7 +356,7 @@ function startMatch() {
   ui.showMenu(false);
   ui.showHud(true, curMode().hangout);
   // lobby scene stays alive in the background; we just stop rendering it
-  startRound();
+  startRound(deployByAir);
 }
 
 function resetTouchModes() {
@@ -362,7 +366,7 @@ function resetTouchModes() {
   clearWallPreview();
   ui.touchModes(false, false, false);
 }
-function startRound() {
+function startRound(deployByAir = false) {
   resetTouchModes();
   if (G.items) {
     for (const n of G.items.live) world.scene.remove(n.mesh);
@@ -375,7 +379,8 @@ function startRound() {
   G.drops = [];
   world.nadeProto = (A.gltf && A.gltf.nade) ? A.gltf.nade.scene : null;
   const mode = curMode();
-  spawnFighters();
+  G.pendingBRSpawns = null;
+  spawnFighters(deployByAir);
   for (const w of [...world.walls]) { world.scene.remove(w.mesh); }
   world.walls.length = 0;
   zoneReset();
@@ -1293,7 +1298,7 @@ function stepBRQueue(dt,rawDt,draw) {
   const status=q.seconds>=WAIT_SOFT_MAX&&!q.ready?'FINISHING MAP DOWNLOAD':'WAITING FOR ENOUGH PLAYERS';
   showBRStage(status+'\n'+queueStatus(q.seconds,q.ready,BR_NO_BOTS),'queue');
   if(q.ready&&q.seconds>=WAIT_MIN){
-    q.avatar.char.group.removeFromParent();brQueue=null;ensureWorld('verdant');startMatch();
+    q.avatar.char.group.removeFromParent();brQueue=null;ensureWorld('verdant');startMatch(!!A.gltf.transport);
     if(A.gltf.transport){brDrop=makeDrop(G.player,A.gltf.transport.scene);G.player.char.group.visible=false;G.state='brDrop';showBRStage(IS_TOUCH?'ON THE TRANSPORT · TAP JUMP':'ON THE TRANSPORT · SPACE TO JUMP','air');}
     else showBRStage();
     return;
@@ -1302,15 +1307,18 @@ function stepBRQueue(dt,rawDt,draw) {
 }
 function stepBRDrop(dt,draw,rawDt){
   const d=brDrop;if(!d)return;pollKeys();
-  // The deployment clock is real elapsed time, with bounded substeps so a
-  // slow air frame cannot stretch the countdown or jump through terrain.
+  // Dedicate at most a small fixed number of steps to deployment physics.
+  // Vertical travel tests the floor every step, even on an especially slow frame.
   const look=consumeLook(lookSensBase*G.sens);
-  let remaining=Math.min(rawDt??dt,.35),landed=false,first=true;
+  let remaining=Math.min(rawDt??dt,1.25),landed=false,first=true;
   while(remaining>1e-4&&!landed){
-    const step=Math.min(.05,remaining);remaining-=step;
+    const step=Math.min(.15,remaining);remaining-=step;
     landed=tickDrop(d,G.player,step,input,first?look:[0,0],camera);first=false;
   }
-  if(landed){brDrop=null;showBRStage();G.state='live';zoneStart(RULES.zoneBR);resetTouchModes();ui.banner('LAST HOWL','',1100);}
+  if(landed){
+    if(G.pendingBRSpawns)spawnBRBots(G.pendingBRSpawns);G.pendingBRSpawns=null;
+    brDrop=null;showBRStage();G.state='live';zoneStart(RULES.zoneBR);resetTouchModes();ui.banner('LAST HOWL','',1100);
+  }
   else showBRStage(d.phase==='plane'?(IS_TOUCH?'ON THE TRANSPORT · TAP JUMP':'ON THE TRANSPORT · SPACE TO JUMP'):d.phase==='glide'?`GLIDING · ${Math.max(0,Math.ceil(20-d.airT))}s`:'LANDING','air');
   if(draw)renderMatch();
 }
