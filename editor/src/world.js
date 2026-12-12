@@ -7,6 +7,7 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 import { A } from './assets.js';
 import { RULES, MAPS } from './config.js';
 import { makeVerdantCuller } from './verdant-scenery.js';
+import { bakeVerdantScenery } from './verdant-light.js';
 
 export const world = {
   scene: null, collision: null, walls: [],   // walls: {mesh, hp, ttl}
@@ -50,17 +51,20 @@ export function buildWorld(mapId = 'frostline') {
 
   // baked-feel rig: lower ambient fill + stronger low sun for definition,
   // no dynamic shadow cost (pairs with ACES tone mapping set in main.js)
-  const hemi = new THREE.HemisphereLight(0xcfe4ff, 0x2e3a47, 0.85);
-  scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xffe8c8, 3.1);
-  sun.position.set(42, 34, 18);
-  scene.add(sun);
+  if (mapId !== 'verdant') {
+    const hemi = new THREE.HemisphereLight(0xcfe4ff, 0x2e3a47, 0.85);
+    scene.add(hemi);
+    const sun = new THREE.DirectionalLight(0xffe8c8, 3.1);
+    sun.position.set(42, 34, 18);
+    scene.add(sun);
+  }
 
   const map = A.gltf[cfg.mapKey].scene;
   scene.add(map);
   islandRenderBounds = [];
   cullVerdant = null;
   if (mapId === 'verdant') {
+    bakeVerdantScenery(map);
     if (!verdantCullers.has(map)) verdantCullers.set(map, makeVerdantCuller(map));
     cullVerdant = verdantCullers.get(map);
   }

@@ -6,6 +6,7 @@ import { buildWorld, cullFriendScenery, cullVerdantScenery, world, deployWall, p
 import { makeCharacter, playAnim, Mover } from './actors.js';
 import { Weapon, hitscan, applySpread, Effects } from './combat.js';
 import { Bot } from './bots.js';
+import { flattenVerdantProp } from './verdant-light.js';
 import { input, initInput, pollKeys, consumeLook, IS_TOUCH } from './input.js';
 import { openCtlEditor, applyStoredLayout } from './ctledit.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -247,6 +248,7 @@ function attachWeapon(char, wepId) {
   w.userData.handWeapon = true;
   w.userData.weaponId = wepId;
   hand.add(w);
+  if (world.mapId === "verdant") flattenVerdantProp(w);
   if (fit?.heldLength) {
     // Recovered files do not share the operative rig's units. Size in scene
     // meters after parenting, then keep the recovered hand orientation.
@@ -1040,6 +1042,7 @@ function curMode() { return MODES.find(md => md.id === G.sel.mode) || MODES[1]; 
 
 // deferred match world: built on first START, not at boot
 let worldBuilt = false;
+let matchFill = null;
 function ensureWorld(mapKey) {
   if (worldBuilt && world.mapId === mapKey) return;
   worldBuilt = true;
@@ -1047,14 +1050,15 @@ function ensureWorld(mapKey) {
   camera.updateProjectionMatrix();
   buildWorld(mapKey);
   world.scene.add(camera);   // so the view model (camera child) renders
-  // soft fill that follows the camera so the player's back is not in shadow
-  const fill = new THREE.PointLight(0xd8ecff, 30, 12, 1.6);
-  fill.position.set(0.4, 0.8, 1.2);
-  camera.add(fill);
-  // image-based lighting so metallic/textured materials do not render black
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  world.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  world.scene.environmentIntensity = 0.8;
+  if (matchFill) { camera.remove(matchFill); matchFill = null; }
+  if (mapKey !== 'verdant') {
+    matchFill = new THREE.PointLight(0xd8ecff, 30, 12, 1.6);
+    matchFill.position.set(0.4, 0.8, 1.2);
+    camera.add(matchFill);
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    world.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    world.scene.environmentIntensity = 0.8;
+  }
   G.effects = new Effects(world.scene);
 }
 
@@ -1562,7 +1566,11 @@ function cullVerdantActors() {
 function renderMatch() {
   cullFriendScenery(camera);
   cullVerdantScenery(camera);
-  if (world.mapId === 'verdant') cullVerdantActors();
+  if (world.mapId === 'verdant') {
+    cullVerdantActors();
+    flattenVerdantProp(viewModel);
+    for (const root of world.scene.children) if (root !== camera && root !== world.collision) flattenVerdantProp(root);
+  }
   renderer.render(world.scene, camera);
 }
 
