@@ -6,6 +6,7 @@ THREE.BufferGeometry.prototype.disposeBoundsTree = disposeBoundsTree;
 THREE.Mesh.prototype.raycast = acceleratedRaycast;
 import { A } from './assets.js';
 import { RULES, MAPS } from './config.js';
+import { makeVerdantCuller } from './verdant-scenery.js';
 
 export const world = {
   scene: null, collision: null, walls: [],   // walls: {mesh, hp, ttl}
@@ -25,6 +26,9 @@ const tmpV = new THREE.Vector3();
 const tmpV2 = new THREE.Vector3();
 const viewFrustum = new THREE.Frustum(), viewProjection = new THREE.Matrix4();
 let islandRenderBounds = [];
+const verdantCullers = new WeakMap();
+let cullVerdant = null;
+export function cullVerdantScenery(camera) { cullVerdant?.(camera); }
 
 // Friend Island has large, irregular static meshes whose bounding spheres
 // overlap the camera even when the geometry is off-screen. A tighter AABB
@@ -55,6 +59,11 @@ export function buildWorld(mapId = 'frostline') {
   const map = A.gltf[cfg.mapKey].scene;
   scene.add(map);
   islandRenderBounds = [];
+  cullVerdant = null;
+  if (mapId === 'verdant') {
+    if (!verdantCullers.has(map)) verdantCullers.set(map, makeVerdantCuller(map));
+    cullVerdant = verdantCullers.get(map);
+  }
   if (mapId === 'friend') {
     map.updateMatrixWorld(true);
     map.traverseVisible(mesh => {
