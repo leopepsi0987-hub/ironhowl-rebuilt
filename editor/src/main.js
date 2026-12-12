@@ -19,6 +19,7 @@ import { RULES, WEAPONS, OPERATIVES, FEMALE_OPS, BOT_NAMES, PETS, PACKS, MODES, 
 const canvas = document.getElementById('game');
 const URLQ = new URLSearchParams(location.search);
 const TESTMODE = URLQ.has('test');
+const BR_NO_BOTS = URLQ.get('br') === 'no-bots';
 const HQ = URLQ.has('hq'); // real-GPU test captures (cloud browser): full quality
 // real GPUs get MSAA; the local headless software renderer can't afford it
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !TESTMODE || HQ, powerPreference: 'high-performance' });
@@ -39,9 +40,10 @@ addEventListener('resize', () => {
 // ---------- state ----------
 let savedSel = {};
 try { savedSel = JSON.parse(localStorage.getItem('ih_sel') || '{}'); } catch (e) {}
+const savedMode = (savedSel.mode === 'ironclash' ? 'lonewolf' : savedSel.mode) || 'lonewolf';
 const G = {
   state: 'loading',          // loading | menu | countdown | live | roundEnd | matchEnd
-  sel: { op: savedSel.op || 'body', wep: WEAPON_IDS.includes(savedSel?.wep) ? savedSel.wep : 'ak47', pet: savedSel.pet || 'carrot', pack: savedSel.pack || 'pack_std', mode: (savedSel.mode === 'ironclash' ? 'lonewolf' : savedSel.mode) || 'lonewolf' },
+  sel: { op: savedSel.op || 'body', wep: WEAPON_IDS.includes(savedSel?.wep) ? savedSel.wep : 'ak47', pet: savedSel.pet || 'carrot', pack: savedSel.pack || 'pack_std', mode: BR_NO_BOTS ? 'lasthowl' : savedMode },
   fighters: [], bots: [],
   player: null,
   score: { blue: 0, red: 0 },
@@ -108,7 +110,7 @@ function setViewModel(wepId) {
 const BUILD = 'dev';
 for (const id of ['buildtag', 'hudbuild']) {
   const tag = document.getElementById(id);
-  if (tag) tag.textContent = 'Build ' + BUILD;
+  if (tag) tag.textContent = 'Build ' + BUILD + (BR_NO_BOTS ? (id === 'hudbuild' ? '\n0 bots' : ' · No-bot BR test') : '');
 }
 
 // ---------- match setup ----------
@@ -164,6 +166,7 @@ function spawnFighters() {
     }
     spawnCrates(28);
     p.yaw = Math.atan2(-(world.center.x - p.pos.x), -(world.center.z - p.pos.z));
+    if (BR_NO_BOTS) return; // Same first spawn and crates, no opponents.
     const brPool = ['ak47', 'mp40', 'scar', 'ump', 'm1014', 'kar98k', 'm4a1', 'spas12'].filter(w => A.weapons[w]);
     for (let i = 0; i < mode.red; i++) {
       const op = OPERATIVES[Math.floor(Math.random() * OPERATIVES.length)].id;
@@ -432,7 +435,7 @@ function backToMenu() {
 // leaderboard: fire-and-forget; the board lives on the free Supabase tier
 function boardSubmit() {
   const m = curMode();
-  if (m.hangout) return;
+  if (m.hangout || (m.br && BR_NO_BOTS)) return;
   const mode = m.br ? 'lasthowl' : m.id === 'duel' ? 'duel' : 'lonewolf';
   const name = (localStorage.getItem('ih_name') || 'HOWL').slice(0, 24);
   submitScore(name, mode, G.playerKills || 0);
@@ -443,7 +446,8 @@ function brEnd(won, place) {
   if (G.state === 'matchEnd') return;
   G.state = 'matchEnd';
   G.placement = place;
-  ui.banner(won ? 'BOOYAH!' : 'PLACED #' + place, won ? 'Last one standing on Verdant Isle' : 'Better luck next drop', 0);
+  if (BR_NO_BOTS) ui.banner('TEST ENDED', 'No-bot run on Verdant Isle', 0);
+  else ui.banner(won ? 'BOOYAH!' : 'PLACED #' + place, won ? 'Last one standing on Verdant Isle' : 'Better luck next drop', 0);
   if (won) playSound('victory', 0.7);
   boardSubmit();
   setTimeout(backToMenu, 6000);
@@ -1081,9 +1085,10 @@ const DEFS_PET_OK = (k) => PET_KEYS.has(k);
   G.state = 'menu';
   ui.showMenu(true);
   buildLobbyScene();
-  const saveSel = () => { try { localStorage.setItem('ih_sel', JSON.stringify(G.sel)); } catch (e) {} };
+  const saveSel = () => { try { localStorage.setItem('ih_sel', JSON.stringify(BR_NO_BOTS ? { ...G.sel, mode: savedMode } : G.sel)); } catch (e) {} };
   let lastOp = G.sel.op, lastWep = G.sel.wep, lastPet = G.sel.pet, lastPack = G.sel.pack;
   const lobbyActions = {
+    brNoBots: BR_NO_BOTS,
     get dances() { return A.danceClips.map(c => c.name); },
     ensureDances: async () => {
       if (isLoaded('dances')) return true;

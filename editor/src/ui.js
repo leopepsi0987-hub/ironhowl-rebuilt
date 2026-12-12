@@ -271,7 +271,7 @@ export const ui = {
     $('opname').textContent = op.name;
     $('oprole').textContent = op.role;
     const mode = MODES.find(m => m.id === sel.mode);
-    $('modename').textContent = mode.name + (mode.playable ? ` · ${mode.blue}v${mode.red}` : '');
+    $('modename').textContent = mode.br && actions.brNoBots ? 'LAST HOWL · NO BOTS' : mode.name + (mode.playable ? ` · ${mode.blue}v${mode.red}` : '');
     $('modeimg').src = mode.card;
 
     document.querySelectorAll('#menu .lbtn').forEach(b => {
