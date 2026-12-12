@@ -351,7 +351,6 @@ function startMatch() {
   ui.hideLoading();
   ui.showMenu(false);
   ui.showHud(true, curMode().hangout);
-  G.playerAimAt = 0;
   // lobby scene stays alive in the background; we just stop rendering it
   startRound();
 }
@@ -1281,7 +1280,7 @@ async function enterBRQueue() {
   const ok=await ensureKeys(['waiting'],{onProgress:(f)=>ui.showLoading(f,'WAITING ISLAND')});
   if(brQueue!==q)return;
   if(!ok){brQueue=null;G.state='menu';ui.hideLoading();ui.showMenu(true);return;}
-  ensureWorld('waiting');q.avatar=makeQueueAvatar(G.sel.op);G.state='brQueue';resetTouchModes();ui.hideLoading();ui.showHud(true);
+  ensureWorld('waiting');q.avatar=makeQueueAvatar(G.sel.op);q.startedAt=TESTMODE?null:performance.now();G.state='brQueue';resetTouchModes();ui.hideLoading();ui.showHud(true);
   showBRStage('WAITING FOR ENOUGH PLAYERS\n'+queueStatus(0,false,BR_NO_BOTS),'queue');
   const built=await ensureKeys(matchList(G.sel,'verdant'),{onProgress:(f)=>{q.progress=f;}});
   if(brQueue!==q||q.cancelled)return;
@@ -1290,7 +1289,7 @@ async function enterBRQueue() {
 }
 function stepBRQueue(dt,rawDt,draw) {
   const q=brQueue;if(!q?.avatar)return;
-  q.seconds+=Math.min(rawDt??dt,.25);pollKeys();tickQueue(q.avatar,dt,input,consumeLook(lookSensBase*G.sens),camera);
+  q.seconds=q.startedAt!=null ? (performance.now()-q.startedAt)/1000 : q.seconds+(rawDt??dt);pollKeys();tickQueue(q.avatar,dt,input,consumeLook(lookSensBase*G.sens),camera);
   const status=q.seconds>=WAIT_SOFT_MAX&&!q.ready?'FINISHING MAP DOWNLOAD':'WAITING FOR ENOUGH PLAYERS';
   showBRStage(status+'\n'+queueStatus(q.seconds,q.ready,BR_NO_BOTS),'queue');
   if(q.ready&&q.seconds>=WAIT_MIN){
