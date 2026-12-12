@@ -4,7 +4,7 @@ import { Mover, playAnim } from './actors.js';
 import { BOT_TUNING } from './config.js';
 import { losClear, deployWall, inZone, world } from './world.js';
 import { damageAt, WEAPONS, FEMALE_OPS } from './config.js';
-import { playSound, A } from './assets.js';
+import { A } from './assets.js';
 
 const tmp = new THREE.Vector3();
 const tmp2 = new THREE.Vector3();
@@ -98,7 +98,7 @@ export class Bot {
         }
         if (this.bursting && f.weapon.canFire()) this.shoot(hooks);
       }
-      if (f.weapon.def.mag > 0 && f.weapon.ammo === 0) f.weapon.startReload();
+      if (f.weapon.def.mag > 0 && f.weapon.ammo === 0) f.weapon.startReload(hooks.sound);
 
       // defensive wall when hurt
       if (this.wallCd <= 0 && f.hp < 90 && Math.random() < dt * T.wallChance) {
@@ -118,7 +118,7 @@ export class Bot {
       wx = this.wanderDir.x; wz = this.wanderDir.z;
       sprint = true;
       this.yaw = Math.atan2(wx, wz);
-      if (f.weapon.ammo < f.weapon.def.mag) f.weapon.startReload();
+      if (f.weapon.ammo < f.weapon.def.mag) f.weapon.startReload(hooks.sound);
     }
 
     // stay in zone
@@ -168,7 +168,7 @@ export class Bot {
     const def = f.weapon.def;
     if (def.mag > 0 && f.weapon.ammo <= 0) return;
     f.weapon.startBurst();
-    f.weapon.onShot();
+    f.weapon.onShot(hooks.sound);
     const e = this.target;
     tmp.set(f.pos.x, f.pos.y + f.height - 0.25, f.pos.z);              // muzzle-ish
     tmp2.set(e.pos.x, e.pos.y + e.height * (Math.random() < 0.18 ? 0.92 : 0.6), e.pos.z);
@@ -179,7 +179,7 @@ export class Bot {
     dir.y += (Math.random() - 0.5) * err;
     dir.z += (Math.random() - 0.5) * err * 2;
     dir.normalize();
-    playSound(def.sound, 0.25, 0.95 + Math.random() * 0.1);
+    hooks.sound(def.sound, 0.25, 0.95 + Math.random() * 0.1);
     hooks.botShot(f, tmp.clone(), dir);
     if (f.char) playAnim(f.char, 'firing_rifle', 0.08);
   }

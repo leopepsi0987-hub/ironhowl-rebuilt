@@ -56,7 +56,12 @@ try {
   for (const k of ['sens','adsSens','assist','assistWin','scopePull','musicOn','sfxVol','showFps','quality','fov','invertY'])
     if (saved[k] !== undefined) G[k] = saved[k];
 } catch (e) {}
-if (G.quality === 'low') renderer.setPixelRatio(1);
+function applyRenderScale(inMatch) {
+  const low = G.quality === 'low';
+  const ratio = low ? (inMatch && world.mapId === 'verdant' ? 0.65 : 1) : Math.min(devicePixelRatio, 2);
+  if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
+}
+applyRenderScale(false);
 setSfxVolume(G.sfxVol);
 function saveSettings() {
   try {
@@ -325,6 +330,7 @@ function makeBotFighter(name, team, opId, wepId) {
 }
 
 function startMatch() {
+  applyRenderScale(true);
   G._layoutApplied = false;
   applyStoredLayout();
   G.score.blue = 0; G.score.red = 0;
@@ -403,6 +409,7 @@ function togglePause(on) {
 }
 
 function backToMenu() {
+  applyRenderScale(false);
   resetTouchModes();
   G.paused = false;
   const pm = document.getElementById('pausemenu'); if (pm) pm.style.display = 'none';
@@ -1141,7 +1148,7 @@ const DEFS_PET_OK = (k) => PET_KEYS.has(k);
       if (k === 'fov') G.fov = Math.max(65, Math.min(100, v));
       if (k === 'sfxvol') { G.sfxVol = v; setSfxVolume(v); }
       if (k === 'showfps') { G.showFps = !!v; const f = document.getElementById('fps'); if (f) f.style.display = G.showFps ? 'block' : 'none'; }
-      if (k === 'quality') { G.quality = v === 'low' ? 'low' : 'high'; renderer.setPixelRatio(G.quality === 'low' ? 1 : Math.min(devicePixelRatio, 2)); }
+      if (k === 'quality') { G.quality = v === 'low' ? 'low' : 'high'; applyRenderScale(G.state !== 'menu'); }
       if (k === 'music') { G.musicOn = v; if (!v) musicStop(); else if (G.state === 'menu') musicStart(); }
       saveSettings();
     },
@@ -1474,6 +1481,7 @@ function frame(dt, doRender, rawDt) {
       const far = b.f.alive && !b.f.downed && b.f.pos.distanceToSquared(G.player.pos) > 80 * 80;
       if (far && (G._botTick + botPhase) % 4 !== 0) continue; // mixer advances with the scaled dt on the bot's own tick
       b.update(far ? dt * 4 : dt, G.fighters, {
+        sound: (name, volume, rate) => playBotSound(b.f, name, volume, rate),
         botShot: (botF, origin, dir) => {
           const hit = hitscan(botF, origin, dir, G.fighters);
           const end = hit ? hit.point : origin.clone().addScaledVector(dir, 120);
@@ -1524,9 +1532,34 @@ function frame(dt, doRender, rawDt) {
   if (doRender) renderMatch();
 }
 
+// Use the viewer position so spectating keeps the same audible ranges.
+function playBotSound(fighter, name, volume, rate) {
+  if (G.state !== 'live' || G.paused || !G.fighters.includes(fighter)) return;
+  const quiet = name === 'reload' || name === 'dryfire';
+  const near = quiet ? 5 : 10, far = quiet ? 24 : 90;
+  const d2 = fighter.pos.distanceToSquared(camera.position);
+  if (d2 >= far * far) return;
+  const t = THREE.MathUtils.clamp((far - Math.sqrt(d2)) / (far - near), 0, 1);
+  playSound(name, volume * t * t, rate);
+}
+
+const actorFrustum = new THREE.Frustum(), actorPV = new THREE.Matrix4();
+const actorBounds = new THREE.Sphere(new THREE.Vector3(), 5);
+function cullVerdantActors() {
+  camera.updateMatrixWorld();
+  actorFrustum.setFromProjectionMatrix(actorPV.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  // Culling the character group changes rendering only, not animation, hitboxes or AI.
+  for (const bot of G.bots) if (bot.f.char) {
+    actorBounds.center.copy(bot.f.pos);
+    actorBounds.center.y += 1;
+    bot.f.char.group.visible = actorFrustum.intersectsSphere(actorBounds);
+  }
+}
+
 function renderMatch() {
   cullFriendScenery(camera);
   cullVerdantScenery(camera);
+  if (world.mapId === 'verdant') cullVerdantActors();
   renderer.render(world.scene, camera);
 }
 
@@ -1553,6 +1586,7 @@ window.__damage = (i, amt) => { const f = G.fighters[i]; if (f) damageFighter(f,
     startMatch();
   };
   window.__slotTest = { spawnDrop, refreshPack };
+  window.__playBotSound = playBotSound;
   window.__crates = crates;
   window.__spawnCrates = spawnCrates;
   window.__spawnClear = spawnClear;

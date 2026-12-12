@@ -24,10 +24,10 @@ export class Weapon {
   set reserve(n) { if (this.ammoPool && this.ammoType) this.ammoPool[this.ammoType] = n; else this._reserve = n; }
   get melee() { return this.def.mode === 'melee'; }
   canFire() { return this.cd <= 0 && this.reloading <= 0 && (this.def.mag === 0 || this.ammo > 0); }
-  startReload() {
+  startReload(sound = playSound) {
     if (this.reloading > 0 || this.def.mag === 0 || this.ammo >= this.def.mag || this.reserve <= 0) return false;
     this.reloading = this.def.reload;
-    playSound('reload', 0.5);
+    sound('reload', 0.5);
     return true;
   }
   update(dt) {
@@ -38,7 +38,7 @@ export class Weapon {
     }
     this.recoil = Math.max(0, this.recoil - dt * 3.2);
   }
-  onShot() {
+  onShot(sound = playSound) {
     if (this.def.mag > 0) this.ammo--;
     if (this.def.mode === 'auto') this.cd = this.def.interval;
     else if (this.def.mode === 'burst') {
@@ -47,7 +47,7 @@ export class Weapon {
     }
     else this.cd = this.def.cycle;
     this.recoil = Math.min(1, this.recoil + 0.16 * this.def.recoil);
-    if (this.def.mag > 0 && this.ammo === 0) setTimeout(() => playSound('dryfire', 0.4), 60);
+    if (this.def.mag > 0 && this.ammo === 0) setTimeout(() => sound('dryfire', 0.4), 60);
   }
   startBurst() { if (this.def.mode === 'burst') this.burstLeft = this.def.shots; }
 }

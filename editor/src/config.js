@@ -39,7 +39,7 @@ export const MAPS = {
   frostline: { mapKey: 'map', colKey: 'collision', arena: ARENA, sky: 0x9ab8d4, fog: [50, 200], camFar: 400 },
   outpost:   { mapKey: 'outpost', colKey: 'outpostcol', arena: { x0: -130, x1: 100, z0: 290, z1: 500 }, sky: 0x9ab8d4, fog: [80, 400], camFar: 700 },
   friend:    { mapKey: 'friend', colKey: 'friendcol', arena: { x0: -300, x1: 300, z0: -300, z1: 300 }, sky: 0x9fd0e8, fog: [125, 355], camFar: 385 },
-  verdant:   { mapKey: 'verdant', colKey: 'verdantcol', arena: VARENA, land: [4.5, 60], sky: 0x9fcdb8, fog: [100, 700], camFar: 900 },
+  verdant:   { mapKey: 'verdant', colKey: 'verdantcol', arena: VARENA, land: [4.5, 60], sky: 0x9fcdb8, fog: [85, 340], camFar: 350 },
   // Garage test map (Fares's second export, Dec 11): indoor box ~44x26m, floor y=-0.2
   garage:    { mapKey: 'garage', colKey: 'garagecol', arena: { x0: -21, x1: 21, z0: -12, z1: 12 }, sky: 0x8fa3b8, fog: [40, 160], camFar: 300 },
 };
