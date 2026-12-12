@@ -1300,9 +1300,16 @@ function stepBRQueue(dt,rawDt,draw) {
   }
   if(draw)renderer.render(world.scene,camera);
 }
-function stepBRDrop(dt,draw){
+function stepBRDrop(dt,draw,rawDt){
   const d=brDrop;if(!d)return;pollKeys();
-  const landed=tickDrop(d,G.player,dt,input,consumeLook(lookSensBase*G.sens),camera);
+  // The deployment clock is real elapsed time, with bounded substeps so a
+  // slow air frame cannot stretch the countdown or jump through terrain.
+  const look=consumeLook(lookSensBase*G.sens);
+  let remaining=Math.min(rawDt??dt,.35),landed=false,first=true;
+  while(remaining>1e-4&&!landed){
+    const step=Math.min(.05,remaining);remaining-=step;
+    landed=tickDrop(d,G.player,step,input,first?look:[0,0],camera);first=false;
+  }
   if(landed){brDrop=null;showBRStage();G.state='live';zoneStart(RULES.zoneBR);resetTouchModes();ui.banner('LAST HOWL','',1100);}
   else showBRStage(d.phase==='plane'?(IS_TOUCH?'ON THE TRANSPORT · TAP JUMP':'ON THE TRANSPORT · SPACE TO JUMP'):d.phase==='glide'?`GLIDING · ${Math.max(0,Math.ceil(20-d.airT))}s`:'LANDING','air');
   if(draw)renderMatch();
@@ -1453,7 +1460,7 @@ function frame(dt, doRender, rawDt) {
   if (fpsT >= 0.5) { const f = fpsEl(); if (f) { f.textContent = Math.round(fpsAcc / fpsT) + ' FPS'; f.style.display = G.showFps ? 'block' : 'none'; } fpsAcc = 0; fpsT = 0; }
   const p = G.player;
   if(G.state==='brQueue'){stepBRQueue(dt,rawDt,doRender);return;}
-  if(G.state==='brDrop'){stepBRDrop(dt,doRender);return;}
+  if(G.state==='brDrop'){stepBRDrop(dt,doRender,rawDt);return;}
   if(G.state==='loading')return;
 
   if (G.state === 'menu') {

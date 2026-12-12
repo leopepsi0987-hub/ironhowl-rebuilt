@@ -43,8 +43,8 @@ export function tickDrop(drop,p,dt,input,look,camera) {
   drop.planeT+=dt;plane.position.z=route.z-220+drop.planeT*35;
   for(const n of drop.propellers)n.rotateZ(dt*27);
   if(drop.phase==='plane') {
-    camera.position.copy(plane.position).add(v(28,16,-38));camera.lookAt(plane.position.clone().add(v(0,2,0)));
-    if(input.jumpPressed||drop.planeT>=12){drop.phase='glide';p.pos.set(plane.position.x,plane.position.y-7,plane.position.z-12);}
+    camera.position.copy(plane.position).add(v(23,13,-32));camera.lookAt(plane.position.clone().add(v(0,2,0)));
+    if(input.jumpPressed||drop.planeT>=12){drop.phase='glide';const a=world.cfg.arena;p.pos.set(plane.position.x,plane.position.y-7,THREE.MathUtils.clamp(plane.position.z-12,a.z0+1,a.z1-1));}
     input.jumpPressed=false;return false;
   }
   drop.airT+=dt;
