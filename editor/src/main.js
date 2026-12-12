@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { loadAll, loadLobby, ensureKeys, isLoaded, matchList, A, audioUnlock, playSound, musicStart, musicStop, musicSet, WEAPON_IDS , setSfxVolume } from './assets.js';
 import { makeItems, throwNade, updateItems, useMedkit, cycleNade, NADE_INFO, NADE_KINDS } from './items.js';
-import { buildWorld, world, deployWall, previewWall, clearWallPreview, updateWalls, zoneStart, zoneReset, updateZone, inZone, groundAt, rayHit, brSpawnPoints, placeCars, spawnClear } from './world.js';
+import { buildWorld, cullFriendScenery, world, deployWall, previewWall, clearWallPreview, updateWalls, zoneStart, zoneReset, updateZone, inZone, groundAt, rayHit, brSpawnPoints, placeCars, spawnClear } from './world.js';
 import { makeCharacter, playAnim, Mover } from './actors.js';
 import { Weapon, hitscan, applySpread, Effects } from './combat.js';
 import { Bot } from './bots.js';
@@ -1510,7 +1510,12 @@ function frame(dt, doRender) {
     ui.hud(p.hp, RULES.hp, hg ? '' : (Number.isFinite(p.weapon.reserve) ? p.weapon.ammo + ' / ' + p.weapon.reserve : p.weapon.ammo), hg ? 0 : p.weapon.def.mag, hg ? '' : p.weapon.def.name, hg ? null : p.wallCd, G.score.blue, G.score.red, G.state === 'live' ? G.roundT : G.countT);
   }
 
-  if (doRender) renderer.render(world.scene, camera);
+  if (doRender) renderMatch();
+}
+
+function renderMatch() {
+  cullFriendScenery(camera);
+  renderer.render(world.scene, camera);
 }
 
 // ---------- test hooks (headless verification; harmless in production) ----------
@@ -1543,6 +1548,6 @@ window.__damage = (i, amt) => { const f = G.fighters[i]; if (f) damageFighter(f,
   window.__bgRate = (r) => { if (lobby.bgVideo) lobby.bgVideo.playbackRate = r; };
   window.__render = (dt = 0.016) => {
     if (G.state === 'menu') { lobbyFrame(dt); }
-    else renderer.render(world.scene, camera);
+    else renderMatch();
   };
 }
