@@ -1,0 +1,371 @@
+// World: scene, map, collision queries, zone, frost walls, spawn points.
+import * as THREE from 'three';
+import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
+THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
+THREE.BufferGeometry.prototype.disposeBoundsTree = disposeBoundsTree;
+THREE.Mesh.prototype.raycast = acceleratedRaycast;
+import { A } from './assets.js';
+import { RULES, MAPS } from './config.js';
+import { makeVerdantCuller } from './verdant-scenery.js';
+
+export const world = {
+  scene: null, collision: null, walls: [],   // walls: {mesh, hp, ttl}
+  bounds: null, center: new THREE.Vector3(),
+  spawns: { blue: [], red: [] },
+  carProps: [],
+  zone: { cx: 0, cz: 0, r0: 30, r: 30, target: 30, dps: 0, phase: 0, timer: 0, active: false, mesh: null },
+};
+
+const ray = new THREE.Raycaster();
+ray.firstHitOnly = true;
+function bvhify(root) {
+  root.traverse(o => { if (o.isMesh && o.geometry && !o.geometry.boundsTree) o.geometry.computeBoundsTree(); });
+}
+const DOWN = new THREE.Vector3(0, -1, 0);
+const tmpV = new THREE.Vector3();
+const tmpV2 = new THREE.Vector3();
+const viewFrustum = new THREE.Frustum(), viewProjection = new THREE.Matrix4();
+let islandRenderBounds = [];
+const verdantCullers = new WeakMap();
+let cullVerdant = null;
+export function cullVerdantScenery(camera) { cullVerdant?.(camera); }
+
+// Friend Island has large, irregular static meshes whose bounding spheres
+// overlap the camera even when the geometry is off-screen. A tighter AABB
+// filter is render-only; the independently loaded collider is never toggled.
+export function cullFriendScenery(camera) {
+  if (world.mapId !== 'friend') return;
+  camera.updateMatrixWorld();
+  viewFrustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  for (const { mesh, box } of islandRenderBounds) mesh.visible = viewFrustum.intersectsBox(box);
+}
+
+
+export function buildWorld(mapId = 'frostline') {
+  const cfg = MAPS[mapId] || MAPS.frostline;
+  world.mapId = mapId; world.cfg = cfg;
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(cfg.sky);
+  scene.fog = new THREE.Fog(cfg.sky, cfg.fog[0], cfg.fog[1]);
+
+  // baked-feel rig: lower ambient fill + stronger low sun for definition,
+  // no dynamic shadow cost (pairs with ACES tone mapping set in main.js)
+  const hemi = new THREE.HemisphereLight(0xcfe4ff, 0x2e3a47, 0.85);
+  scene.add(hemi);
+  const sun = new THREE.DirectionalLight(0xffe8c8, 3.1);
+  sun.position.set(42, 34, 18);
+  scene.add(sun);
+
+  const map = A.gltf[cfg.mapKey].scene;
+  scene.add(map);
+  islandRenderBounds = [];
+  cullVerdant = null;
+  if (mapId === 'verdant') {
+    if (!verdantCullers.has(map)) verdantCullers.set(map, makeVerdantCuller(map));
+    cullVerdant = verdantCullers.get(map);
+  }
+  if (mapId === 'friend') {
+    map.updateMatrixWorld(true);
+    map.traverseVisible(mesh => {
+      if (!mesh.isMesh || mesh.isSkinnedMesh || mesh.isInstancedMesh || mesh.morphTargetInfluences?.length || !mesh.geometry) return;
+      if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+      const box = mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrixWorld);
+      if (!box.isEmpty()) islandRenderBounds.push({mesh, box});
+    });
+  }
+
+  // collision mesh: invisible, used for all raycasts
+  const col = A.gltf[cfg.colKey].scene;
+  col.visible = false;
+  // double-sided so downward rays cannot slip through faces wound the wrong way
+  col.traverse(o => { if (o.material) { o.material.side = THREE.DoubleSide; } });
+  col.updateMatrixWorld(true);
+  bvhify(col);
+  scene.add(col);
+  world.collision = col;
+  world.scene = scene;
+
+  // bounds from collision
+  const box = new THREE.Box3().setFromObject(col);
+  world.bounds = box;
+  box.getCenter(world.center);
+
+  // zone ring visual
+  const zg = new THREE.CylinderGeometry(1, 1, 30, 48, 1, true);
+  const zm = new THREE.MeshBasicMaterial({ color: 0x3b82f6, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false });
+  world.zone.mesh = new THREE.Mesh(zg, zm);
+  world.zone.mesh.visible = false;
+  scene.add(world.zone.mesh);
+
+  findSpawns(cfg);
+  world.carProps = [];
+  return scene;
+}
+
+// parked cars near the hangout spawn (props only, no driving)
+const CAR_KEYS = ['car_corvette', 'car_gtr', 'car_monster', 'car_truck70'];
+export function placeCars(base) {
+  // clear any props from a previous visit
+  for (const old of world.carProps) world.scene.remove(old);
+  world.carProps = [];
+  const by = base.y;
+  let placed = 0;
+  for (let i = 0; placed < CAR_KEYS.length && i < 24; i++) {
+    const k = CAR_KEYS[placed];
+    const g = A.gltf[k];
+    if (!g) { placed++; continue; }
+    const ang = i * 1.1 + 0.4;
+    const r = 9 + (i % 3) * 5;
+    const x = base.x + Math.cos(ang) * r, z = base.z + Math.sin(ang) * r;
+    const gy = groundAt(x, z, by + 25, 90);
+    if (gy === null || Math.abs(gy - by) > 4) continue;   // water or a roof: try the next spot
+    const car = g.scene.clone(true);
+    car.name = 'prop_' + k;
+    car.position.set(x, 0, z);
+    car.rotation.y = ang + Math.PI / 2;
+    // normalize: real-car footprint ~4.6m long, wheels on the ground
+    const bb = new THREE.Box3().setFromObject(car);
+    const size = bb.getSize(new THREE.Vector3());
+    const longest = Math.max(size.x, size.z) || 4.6;
+    const s = 4.6 / longest;
+    if (s < 0.5 || s > 2) car.scale.setScalar(s);
+    const bb2 = new THREE.Box3().setFromObject(car);
+    car.position.y = gy - bb2.min.y;
+    world.scene.add(car);
+    world.carProps.push(car);
+    placed++;
+  }
+}
+
+function findSpawns(cfg) {
+  const ARENA = cfg.arena;
+  const b = world.bounds;
+  // The map carries decorative geometry far outside the arena (stray ice
+  // chunks hundreds of units out, an iceberg underside far below), so raw
+  // bounds and even trimmed percentiles get fooled. Sample a ground grid,
+  // take the modal floor level, then keep only the LARGEST CONNECTED
+  // cluster of playable cells - that is the arena.
+  const N = 61;
+  const dx = (ARENA.x1 - ARENA.x0) / (N - 1), dz = (ARENA.z1 - ARENA.z0) / (N - 1);
+  const ys = new Array(N * N).fill(null);
+  const hist = new Map();
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    const y = groundAt(ARENA.x0 + i * dx, ARENA.z0 + j * dz, b.max.y + 5, 600);
+    ys[i * N + j] = y;
+    if (y !== null) { const k = Math.round(y / 2) * 2; hist.set(k, (hist.get(k) || 0) + 1); }
+  }
+  const floorY = hist.size ? [...hist.entries()].sort((p, q) => q[1] - p[1])[0][0] : 0;
+  const ok = (i, j) => { const y = ys[i * N + j]; return y !== null && Math.abs(y - floorY) <= 8; };
+  // largest connected component over playable cells
+  const label = new Int32Array(N * N).fill(-1);
+  let best = [], cur = 0;
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    if (!ok(i, j) || label[i * N + j] >= 0) continue;
+    const comp = [];
+    const stack = [[i, j]];
+    label[i * N + j] = cur;
+    while (stack.length) {
+      const [ci, cj] = stack.pop();
+      comp.push([ci, cj]);
+      for (const [ni, nj] of [[ci-1,cj],[ci+1,cj],[ci,cj-1],[ci,cj+1]]) {
+        if (ni < 0 || nj < 0 || ni >= N || nj >= N) continue;
+        if (ok(ni, nj) && label[ni * N + nj] < 0) { label[ni * N + nj] = cur; stack.push([ni, nj]); }
+      }
+    }
+    cur++;
+    if (comp.length > best.length) best = comp;
+  }
+  let sizeX, sizeZ;
+  const c = world.center;
+  if (best.length >= 8) {
+    const xs = best.map(([i]) => ARENA.x0 + i * dx);
+    const zs = best.map(([, j]) => ARENA.z0 + j * dz);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+    sizeX = x1 - x0 + dx; sizeZ = z1 - z0 + dz;
+    c.set((x0 + x1) / 2, floorY, (z0 + z1) / 2);
+    // spawn cells: rows near each z edge of the cluster, but only from
+    // ERODED cells (all 4 neighbours playable) so spawns never sit on a
+    // ledge or next to a collision hole
+    const inBest = new Set(best.map(([i, j]) => i * N + j));
+    const solid = best.filter(([i, j]) =>
+      inBest.has((i-1)*N+j) && inBest.has((i+1)*N+j) && inBest.has(i*N+j-1) && inBest.has(i*N+j+1));
+    const open = solid.filter(([i, j]) => { const x = ARENA.x0 + i * dx, z = ARENA.z0 + j * dz; const y = groundAt(x, z, floorY + 20, 40); return y !== null && spawnClear(x, y, z); });
+    const pool = open.length >= 8 ? open : (solid.length >= 8 ? solid : best);
+    const zEdge = sizeZ * 0.15;
+    const blueCells = pool.filter(([, j]) => ARENA.z0 + j * dz <= z0 + zEdge);
+    const redCells = pool.filter(([, j]) => ARENA.z0 + j * dz >= z1 - zEdge);
+    const spread = (cellsArr) => {
+      const sorted = [...cellsArr].sort((p, q) => p[0] - q[0]);
+      const out = [];
+      for (let k = 0; k < 5 && sorted.length; k++) {
+        const [i, j] = sorted[Math.floor((k + 0.5) / 5 * sorted.length) % sorted.length];
+        const x = ARENA.x0 + i * dx, z = ARENA.z0 + j * dz;
+        const y = groundAt(x, z, floorY + 20, 40);
+        out.push(new THREE.Vector3(x, y !== null ? y : floorY, z));
+      }
+      return out;
+    };
+    world.spawns = { blue: spread(blueCells.length ? blueCells : pool), red: spread(redCells.length ? redCells : pool) };
+  } else {
+    sizeX = b.max.x - b.min.x; sizeZ = b.max.z - b.min.z;
+    c.y = floorY;
+    world.spawns = {
+      blue: [new THREE.Vector3(c.x, floorY, c.z - sizeZ * 0.35)],
+      red: [new THREE.Vector3(c.x, floorY, c.z + sizeZ * 0.35)],
+    };
+  }
+  world.zone.cx = c.x; world.zone.cz = c.z;
+  world.zone.r0 = Math.min(sizeX, sizeZ) * RULES.zoneStart * 0.5;
+}
+
+// ---- spawn clearance: no collider within ~0.9m at chest height ----
+const CARDINALS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+export function spawnClear(x, y, z) {
+  if (!world.collision) return true;
+  for (const [dx, dz] of CARDINALS) {
+    tmpV.set(x, y + 0.9, z);
+    ray.set(tmpV, tmpV2.set(dx, 0, dz));
+    ray.far = 0.9;
+    if (ray.intersectObject(world.collision, true).length) return false;
+  }
+  return true;
+}
+
+// ---- BR spawn sampler: n spread points across the playable cluster ----
+export function brSpawnPoints(n) {
+  const cfg = world.cfg || MAPS.frostline;
+  const ARENA = cfg.arena;
+  const c = world.center;
+  const pts = [];
+  let tries = 0;
+  while (pts.length < n && tries < n * 40) {
+    tries++;
+    const x = ARENA.x0 + Math.random() * (ARENA.x1 - ARENA.x0);
+    const z = ARENA.z0 + Math.random() * (ARENA.z1 - ARENA.z0);
+    const y = groundAt(x, z, cfg.land ? 120 : c.y + 60, cfg.land ? 260 : 300);
+    if (y === null) continue;
+    if (cfg.land ? (y < cfg.land[0] || y > cfg.land[1]) : Math.abs(y - c.y) > 10) continue;
+    if (pts.some(p => (p.x - x) * (p.x - x) + (p.z - z) * (p.z - z) < 18 * 18)) continue;
+    if (!spawnClear(x, y, z)) continue;
+    pts.push(new THREE.Vector3(x, y, z));
+  }
+  while (pts.length < n) pts.push(new THREE.Vector3(c.x + (Math.random() - 0.5) * 40, c.y, c.z + (Math.random() - 0.5) * 40));
+  return pts;
+}
+
+// ---- collision queries ----
+export function groundAt(x, z, fromY = 50, maxDist = 200) {
+  tmpV.set(x, fromY, z);
+  ray.set(tmpV, DOWN);
+  ray.far = maxDist;
+  const hits = ray.intersectObject(world.collision, true);
+  return hits.length ? hits[0].point.y : null;
+}
+
+export function rayHit(origin, dir, far = 100) {
+  ray.set(origin, dir);
+  ray.far = far;
+  const targets = [world.collision, ...world.walls.map(w => w.mesh)];
+  const hits = ray.intersectObjects(targets, true);
+  return hits.length ? hits[0] : null;
+}
+
+export function losClear(a, b) {
+  tmpV.copy(b).sub(a);
+  const d = tmpV.length();
+  tmpV.normalize();
+  const hit = rayHit(a, tmpV, d);
+  return !hit;
+}
+
+// ---- frost walls ----
+function wallPoint(pos, yaw) {
+  const px = pos.x + Math.sin(yaw) * 2.2;
+  const pz = pos.z + Math.cos(yaw) * 2.2;
+  const gy = groundAt(px, pz, pos.y + 3);
+  return { px, pz, gy };
+}
+function setWallPose(mesh, pos, yaw, point) {
+  mesh.scale.setScalar(1.6);
+  mesh.rotation.y = yaw;
+  mesh.position.set(point.px, (point.gy ?? pos.y) + 1, point.pz);
+}
+let wallGhost = null;
+export function clearWallPreview() {
+  if (!wallGhost) return;
+  wallGhost.removeFromParent();
+  wallGhost.material.dispose();
+  wallGhost = null;
+}
+export function previewWall(pos, yaw) {
+  const point = wallPoint(pos, yaw);
+  const valid = point.gy !== null && Math.abs(point.gy - pos.y) < 1.25 && !rayHit(
+    new THREE.Vector3(pos.x, pos.y + .75, pos.z), new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)), 2.2);
+  if (!wallGhost) {
+    const material = new THREE.MeshBasicMaterial({transparent: true, opacity: .49, depthWrite: false});
+    wallGhost = A.gltf.wall.scene.clone(true);
+    wallGhost.traverse(o => { if (o.isMesh) o.material = material; });
+    wallGhost.material = material;
+    world.scene.add(wallGhost);
+  }
+  wallGhost.material.color.setHex(valid ? 0x62bbff : 0xf57b81);
+  setWallPose(wallGhost, pos, yaw, point);
+  return valid;
+}
+export function deployWall(pos, yaw) {
+  const mesh = A.gltf.wall.scene.clone(true);
+  setWallPose(mesh, pos, yaw, wallPoint(pos, yaw));
+  world.scene.add(mesh);
+  world.walls.push({ mesh, ttl: RULES.wallLifetime });
+  return mesh;
+}
+
+export function updateWalls(dt) {
+  for (let i = world.walls.length - 1; i >= 0; i--) {
+    const w = world.walls[i];
+    w.ttl -= dt;
+    if (w.ttl < 2) w.mesh.position.y -= dt * 1.2;
+    if (w.ttl <= 0) { world.scene.remove(w.mesh); world.walls.splice(i, 1); }
+  }
+}
+
+// ---- zone ----
+export function zoneStart(phases) {
+  const z = world.zone;
+  z.phases = phases || RULES.zone;
+  z.phase = 0; z.timer = z.phases[0].delay;
+  z.r = z.r0; z.target = z.r0; z.dps = 0; z.active = true;
+  z.mesh.visible = true;
+}
+export function zoneReset() {
+  const z = world.zone;
+  z.active = false; z.dps = 0; z.r = z.r0; z.mesh.visible = false;
+}
+export function updateZone(dt) {
+  const z = world.zone;
+  if (!z.active) return;
+  z.timer -= dt;
+  const phases = z.phases || RULES.zone;
+  if (z.timer <= 0 && z.phase < phases.length) {
+    const p = phases[z.phase];
+    if (z.target === z.r && z.phase < phases.length) {
+      // begin shrink toward next radius
+      z.target = z.r0 * (RULES.zoneStart + (RULES.zoneFinal - RULES.zoneStart) * ((z.phase + 1) / phases.length)) / RULES.zoneStart * RULES.zoneStart;
+      z.target = z.r0 * THREE.MathUtils.lerp(1, RULES.zoneFinal / RULES.zoneStart, (z.phase + 1) / phases.length);
+      z.dps = p.dps;
+      z.timer = p.shrink;
+      z.phase++;
+    }
+  }
+  if (z.r > z.target) {
+    z.r = Math.max(z.target, z.r - dt * (z.r0 * 0.5 / 12) * 2);
+  }
+  z.mesh.scale.set(z.r, 1, z.r);
+  z.mesh.position.set(z.cx, world.center.y + 15, z.cz);
+}
+export function inZone(pos) {
+  const z = world.zone;
+  if (!z.active) return true;
+  const dx = pos.x - z.cx, dz = pos.z - z.cz;
+  return dx * dx + dz * dz <= z.r * z.r;
+}

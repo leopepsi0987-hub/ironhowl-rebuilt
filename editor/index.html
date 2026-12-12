@@ -96,7 +96,10 @@
   #hud{ position:fixed; inset:0; z-index:30; pointer-events:none; display:none; }
   #topbar{ position:absolute; top:max(8px, env(safe-area-inset-top)); left:50%; transform:translateX(-50%); display:flex; gap:10px; align-items:center; background:rgba(0,0,0,.45); padding:6px 14px; border-radius:10px; font-weight:900; }
   #topbar .blue{ color:var(--blue); } #topbar .red{ color:var(--red); }
-  #fps{ position:absolute; top:max(10px, env(safe-area-inset-top)); left:calc(50% + 110px); background:rgba(0,0,0,.45); padding:4px 9px; border-radius:8px; font-weight:800; font-size:12px; color:#7CFF6B; font-variant-numeric:tabular-nums; z-index:5; pointer-events:none; }
+  #matchdebug{ position:absolute; top:max(10px, env(safe-area-inset-top)); left:calc(50% + 110px); display:grid; gap:2px; justify-items:start; z-index:5; }
+  #hudbuild, #fps{ background:rgba(0,0,0,.45); padding:4px 9px; border-radius:8px; font-weight:800; font-size:12px; color:#7CFF6B; font-variant-numeric:tabular-nums; z-index:5; pointer-events:none; }
+  #hudbuild{ color:#e5e7eb; font-size:10px; }
+  #buildtag{ text-align:center; font-size:11px; font-weight:700; color:#e5e7eb; user-select:none; }
   #timer{ font-variant-numeric:tabular-nums; color:#e5e7eb; }
   #killfeed{ position:absolute; top:max(122px, calc(env(safe-area-inset-top) + 114px)); right:10px; display:flex; flex-direction:column; gap:4px; align-items:flex-end; }
   .kf{ background:rgba(0,0,0,.5); padding:4px 10px; border-radius:6px; font-size:12px; font-weight:600; }
@@ -265,7 +268,7 @@
   <div class="launchbox">
     <button id="modecard"><img id="modeimg" src="art/card-frostline.jpg" alt=""><span><b>CASUAL</b><small id="modename">LONE WOLF · 4v4</small></span><span class="chev">▲</span></button>
     <button id="playbtn">START ▶</button>
-    <div id="buildtag" style="text-align:center; font-size:9px; letter-spacing:1px; color:rgba(148,163,184,.55); margin-top:4px; user-select:none;"></div>
+    <div id="buildtag"></div>
   </div>
   <button id="gearbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M18.5 5.5l-1.8 1.8M7.3 16.7l-1.8 1.8"/></svg></button>
 </div>
@@ -283,7 +286,7 @@
 
 <div id="hud">
   <div id="topbar"><span class="blue" id="scoreB">0</span><span id="timer">1:30</span><span class="red" id="scoreR">0</span></div>
-    <div id="fps">-- FPS</div>
+    <div id="matchdebug"><div id="fps">-- FPS</div><div id="hudbuild"></div></div>
   <div id="killfeed"></div>
   <div id="health"><div id="healthbar"><div></div></div><div id="healthnum">200 HP</div></div>
   <div id="ammo">30<small id="wname">VYPR-7</small></div>
@@ -336,6 +339,6 @@
   </div>
 </div>
 
-<script type="module" src="./src/main.js"></script>
+<script type="module" src="./builds/1/main.js"></script>
 </body>
 </html>

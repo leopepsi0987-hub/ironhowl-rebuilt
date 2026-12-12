@@ -104,8 +104,11 @@ function setViewModel(wepId) {
   camera.add(viewModel);
 }
 
-const BUILD = '20261211-katana-off';
-{ const bt = document.getElementById('buildtag'); if (bt) bt.textContent = 'build ' + BUILD; }
+const BUILD = 'dev';
+for (const id of ['buildtag', 'hudbuild']) {
+  const tag = document.getElementById(id);
+  if (tag) tag.textContent = 'Build ' + BUILD;
+}
 
 // ---------- match setup ----------
 function faceCenter(bot, f) {

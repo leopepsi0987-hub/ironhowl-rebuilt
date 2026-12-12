@@ -250,7 +250,7 @@ export function makeCinderCurl(gun, camera) {
        totalEmissiveRadiance += vec3(1.05, .05, .13) * pulse * (0.45 + 0.55 * rim);`);
   };
   const body = makeTube(bodyMat);
-  
+
   const len2 = len;
   // head: ONE flat sprite (no extra geometry or lights). Drawn pointing right, then
   // turned on screen to follow the snake's direction of travel.
