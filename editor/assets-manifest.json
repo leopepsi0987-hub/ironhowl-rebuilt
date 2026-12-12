@@ -104,6 +104,8 @@
   "art/packs/pack-arctic.webp": 7194,
   "art/packs/pack-crimson.webp": 5880,
   "art/packs/pack-gold.webp": 7892,
+  "models/friend-island.glb": 17182376,
+  "models/friend-island-collision.glb": 343464,
   "models/garage.glb": 3603668,
   "models/garage-collision.glb": 315676,
   "models/bomb.glb": 44504,

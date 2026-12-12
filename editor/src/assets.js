@@ -148,7 +148,7 @@ const fmtMB = (b) => (b / 1048576).toFixed(1) + ' MB';
 // ---- persistent cache (Cache API) ----
 const CACHE_NAME = 'ih-assets-v1';
 const RESIZED_LOOT = new Set(['scar','awm','m1014','mp40','spas12','ump','m249'].map(w => `models/weapons/${w}.glb`));
-const cacheURL = url => RESIZED_LOOT.has(url) ? url + '?v=loot-1k' : url;
+const cacheURL = url => url === 'models/friend-island.glb' ? url + '?v=foliage-1' : RESIZED_LOOT.has(url) ? url + '?v=loot-1k' : url;
 async function cacheGet(url) {
   try { const c = await caches.open(CACHE_NAME); const hit = await c.match(cacheURL(url)); return hit ? await hit.arrayBuffer() : null; }
   catch (e) { return null; }

@@ -23,6 +23,19 @@ function bvhify(root) {
 const DOWN = new THREE.Vector3(0, -1, 0);
 const tmpV = new THREE.Vector3();
 const tmpV2 = new THREE.Vector3();
+const viewFrustum = new THREE.Frustum(), viewProjection = new THREE.Matrix4();
+let islandRenderBounds = [];
+
+// Friend Island has large, irregular static meshes whose bounding spheres
+// overlap the camera even when the geometry is off-screen. A tighter AABB
+// filter is render-only; the independently loaded collider is never toggled.
+export function cullFriendScenery(camera) {
+  if (world.mapId !== 'friend') return;
+  camera.updateMatrixWorld();
+  viewFrustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  for (const { mesh, box } of islandRenderBounds) mesh.visible = viewFrustum.intersectsBox(box);
+}
+
 
 export function buildWorld(mapId = 'frostline') {
   const cfg = MAPS[mapId] || MAPS.frostline;
@@ -41,6 +54,16 @@ export function buildWorld(mapId = 'frostline') {
 
   const map = A.gltf[cfg.mapKey].scene;
   scene.add(map);
+  islandRenderBounds = [];
+  if (mapId === 'friend') {
+    map.updateMatrixWorld(true);
+    map.traverseVisible(mesh => {
+      if (!mesh.isMesh || mesh.isSkinnedMesh || mesh.isInstancedMesh || mesh.morphTargetInfluences?.length || !mesh.geometry) return;
+      if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+      const box = mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrixWorld);
+      if (!box.isEmpty()) islandRenderBounds.push({mesh, box});
+    });
+  }
 
   // collision mesh: invisible, used for all raycasts
   const col = A.gltf[cfg.colKey].scene;
