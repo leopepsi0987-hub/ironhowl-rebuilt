@@ -35,7 +35,7 @@ const DEFS = {
   friend:    { url: 'models/friend-island.glb', kind: 'gltf' },
   friendcol: { url: 'models/friend-island-collision.glb', kind: 'gltf' },
   verdant:   { url: 'models/verdant-isle-low.glb', kind: 'gltf' },
-  verdantcol:{ url: 'models/verdant-isle-collision.glb', kind: 'gltf' },
+  verdantcol:{ url: new URLSearchParams(location.search).has('v4col') ? 'models/verdant-isle-collision-v4.glb' : 'models/verdant-isle-collision.glb', kind: 'gltf' },
   garage:    { url: 'models/garage.glb', kind: 'gltf' },
   garagecol: { url: 'models/garage-collision.glb', kind: 'gltf' },
   ammo_light:   { url: 'models/ammo-light.glb', kind: 'gltf' },
