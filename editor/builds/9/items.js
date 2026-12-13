@@ -11,7 +11,7 @@ export const NADE_INFO = {
 
 export function makeItems() {
   return {
-    kits: 2, kitHeal: 75, kitTime: 3.0, healing: 0,
+    kits: 2, kitHeal: 75, kitTime: 2.5, healing: 0,
     nades: { frag: 2, flash: 2, smoke: 2 }, sel: 'frag',
     live: [],   // { mesh, vel, kind, t, bounced }
     puffs: [],  // { mesh, t, life }
