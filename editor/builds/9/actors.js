@@ -34,7 +34,7 @@ export function makeCharacter(opId) {
   const actions = {};
   for (const [name, clip] of Object.entries(A.clips)) actions[name] = mixer.clipAction(clip);
   for (const clip of A.danceClips) actions['dance:' + clip.name] = mixer.clipAction(clip);
-  return {group,inner:obj,mixer,actions,current:null,prepareHeal(){if(!actions.self_bandage){const clip=getHealClip(src,A.gltf.selfHeal);if(clip)actions.self_bandage=mixer.clipAction(clip);}return actions.self_bandage;}};
+  return {group,inner:obj,mixer,actions,current:null,prepareHeal(){if(!actions.self_bandage){const clip=getHealClip();if(clip)actions.self_bandage=mixer.clipAction(clip);}return actions.self_bandage;}};
 }
 
 export function playAnim(ch, name, fade = 0.18, once = false) {

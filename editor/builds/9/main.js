@@ -1625,7 +1625,7 @@ function frame(dt, doRender, rawDt) {
         if (p.hp >= RULES.hp) ui.toast('HEALTH FULL', 900);
         else if (useMedkit(G) === 'ok') {
           const a=p.char?.prepareHeal();
-          if(a){p._healEnding=false;a.reset().setLoop(THREE.LoopRepeat,Infinity).setEffectiveWeight(1);a.fadeIn(0.15).play();
+          if(a){p._healEnding=false;a.reset().setLoop(THREE.LoopOnce,1).setEffectiveWeight(1);a.fadeIn(0.15).play();
             for(const act of Object.values(p.char.actions))if(act!==a&&act!==p.char.actions.combat_hurt)act.stop();
             p.char.current=null;
           }
