@@ -8,6 +8,12 @@ import { groundAt, rayHit, world } from './world.js';
 
 const tmpDir = new THREE.Vector3();
 const tmpO = new THREE.Vector3();
+const headOrigin = new THREE.Vector3(), headSweep = new THREE.Vector3();
+const HEAD_GAP = 0.015;
+const HEAD_OFFSETS = [[0,0], [1,0], [-1,0], [0,1], [0,-1],
+  [Math.SQRT1_2,Math.SQRT1_2], [Math.SQRT1_2,-Math.SQRT1_2],
+  [-Math.SQRT1_2,Math.SQRT1_2], [-Math.SQRT1_2,-Math.SQRT1_2]];
+const hitMatrix = new THREE.Matrix4(), hitNormalMatrix = new THREE.Matrix3();
 
 export function makeCharacter(opId) {
   const op = OPERATIVES.find(o => o.id === opId);
@@ -113,7 +119,18 @@ export class Mover {
             this.pos.y = gUp; continue;
           }
           // slide along wall
-          const n = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : tmpDir.clone().negate();
+          const n = hit.face ? hit.face.normal.clone() : tmpDir.clone().negate();
+          if (hit.face) {
+            const o = hit.object;
+            if (o.isInstancedMesh && hit.instanceId !== undefined) {
+              o.getMatrixAt(hit.instanceId, hitMatrix);
+              hitMatrix.premultiply(o.matrixWorld);
+            } else hitMatrix.copy(o.matrixWorld);
+            n.applyNormalMatrix(hitNormalMatrix.getNormalMatrix(hitMatrix));
+            // Collision meshes are double sided. A ray can hit their back
+            // face, so orient the normal against approach before sliding.
+            if (n.dot(tmpDir) > 0) n.negate();
+          }
           n.y = 0; n.normalize();
           const vDot = this.vel.x * n.x + this.vel.z * n.z;
           if (vDot < 0) { this.vel.x -= n.x * vDot; this.vel.z -= n.z * vDot; }
@@ -121,9 +138,30 @@ export class Mover {
         }
       }
     }
-    this.pos.x += this.vel.x * dt;
-    this.pos.z += this.vel.z * dt;
-    this.pos.y += this.vel.y * dt;
+    const dx = this.vel.x * dt, dz = this.vel.z * dt;
+    const beforeY = this.pos.y;
+    let dy = this.vel.y * dt;
+    if (dy > 0) {
+      // Sweep the head from its old position to the proposed position. A
+      // floor ray cast from the feet cannot prevent crossing a low ceiling.
+      headSweep.set(dx, dy, dz);
+      const distance = headSweep.length();
+      headSweep.multiplyScalar(1 / distance);
+      let fraction = 1;
+      for (const [ox, oz] of HEAD_OFFSETS) {
+        headOrigin.set(this.pos.x + ox * MOVE.radius * 0.9,
+          beforeY + h, this.pos.z + oz * MOVE.radius * 0.9);
+        const hit = rayHit(headOrigin, headSweep, distance + HEAD_GAP);
+        if (hit) fraction = Math.min(fraction, Math.max(0, (hit.distance - HEAD_GAP) / distance));
+      }
+      if (fraction < 1) { dy *= fraction; this.vel.y = 0; }
+      this.pos.x += dx * fraction;
+      this.pos.z += dz * fraction;
+    } else {
+      this.pos.x += dx;
+      this.pos.z += dz;
+    }
+    this.pos.y += dy;
 
     // ground snap
     const g = groundAt(this.pos.x, this.pos.z, this.pos.y + Math.max(0.5, MOVE.stepUp), 8);
