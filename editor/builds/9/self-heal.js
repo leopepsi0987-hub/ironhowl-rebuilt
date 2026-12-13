@@ -27,6 +27,9 @@ export function getHealClip(operative,donor){
     values.set(t.values.subarray(0,size),0);values.set(t.values.subarray(0,size),size);
     tracks.push(new t.constructor(t.name,times,values,t.getInterpolation()));
   }
-  const heal=new THREE.AnimationClip('self_bandage',src.duration,tracks);
+  const full=new THREE.AnimationClip('self_bandage_full',src.duration,tracks);
+  // Keep only the segment where the hands actually work together in front of
+  // the body (the donor's raise/spread ending reads as a T-pose).
+  const heal=THREE.AnimationUtils.subclip(full,'self_bandage',15,32,25);
   cache.set(operative,heal);return heal;
 }

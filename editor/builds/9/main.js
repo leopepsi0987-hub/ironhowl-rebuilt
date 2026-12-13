@@ -1625,8 +1625,9 @@ function frame(dt, doRender, rawDt) {
         if (p.hp >= RULES.hp) ui.toast('HEALTH FULL', 900);
         else if (useMedkit(G) === 'ok') {
           const a=p.char?.prepareHeal();
-          if(a){a.reset().setLoop(THREE.LoopOnce,1).setEffectiveWeight(1).setDuration(G.items.kitTime);a.clampWhenFinished=true;a.play();
+          if(a){p._healEnding=false;a.reset().setLoop(THREE.LoopRepeat,Infinity).setEffectiveWeight(1);a.fadeIn(0.15).play();
             for(const act of Object.values(p.char.actions))if(act!==a&&act!==p.char.actions.combat_hurt)act.stop();
+            p.char.current=null;
           }
           ui.toast('HEALING...',1000);
         }
@@ -1709,12 +1710,18 @@ function frame(dt, doRender, rawDt) {
         else if (p._turnT > 0) playAnim(p.char, p._turnDir > 0 ? 'turn_left' : 'turning_right_45_degrees', .12, true);
         else an = un ? idleClip() : 'rifle_aiming_idle';
         const heal=p.char.actions.self_bandage;
-        if(heal&&(G.items.healing<=0||p.downed))heal.stop();
+        if(heal&&(G.items.healing<=0||p.downed)&&heal.isRunning()&&!p._healEnding){p._healEnding=true;p.char.current=null;}
         const hand=p.char.inner.getObjectByName('RightHand');
-        for(const o of hand?.children||[])if(o.userData.handWeapon)o.visible=!(G.items.healing>0&&heal);
-        const healingAnim=heal&&heal.isRunning();
+        for(const o of hand?.children||[])if(o.userData.handWeapon)o.visible=!(G.items.healing>0&&heal&&heal.isRunning());
+        const healingAnim=heal&&heal.isRunning()&&G.items.healing>0&&!p.downed;
         if(healingAnim){for(const act of Object.values(p.char.actions))if(act!==heal&&act!==p.char.actions.combat_hurt)act.stop();}
         else if (an) {
+          if(heal&&heal.isRunning()&&heal.getEffectiveWeight()<=0.01)heal.stop();
+          if(p._healEnding&&heal&&heal.isRunning()){
+            const base=p.char.actions[an];
+            if(base){base.reset();base.crossFadeFrom(heal,0.22,false);base.play();p.char.current=an;}
+            p._healEnding=false;
+          }
           if(curMode().br && !pistol && !p.weapon.melee && p.mover.grounded && hSpeed>1 && p._firingT>0 && A.clips[an+'__fire']) {
             const from=an;an+='__fire';playAnim(p.char,an,.10);
             if(p.char._lastFireGait!==an && p.char.actions[from])p.char.actions[an].time=p.char.actions[from].time;
