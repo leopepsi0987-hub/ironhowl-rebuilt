@@ -57,7 +57,8 @@ export function playAnim(ch, name, fade = 0.18, once = false) {
 
 // capsule-based mover with acceleration, friction, coyote time and jump buffering
 export class Mover {
-  constructor(pos) {
+  constructor(pos, useWallSweep = false) {
+    this.useWallSweep = useWallSweep;
     this.pos = pos.clone();
     this.vel = new THREE.Vector3();
     this.grounded = false;
@@ -138,7 +139,37 @@ export class Mover {
         }
       }
     }
-    const dx = this.vel.x * dt, dz = this.vel.z * dt;
+    const dx0 = this.vel.x * dt, dz0 = this.vel.z * dt;
+    let dx = dx0, dz = dz0;
+    // Narrow A/B fallback: re-check only when the legacy wall resolver redirects motion.
+    if (world.mapId === 'verdant' && this.useWallSweep && Math.abs(dx * (nz-this.pos.z) - dz * (nx-this.pos.x)) > 1e-6) {
+      let ox=0,oz=0,ux=dx,uz=dz;
+      for(let iter=0;iter<3;iter++){
+        const len=Math.hypot(ux,uz);
+        if(len<1e-6){ux=0;uz=0;break;}
+        tmpDir.set(ux/len,0,uz/len);
+        let advance=len,hitFace=null;
+        for(const hy of [.35,h*.7]){
+          tmpO.set(this.pos.x+ox,this.pos.y+hy,this.pos.z+oz);
+          const hit=rayHit(tmpO,tmpDir,len);
+          if(!hit)continue;
+          // clearance-checked step-over: a blocker whose far side is a legal
+          // step is handled by the normal step-up/ground snap, not clamped.
+          const gUp=groundAt(hit.point.x+tmpDir.x*.15,hit.point.z+tmpDir.z*.15,this.pos.y+MOVE.stepUp+.4,3);
+          if(this.grounded&&gUp!==null&&gUp-this.pos.y>.08&&gUp-this.pos.y<=MOVE.stepUp)continue;
+          if(hit.distance<advance){advance=hit.distance;hitFace=hit;}
+        }
+        ox+=tmpDir.x*Math.max(0,advance-.006);oz+=tmpDir.z*Math.max(0,advance-.006);
+        if(!hitFace){ux=0;uz=0;break;}
+        const rest=len-advance;
+        const n=hitFace.face?hitFace.face.normal.clone().transformDirection(hitFace.object.matrixWorld):tmpDir.clone().negate();
+        n.y=0;if(n.lengthSq()<1e-8){ux=0;uz=0;break;}
+        n.normalize();if(n.dot(tmpDir)>0)n.negate();
+        const d=tmpDir.x*n.x+tmpDir.z*n.z;
+        ux=(tmpDir.x-n.x*d)*rest;uz=(tmpDir.z-n.z*d)*rest;
+      }
+      dx=ox;dz=oz;
+    }
     const beforeY = this.pos.y;
     let dy = this.vel.y * dt;
     if (dy > 0) {

@@ -132,7 +132,7 @@ function spawnFighters(deployByAir = false) {
   G.player = p;
   const bs = world.spawns.blue;
   p.pos.copy(bs[0]);
-  p.mover = new Mover(p.pos);
+  p.mover = new Mover(p.pos, new URLSearchParams(location.search).has('localColliderDebug'));
   // camera forward is (-sin yaw, -cos yaw), so face the arena center this way
   p.yaw = Math.atan2(-(world.center.x - p.pos.x), -(world.center.z - p.pos.z));
   // third-person body
