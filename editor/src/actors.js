@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 import { A, playSound } from './assets.js';
+import { getHealClip } from './self-heal.js';
 import { MOVE, OPERATIVES } from './config.js';
 import { groundAt, rayHit, world } from './world.js';
 
@@ -33,7 +34,7 @@ export function makeCharacter(opId) {
   const actions = {};
   for (const [name, clip] of Object.entries(A.clips)) actions[name] = mixer.clipAction(clip);
   for (const clip of A.danceClips) actions['dance:' + clip.name] = mixer.clipAction(clip);
-  return { group, inner: obj, mixer, actions, current: null };
+  return {group,inner:obj,mixer,actions,current:null,prepareHeal(){if(!actions.self_bandage){const clip=getHealClip(src,A.gltf.selfHeal);if(clip)actions.self_bandage=mixer.clipAction(clip);}return actions.self_bandage;}};
 }
 
 export function playAnim(ch, name, fade = 0.18, once = false) {

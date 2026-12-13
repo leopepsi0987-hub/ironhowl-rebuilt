@@ -9,6 +9,7 @@ export const WEAPON_IDS = ['ak47','m4a1','scar','mp40','ump','m1014','spas12','a
 const SOUND_IDS = ['rifle','carbine','smg','mg','shotgun','sniper','pistol','deagle','knife','dryfire','reload','pump','kill','death','hurt','hurt2','jump','land','step','step_hard','br_wind','spawn','victory','buy','hit','click','medkit','equip','select'];
 const CAR_IDS = ['corvette','gtr','monster','truck70'];
 const DEFS = {
+  selfHeal:{url:'models/self-bandage-motion.glb',kind:'gltf'},
   waiting:   { url:'models/waiting-island.glb',kind:'gltf' },
   transport: { url:'models/br-transport.glb',kind:'gltf' },
   map:       { url: 'models/ice4v4.glb', kind: 'gltf' },
@@ -63,7 +64,7 @@ export function lobbyList(sel) {
 import { AMMO } from './config.js';
 
 export function matchList(sel, mapKey) {
-  const l = ['wall', 'nade', 'ak47', 'm4a1', 'deagle'];
+  const l = ['wall','nade','ak47','m4a1','deagle','selfHeal'];
   if (mapKey === 'verdant') l.push('verdant', 'verdantcol', 'transport', 'car_gtr', 'car_truck70');
   if (mapKey === 'verdant') l.push(...WEAPON_IDS.filter(id => !l.includes(id)), ...Object.values(AMMO).map(a => a.key));
   else if (mapKey === 'friend') l.push('friend', 'friendcol', ...CAR_IDS.map(c => 'car_' + c)); else if (mapKey === 'outpost') l.push('outpost', 'outpostcol'); else if (mapKey === 'garage') l.push('garage', 'garagecol'); else l.push('map', 'collision');
@@ -158,6 +159,12 @@ function refreshClips() {
       return new q.constructor(q.name,times,values,q.getInterpolation());
     });
     A.clips[gait+'__fire']=new THREE.AnimationClip(gait+'__fire',base.duration,tracks);
+  }
+  if(A.clips.hit_reaction){
+    const src=A.clips.hit_reaction, ref=src.clone();
+    const tracks=src.tracks.filter(t=>/^(Spine[12]?|Neck|Head|(?:Left|Right)(?:Shoulder|Arm|ForeArm))\.quaternion$/.test(t.name)).map(t=>t.clone());
+    const hit=new THREE.AnimationClip('combat_hurt',src.duration,tracks);
+    THREE.AnimationUtils.makeClipAdditive(hit,0,ref,30);A.clips.combat_hurt=hit;
   }
   A.danceClips = A.gltf.dances ? A.gltf.dances.animations : [];
 }

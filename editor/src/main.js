@@ -475,11 +475,11 @@ function damageFighter(victim, amount, killer, head, source = 'combat') {
   if (!victim.alive || victim.downed || G.state !== 'live') return;
   victim.hp -= amount;
   if (victim.isPlayer) {
-    if (source !== 'storm') { ui.damageFlash(); if (victim.hp > 0) victim._hitT = 0.24; }
+    if (source !== 'storm') { ui.damageFlash(); if (victim.hp > 0) playCombatHurt(victim); }
     playSound(victim._hurtTone ? 'hurt' : 'hurt2', source === 'storm' ? 0.38 : 0.72);
     victim._hurtTone = !victim._hurtTone;
   } else if(source!=='storm' && amount>0 && (!victim._hurtSfxAt || performance.now()-victim._hurtSfxAt>310)) {
-    victim._hurtSfxAt=performance.now();playBotSound(victim, 'hurt', .50, .95);
+    victim._hurtSfxAt=performance.now();playBotSound(victim,'hurt',.50,.95);if(victim.hp>0)playCombatHurt(victim);
   }
   if (victim.hp <= 0) {
     victim.hp = 0;
@@ -499,7 +499,16 @@ function damageFighter(victim, amount, killer, head, source = 'combat') {
   }
 }
 
+function playCombatHurt(victim){
+  const ch=victim.char, action=ch?.actions.combat_hurt;
+  if(!action||action.isRunning()||victim._landT>0)return;
+  action.reset().setLoop(THREE.LoopOnce,1).setEffectiveWeight(.85).setEffectiveTimeScale(1);
+  action.clampWhenFinished=false;action.play();
+}
+
 function finishDeath(victim, killer, head) {
+  victim.char?.actions.combat_hurt?.stop();
+  victim.char?.actions.self_bandage?.stop();
   victim.alive = false; victim.downed = false; victim.beingRevived = 0;
   if (victim.isPlayer) {resetTouchModes();drivenCar=null;brCarBtn.hidden=true;}
   ui.killfeed(killer.name, killer.team, victim.name, victim.team, head);
@@ -1614,7 +1623,13 @@ function frame(dt, doRender, rawDt) {
       }
       if (input.medkitPressed && G.state === 'live' && !drivenCar && !curMode().hangout && p.alive) {
         if (p.hp >= RULES.hp) ui.toast('HEALTH FULL', 900);
-        else if (useMedkit(G) === 'ok') ui.toast('HEALING...', 1000);
+        else if (useMedkit(G) === 'ok') {
+          const a=p.char?.prepareHeal();
+          if(a){a.reset().setLoop(THREE.LoopOnce,1).setEffectiveWeight(1).setDuration(G.items.kitTime);a.clampWhenFinished=true;a.play();
+            for(const act of Object.values(p.char.actions))if(act!==a&&act!==p.char.actions.combat_hurt)act.stop();
+          }
+          ui.toast('HEALING...',1000);
+        }
         else ui.toast('NO MEDKITS', 900);
       }
       if (input.packPressed) togglePack();
@@ -1654,7 +1669,6 @@ function frame(dt, doRender, rawDt) {
         const hSpeed = Math.hypot(p.mover.vel.x, p.mover.vel.z);
         const un = curMode().hangout || (p.weapon && p.weapon.id === 'fists');
         const pistol = p.weapon && p.weapon.def.cls === 'Pistol';
-        if (p._hitT > 0) p._hitT -= dt;
         if (p._firingT > 0) p._firingT -= dt;
         if (p._meleeT > 0) p._meleeT -= dt;
         if (p._throwT > 0) p._throwT -= dt;
@@ -1674,7 +1688,6 @@ function frame(dt, doRender, rawDt) {
         let an = null;
         if(drivenCar) {p.char.group.position.y+=.55;an='sit_car';}
         else if (!p.alive) { /* death anim handled in damageFighter */ }
-        else if (p._hitT > 0 && hSpeed <= 1) { playAnim(p.char, (un && A.clips.hit_face_unarmed) ? 'hit_face_unarmed' : 'hit_reaction', 0.08, true); }
         else if (p._landT > 0) { /* hard_landing one-shot already playing */ }
         else if (p._reviving) an = 'revive';
         else if (p._throwT > 0) playAnim(p.char, 'toss_grenade', .10, true);
@@ -1695,7 +1708,13 @@ function frame(dt, doRender, rawDt) {
         else if (!un && p._firingT > 0 && !pistol) an = 'firing_rifle';
         else if (p._turnT > 0) playAnim(p.char, p._turnDir > 0 ? 'turn_left' : 'turning_right_45_degrees', .12, true);
         else an = un ? idleClip() : 'rifle_aiming_idle';
-        if (an) {
+        const heal=p.char.actions.self_bandage;
+        if(heal&&(G.items.healing<=0||p.downed))heal.stop();
+        const hand=p.char.inner.getObjectByName('RightHand');
+        for(const o of hand?.children||[])if(o.userData.handWeapon)o.visible=!(G.items.healing>0&&heal);
+        const healingAnim=heal&&heal.isRunning();
+        if(healingAnim){for(const act of Object.values(p.char.actions))if(act!==heal&&act!==p.char.actions.combat_hurt)act.stop();}
+        else if (an) {
           if(curMode().br && !pistol && !p.weapon.melee && p.mover.grounded && hSpeed>1 && p._firingT>0 && A.clips[an+'__fire']) {
             const from=an;an+='__fire';playAnim(p.char,an,.10);
             if(p.char._lastFireGait!==an && p.char.actions[from])p.char.actions[an].time=p.char.actions[from].time;
@@ -1844,7 +1863,7 @@ function frame(dt, doRender, rawDt) {
       G.zoneTick2 = 0.5;
       for (const f of G.fighters) {
         if (!f.isPlayer && f.alive && !inZone(f.pos) && world.zone.dps > 0) {
-          damageFighter(f, world.zone.dps * 0.5, { name: 'THE STORM', team: f.team === 'blue' ? 'red' : 'blue' }, false);
+          damageFighter(f, world.zone.dps * 0.5, { name: 'THE STORM', team: f.team === 'blue' ? 'red' : 'blue' }, false, 'storm');
         }
       }
     }
