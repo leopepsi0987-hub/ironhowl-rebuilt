@@ -34,6 +34,44 @@ const verdantCullers = new WeakMap();
 let cullVerdant = null;
 export function cullVerdantScenery(camera) { cullVerdant?.(camera); }
 
+// Debug-only culling: keep nearby collision surfaces visible so corners can be inspected on-device.
+export function updateLocalColliderDebug(center) {
+  const debug = world.localColliderDebug;
+  if (!debug || world.mapId !== 'verdant') return;
+  const im = new THREE.Matrix4();
+  debug.mesh.traverse(mesh => {
+    if (!mesh.isMesh) return;
+    if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+    if (mesh.isInstancedMesh) {
+      if (!debug.origins) {
+        debug.origins = new WeakMap();
+      }
+      let origins = debug.origins.get(mesh);
+      if (!origins) {
+        origins = [];
+        for (let i = 0; i < mesh.count; i++) {
+          mesh.getMatrixAt(i, im);
+          im.premultiply(mesh.matrixWorld);
+          origins.push(mesh.geometry.boundingBox.clone().applyMatrix4(im).getCenter(new THREE.Vector3()));
+        }
+        debug.origins.set(mesh, origins);
+      }
+      let visible = 0;
+      for (let i = 0; i < mesh.count; i++) {
+        if (origins[i].distanceTo(center) <= debug.radius) {
+          if (visible !== i) mesh.instanceMatrix.copyWithin(visible * 16, i * 16, i * 16 + 16);
+          visible++;
+        }
+      }
+      mesh.count = visible;
+      mesh.visible = visible > 0;
+      mesh.instanceMatrix.needsUpdate = true;
+    } else {
+      mesh.visible = mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrixWorld).distanceToPoint(center) <= debug.radius;
+    }
+  });
+}
+
 // Friend Island has large, irregular static meshes whose bounding spheres
 // overlap the camera even when the geometry is off-screen. A tighter AABB
 // filter is render-only; the independently loaded collider is never toggled.
@@ -84,6 +122,21 @@ export function buildWorld(mapId = 'frostline') {
   // collision mesh: invisible, used for all raycasts
   const col = cfg.colKey ? A.gltf[cfg.colKey].scene : map.clone(true);
   col.visible = false;
+  if (mapId === 'verdant' && new URLSearchParams(location.search).has('localColliderDebug')) {
+    // Local-only debug: show the actual player collision surfaces near the player.
+    // One clone per subtree lets us restore the source assets after a debug visit.
+    const debugCollision = col.clone(true);
+    debugCollision.traverse(o => {
+      if (o.isMesh) {
+        o.visible = true;
+        o.frustumCulled = false;
+        o.material = new THREE.MeshBasicMaterial({ color: 0xffd21f, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide });
+      }
+    });
+    debugCollision.visible = true;
+    scene.add(debugCollision);
+    world.localColliderDebug = { mesh: debugCollision, radius: 22 };
+  }
   // double-sided so downward rays cannot slip through faces wound the wrong way
   col.traverse(o => { if (o.material) { if (mapId === 'waiting') o.material = o.material.clone(); o.material.side = THREE.DoubleSide; } });
   col.updateMatrixWorld(true);

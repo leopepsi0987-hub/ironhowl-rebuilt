@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { loadAll, loadLobby, glideWind, ensureKeys, isLoaded, matchList, A, audioUnlock, playSound, musicStart, musicStop, musicSet, WEAPON_IDS , setSfxVolume } from './assets.js';
 import { makeItems, throwNade, updateItems, useMedkit, cycleNade, NADE_INFO, NADE_KINDS } from './items.js';
-import { buildWorld, cullFriendScenery, cullVerdantScenery, world, deployWall, previewWall, clearWallPreview, damageWall, updateWalls, zoneStart, zoneReset, updateZone, inZone, groundAt, rayHit, brSpawnPoints, placeCars, spawnClear } from './world.js';
+import { buildWorld, cullFriendScenery, cullVerdantScenery, updateLocalColliderDebug, world, deployWall, previewWall, clearWallPreview, damageWall, updateWalls, zoneStart, zoneReset, updateZone, inZone, groundAt, rayHit, brSpawnPoints, placeCars, spawnClear } from './world.js';
 import { makeCharacter, playAnim, Mover } from './actors.js';
 import { Weapon, hitscan, applySpread, Effects } from './combat.js';
 import { Bot } from './bots.js';
@@ -1931,6 +1931,7 @@ function cullVerdantActors() {
 function renderMatch() {
   cullFriendScenery(camera);
   cullVerdantScenery(camera);
+  updateLocalColliderDebug(G.player?.pos);
   if (world.mapId === 'verdant') {
     cullVerdantActors();
     flattenVerdantProp(viewModel);
