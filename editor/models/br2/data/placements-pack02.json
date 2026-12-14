@@ -1,0 +1,349 @@
+[
+ {
+  "building": "Cove Resort",
+  "file": "02 Cove Resort/Cove-Resort.glb",
+  "poi": "Resort",
+  "x": 527.94,
+  "y": -450.46,
+  "pad_z": 30.04,
+  "rot": -0.019,
+  "slope_m": 0.79,
+  "footprint_m": [
+   21.33,
+   14.62
+  ],
+  "radius_factor": 1.0
+ },
+ {
+  "building": "Northwatch Lighthouse",
+  "file": "04 Northwatch Lighthouse/Northwatch-Lighthouse.glb",
+  "poi": "Lighthouse",
+  "x": 26.31,
+  "y": 752.2,
+  "pad_z": 21.43,
+  "rot": 0.07,
+  "slope_m": 0.39,
+  "footprint_m": [
+   7.56,
+   7.91
+  ],
+  "radius_factor": 1.0
+ },
+ {
+  "building": "Tideway Service",
+  "file": "06 Tideway Service/Tideway-Service.glb",
+  "poi": "South Crossroads",
+  "x": -59.46,
+  "y": -573.69,
+  "pad_z": 12.6,
+  "rot": -0.037,
+  "slope_m": 0.96,
+  "footprint_m": [
+   21.8,
+   15.21
+  ],
+  "radius_factor": 1.0
+ },
+ {
+  "building": "Windward Court",
+  "file": "10 Windward Court/Windward-Court.glb",
+  "poi": "Port Town",
+  "x": -321.45,
+  "y": 71.23,
+  "pad_z": 47.17,
+  "rot": 1.644,
+  "slope_m": 0.53,
+  "footprint_m": [
+   15.94,
+   11.15
+  ],
+  "radius_factor": 1.0
+ },
+ {
+  "building": "Windward Court",
+  "file": "10 Windward Court/Windward-Court.glb",
+  "poi": "Port Town",
+  "x": -445.74,
+  "y": 164.32,
+  "pad_z": 44.76,
+  "rot": 1.666,
+  "slope_m": 0.89,
+  "footprint_m": [
+   15.94,
+   11.15
+  ],
+  "radius_factor": 1.0
+ },
+ {
+  "building": "Windward Court",
+  "file": "10 Windward Court/Windward-Court.glb",
+  "poi": "Port Town",
+  "x": -313.54,
+  "y": 153.99,
+  "pad_z": 45.86,
+  "rot": 0.086,
+  "slope_m": 0.9,
+  "footprint_m": [
+   15.94,
+   11.15
+  ],
+  "radius_factor": 1.0
+ },
+ {
+  "building": "Wharf Hall",
+  "file": "01 Wharf Hall/Wharf-Hall-worn-concrete.glb",
+  "poi": "Port Town",
+  "x": -559.64,
+  "y": 126.74,
+  "pad_z": 60.24,
+  "rot": 1.56,
+  "slope_m": 0.73,
+  "footprint_m": [
+   20.33,
+   14.51
+  ],
+  "radius_factor": 1.0
+ },
+ {
+  "building": "Wharf Hall",
+  "file": "01 Wharf Hall/Wharf-Hall-worn-concrete.glb",
+  "poi": "Factory",
+  "x": 480.98,
+  "y": 376.26,
+  "pad_z": 43.64,
+  "rot": -0.018,
+  "slope_m": 0.54,
+  "footprint_m": [
+   20.33,
+   14.51
+  ],
+  "radius_factor": 1.0
+ },
+ {
+  "building": "Farmstead",
+  "file": "03 Farmstead/Farmstead.glb",
+  "poi": "Farmstead",
+  "x": -590.32,
+  "y": 50.47,
+  "pad_z": 58.48,
+  "rot": -0.008,
+  "slope_m": 2.1,
+  "footprint_m": [
+   16.03,
+   16.12
+  ],
+  "radius_factor": 1.6
+ },
+ {
+  "building": "Cliffgate Watchtower",
+  "file": "05 Cliffgate Watchtower/Cliffgate-Watchtower.glb",
+  "poi": "Cliff Watchtower",
+  "x": -130.44,
+  "y": 458.49,
+  "pad_z": 3.06,
+  "rot": -0.081,
+  "slope_m": 0.38,
+  "footprint_m": [
+   6.4,
+   7.42
+  ],
+  "radius_factor": 1.0
+ },
+ {
+  "building": "Cliffgate Watchtower",
+  "file": "05 Cliffgate Watchtower/Cliffgate-Watchtower.glb",
+  "poi": "Land-Bridge Toll",
+  "x": 32.01,
+  "y": 412.75,
+  "pad_z": 10.29,
+  "rot": -0.007,
+  "slope_m": 0.42,
+  "footprint_m": [
+   6.4,
+   7.42
+  ],
+  "radius_factor": 1.0
+ },
+ {
+  "building": "Cliffgate Watchtower",
+  "file": "05 Cliffgate Watchtower/Cliffgate-Watchtower.glb",
+  "poi": "Mining",
+  "x": -529.66,
+  "y": -596.76,
+  "pad_z": 33.28,
+  "rot": 0.058,
+  "slope_m": 0.76,
+  "footprint_m": [
+   6.4,
+   7.42
+  ],
+  "radius_factor": 1.0
+ },
+ {
+  "building": "Portside Provisions",
+  "file": "09 Portside Provisions/Portside-Provisions.glb",
+  "poi": "Port Town",
+  "x": -528.26,
+  "y": 86.44,
+  "pad_z": 56.86,
+  "rot": -0.009,
+  "slope_m": 0.79,
+  "footprint_m": [
+   8.95,
+   8.63
+  ],
+  "radius_factor": 1.0
+ },
+ {
+  "building": "Portside Provisions",
+  "file": "09 Portside Provisions/Portside-Provisions.glb",
+  "poi": "Harbor",
+  "x": 603.66,
+  "y": 552.77,
+  "pad_z": 35.22,
+  "rot": 0.033,
+  "slope_m": 0.76,
+  "footprint_m": [
+   8.95,
+   8.63
+  ],
+  "radius_factor": 1.0
+ },
+ {
+  "building": "Gablefall Ruin",
+  "file": "08 Gablefall Ruin/Gablefall-Ruin.glb",
+  "poi": "Ruins",
+  "x": -833.76,
+  "y": 667.96,
+  "pad_z": 4.06,
+  "rot": -0.083,
+  "slope_m": 0.91,
+  "footprint_m": [
+   8.94,
+   7.63
+  ],
+  "radius_factor": 1.0
+ },
+ {
+  "building": "Gablefall Ruin",
+  "file": "08 Gablefall Ruin/Gablefall-Ruin.glb",
+  "poi": "Ruins",
+  "x": -775.21,
+  "y": 572.46,
+  "pad_z": 4.34,
+  "rot": 1.666,
+  "slope_m": 0.63,
+  "footprint_m": [
+   8.94,
+   7.63
+  ],
+  "radius_factor": 1.0
+ },
+ {
+  "building": "Gablefall Ruin",
+  "file": "08 Gablefall Ruin/Gablefall-Ruin.glb",
+  "poi": "Ruins",
+  "x": -803.68,
+  "y": 573.0,
+  "pad_z": 5.55,
+  "rot": -0.01,
+  "slope_m": 0.72,
+  "footprint_m": [
+   8.94,
+   7.63
+  ],
+  "radius_factor": 1.0
+ },
+ {
+  "building": "Brinehook Fishing Shack",
+  "file": "07 Brinehook Fishing Shack/Brinehook-Fishing-Shack.glb",
+  "poi": "Docks",
+  "x": 714.58,
+  "y": -545.18,
+  "pad_z": 2.97,
+  "rot": 0.052,
+  "slope_m": 0.97,
+  "footprint_m": [
+   6.11,
+   8.82
+  ],
+  "radius_factor": 1.0
+ },
+ {
+  "building": "Brinehook Fishing Shack",
+  "file": "07 Brinehook Fishing Shack/Brinehook-Fishing-Shack.glb",
+  "poi": "Docks",
+  "x": 703.97,
+  "y": -566.91,
+  "pad_z": 5.39,
+  "rot": -0.042,
+  "slope_m": 0.96,
+  "footprint_m": [
+   6.11,
+   8.82
+  ],
+  "radius_factor": 1.0
+ },
+ {
+  "building": "Brinehook Fishing Shack",
+  "file": "07 Brinehook Fishing Shack/Brinehook-Fishing-Shack.glb",
+  "poi": "Beach Camp",
+  "x": 825.03,
+  "y": -27.01,
+  "pad_z": 6.23,
+  "rot": 1.508,
+  "slope_m": 0.5,
+  "footprint_m": [
+   6.11,
+   8.82
+  ],
+  "radius_factor": 1.0
+ },
+ {
+  "building": "Brinehook Fishing Shack",
+  "file": "07 Brinehook Fishing Shack/Brinehook-Fishing-Shack.glb",
+  "poi": "Beach Camp",
+  "x": 794.91,
+  "y": -44.26,
+  "pad_z": 6.29,
+  "rot": 0.046,
+  "slope_m": 0.33,
+  "footprint_m": [
+   6.11,
+   8.82
+  ],
+  "radius_factor": 1.0
+ },
+ {
+  "building": "Brinehook Fishing Shack",
+  "file": "07 Brinehook Fishing Shack/Brinehook-Fishing-Shack.glb",
+  "poi": "Harbor",
+  "x": 579.46,
+  "y": 546.48,
+  "pad_z": 41.25,
+  "rot": 0.028,
+  "slope_m": 0.56,
+  "footprint_m": [
+   6.11,
+   8.82
+  ],
+  "radius_factor": 1.0
+ },
+ {
+  "building": "Wharf Hall",
+  "file": "01 Wharf Hall/Wharf-Hall-worn-concrete.glb",
+  "poi": "Scatter",
+  "x": 175.57,
+  "y": 888.51,
+  "pad_z": 5.2,
+  "rot": 5.931,
+  "slope_m": 0.89,
+  "footprint_m": [
+   20.33,
+   14.51
+  ],
+  "radius_factor": 1.0,
+  "z": 5.2,
+  "scatter_readded": true
+ }
+]

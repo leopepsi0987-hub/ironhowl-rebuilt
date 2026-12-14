@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { BR2_STRUCTURES } from './br2-manifest.js';
 
 // ---- asset registry ----
 export const WEAPON_IDS = ['ak47','m4a1','scar','mp40','ump','m1014','spas12','awm','kar98k','m249','deagle','knife','axe'];
@@ -47,6 +48,18 @@ const DEFS = {
   music:     { url: 'audio/lobby.mp3', kind: 'music' },
 };
 for (const w of WEAPON_IDS) DEFS[w] = { url: `models/weapons/${w}.glb`, kind: 'weapon' };
+
+// Supplied full BR archipelago pack (Dec 14), opt-in via ?br2. Composed into a
+// world by br2-world.js instead of shipping as one merged map GLB.
+DEFS.br2_terrain = { url: 'models/br2/terrain.glb', kind: 'gltf' };
+DEFS.br2_prop_tree = { url: 'models/br2/props/tree.glb', kind: 'gltf' };
+DEFS.br2_prop_rock = { url: 'models/br2/props/rock.glb', kind: 'gltf' };
+DEFS.br2_prop_col = { url: 'models/br2/props/colliders.glb', kind: 'gltf' };
+for (const s of BR2_STRUCTURES) DEFS['br2_st_' + s.name.replace(/[^A-Za-z0-9_-]/g, '-')] = { url: s.url, kind: 'gltf' };
+for (const d of ['scatter', 'placements_padded', 'placements_pack02', 'placements_breakers', 'placements_compounds', 'placements_compounds-big']) {
+  DEFS['br2_data_' + d] = { url: `models/br2/data/${d.replace(/_/g, '-')}.json`, kind: 'json' };
+}
+export const BR2_KEYS = Object.keys(DEFS).filter(k => k.startsWith('br2_'));
 const alternateAudio = {step:'step-soft.ogg',step_hard:'step-hard.ogg',br_wind:'br-wind.ogg'};
 for (const s of SOUND_IDS) DEFS['snd_' + s] = { url: 'audio/'+(alternateAudio[s]||`${s}.mp3`), kind:'sound', snd:s };
 for (const c of CAR_IDS) DEFS['car_' + c] = { url: `models/cars/${c}.glb`, kind: 'gltf' };
@@ -71,6 +84,7 @@ export function matchList(sel, mapKey) {
   const l = explore ? [] : ['wall','nade','ak47','m4a1','deagle'];
   if (mapKey === 'verdant') l.push('verdant', 'verdantcol', 'transport', 'car_gtr', 'car_truck70');
   if (mapKey === 'verdant') l.push(...WEAPON_IDS.filter(id => !l.includes(id)), ...Object.values(AMMO).map(a => a.key));
+  if (mapKey === 'br2') l.push(...BR2_KEYS, 'transport', 'car_gtr', 'car_truck70', ...WEAPON_IDS.filter(id => !l.includes(id)), ...Object.values(AMMO).map(a => a.key));
   else if (mapKey === 'friend') l.push('friend', 'friendcol', ...CAR_IDS.map(c => 'car_' + c)); else if (mapKey === 'outpost') l.push('outpost', 'outpostcol'); else if (mapKey === 'garage') l.push('garage', 'garagecol'); else if (explore) l.push('lagoon'); else l.push('map', 'collision');
   for (const s of SOUND_IDS) { if (explore && !EXPLORE_SOUNDS.includes(s)) continue; l.push('snd_' + s); }
   if (sel.wep && !explore && !l.includes(sel.wep)) l.push(sel.wep);
@@ -83,7 +97,7 @@ export function matchList(sel, mapKey) {
   return l;
 }
 
-export const A = { gltf: {}, weapons: {}, clips: {}, danceClips: [], sounds: {}, music: null };
+export const A = { gltf: {}, weapons: {}, clips: {}, danceClips: [], sounds: {}, music: null, data: {} };
 
 const loaded = new Set();         // keys parsed/ready this session
 export const isLoaded = (k) => loaded.has(k);
@@ -301,8 +315,16 @@ async function registerKey(key, buf) {
       const { applyLagoonSplat } = await import('./lagoon-splat.js');
       await applyLagoonSplat(gltf, R?.capabilities?.getMaxAnisotropy?.() || 1);
     }
+    if (key === 'br2_terrain') {
+      // Supplied archipelago terrain: 4-way splat from its embedded images.
+      if (!ktx2 && R) ktx2 = new KTX2Loader().setTranscoderPath('vendor/basis/').detectSupport(R);
+      const { applyBr2Splat } = await import('./br2-world.js');
+      await applyBr2Splat(gltf, ktx2, R?.capabilities?.getMaxAnisotropy?.() || 1);
+    }
     if (d.kind === 'weapon') A.weapons[key] = gltf.scene; else A.gltf[key] = gltf;
     refreshClips();
+  } else if (d.kind === 'json') {
+    A.data[key] = JSON.parse(new TextDecoder().decode(buf));
   } else if (d.kind === 'sound') {
     A.sounds[d.snd] = buf;
     if (ctx) decodeSfx(d.snd, buf);

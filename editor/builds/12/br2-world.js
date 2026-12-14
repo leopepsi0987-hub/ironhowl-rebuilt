@@ -1,0 +1,148 @@
+// BR2 (supplied full BR archipelago pack, Dec 14): terrain splat + world composition.
+// Opt-in test map behind ?br2; Verdant stays the default BR map.
+// The pack ships placements JSON + per-structure GLBs instead of one merged map GLB,
+// so the world is composed at load time from already-registered assets (see assets.js).
+import * as THREE from 'three';
+import { A } from './assets.js';
+import { BR2_STRUCTURES } from './br2-manifest.js';
+
+const stKey = (name) => 'br2_st_' + name.replace(/[^A-Za-z0-9_-]/g, '-');
+
+// ---- terrain splat ----
+// Same metadata convention as Lagoon, but the pack's texture_indices point at
+// glTF IMAGE indices (not texture entries), so images are pulled from their
+// buffer views and decoded through the game's KTX2 loader. UV0 = splat atlas,
+// UV1 = repeating ground tiles (wired through vMapUv by the loader).
+export async function applyBr2Splat(gltf, ktx2Loader, anisotropy = 1) {
+  const terrain = gltf.scene.getObjectByName('terrain');
+  const mat = terrain?.material;
+  const data = mat?.userData;
+  if (!terrain || !data?.texture_indices || !Number.isInteger(data.splatmap_texture)) throw new Error('br2 terrain splat metadata missing');
+  if (mat.map?.channel !== 1 || !terrain.geometry.attributes.uv1) throw new Error('br2 terrain expects UV0 splat + UV1 tiles');
+  const parser = gltf.parser;
+  const loadImage = async (i) => {
+    const img = parser.json.images[i];
+    if (!img || img.bufferView === undefined) throw new Error('br2 terrain embedded image ' + i + ' missing');
+    const bytes = await parser.getDependency('bufferView', img.bufferView);
+    const url = URL.createObjectURL(new Blob([bytes], { type: img.mimeType }));
+    try {
+      const tex = await (img.mimeType === 'image/ktx2' ? ktx2Loader : new THREE.TextureLoader()).loadAsync(url);
+      tex.flipY = false;
+      return tex;
+    } finally { URL.revokeObjectURL(url); }
+  };
+  const order = ['grass', 'grass_normal', 'rock', 'rock_normal', 'sand', 'sand_normal', 'asphalt', 'asphalt_normal'];
+  const keys = order.map(k => data.texture_indices[k]);
+  if (keys.some(k => !Number.isInteger(k))) throw new Error('br2 terrain texture set incomplete: ' + JSON.stringify(data.texture_indices));
+  const tex = await Promise.all([...keys, data.splatmap_texture].map(loadImage));
+  for (const [n, t] of tex.entries()) {
+    t.anisotropy = anisotropy;
+    if (n % 2 === 0 && n < 8) { t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; }
+    else if (n < 8) { t.colorSpace = THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; }
+    else t.colorSpace = THREE.NoColorSpace;
+  }
+  const [aGrass, aGrassN, aRock, aRockN, aSand, aSandN, aAsphalt, aAsphaltN, aSplat] = tex;
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { aGrass: { value: aGrass }, aGrassN: { value: aGrassN }, aRock: { value: aRock }, aRockN: { value: aRockN }, aSand: { value: aSand }, aSandN: { value: aSandN }, aAsphalt: { value: aAsphalt }, aAsphaltN: { value: aAsphaltN }, aSplat: { value: aSplat } });
+    sh.vertexShader = 'varying vec2 blendUV;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nblendUV = uv;');
+    sh.fragmentShader = ('varying vec2 blendUV;\nuniform sampler2D aGrass,aGrassN,aRock,aRockN,aSand,aSandN,aAsphalt,aAsphaltN,aSplat;\n' + sh.fragmentShader)
+      .replace('#include <map_fragment>', `vec4 weights = max(texture2D(aSplat,blendUV),0.0); weights /= max(0.0001,dot(weights,vec4(1.0))); diffuseColor.rgb *= texture2D(aGrass,vMapUv).rgb*weights.r + texture2D(aRock,vMapUv).rgb*weights.g + texture2D(aSand,vMapUv).rgb*weights.b + texture2D(aAsphalt,vMapUv).rgb*weights.a;`)
+      .replace('#include <normal_fragment_maps>', `#ifdef USE_NORMALMAP_TANGENTSPACE\nvec3 mapN=texture2D(aGrassN,vMapUv).xyz*weights.r+texture2D(aRockN,vMapUv).xyz*weights.g+texture2D(aSandN,vMapUv).xyz*weights.b+texture2D(aAsphaltN,vMapUv).xyz*weights.a; mapN=mapN*2.0-1.0; mapN.xy*=normalScale; normal=normalize(tbn*mapN);\n#else\n#include <normal_fragment_maps>\n#endif`);
+  };
+  mat.customProgramCacheKey = () => 'br2-splat-v1';
+  mat.needsUpdate = true;
+  return { terrain, mat };
+}
+
+// ---- world composition ----
+// One shared double-sided material for every collision surface: raycasts only
+// care about side, and this avoids mutating materials shared with the visuals.
+const COL_MAT = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+
+function stripToCollision(root, collision) {
+  root.updateMatrixWorld(true);
+  root.traverse(n => {
+    if (!n.isMesh) return;
+    const m = new THREE.Mesh(n.geometry, COL_MAT);
+    m.matrixAutoUpdate = false;
+    m.matrix.copy(n.matrixWorld);
+    m.matrixWorld.copy(n.matrixWorld);
+    collision.add(m);
+  });
+}
+
+export function composeBr2World() {
+  const visual = new THREE.Group();
+  const collision = new THREE.Group();
+  const terrainGltf = A.gltf.br2_terrain;
+  if (!terrainGltf) throw new Error('br2 terrain not loaded');
+  visual.add(terrainGltf.scene);
+  visual.updateMatrixWorld(true);
+  const land = terrainGltf.scene.getObjectByName('terrain');
+  if (!land) throw new Error('br2 terrain mesh missing');
+  // Water stays visual-only; the land mesh (islands + seabed) is the ground collider.
+  stripToCollision(land, collision);
+
+  // Structures: supplied placements. A matching -Collision GLB wins when the
+  // pack has one; otherwise the visual mesh is the collider (Breakers Point
+  // and the small houses ship no separate collider).
+  const files = ['padded', 'pack02', 'breakers', 'compounds', 'compounds-big'];
+  let placed = 0, suppliedColliders = 0, visualColliders = 0;
+  const missing = [];
+  for (const f of files) {
+    const list = A.data['br2_data_placements_' + f] || [];
+    for (const o of list) {
+      const name = o.house || o.folder || o.file.split('/').at(-1).replace(/\.glb$/, '');
+      const g = A.gltf[stKey(name)];
+      if (!g) { missing.push(name); continue; }
+      const inst = g.scene.clone(true);
+      inst.position.set(o.x, o.pad_z ?? o.z, -o.y);
+      inst.rotation.y = o.rot;
+      visual.add(inst);
+      placed++;
+      const col = A.gltf[stKey(name + '-Collision')];
+      if (col) {
+        const c = col.scene.clone(true);
+        c.position.copy(inst.position);
+        c.rotation.y = o.rot;
+        stripToCollision(c, collision);
+        suppliedColliders++;
+      } else {
+        stripToCollision(inst, collision);
+        visualColliders++;
+      }
+    }
+  }
+
+  // Trees/rocks: instanced from the supplied scatter (lod1 keeps phone cost down).
+  const scatter = A.data.br2_data_scatter;
+  if (scatter?.instances?.length) {
+    const tmp = new THREE.Object3D();
+    for (const type of ['tree', 'rock']) {
+      const entries = scatter.instances.filter(v => v.type === type);
+      const proto = A.gltf['br2_prop_' + type];
+      if (!entries.length || !proto) continue;
+      proto.scene.updateMatrixWorld(true);
+      proto.scene.traverse(n => {
+        if (!n.isMesh) return;
+        const inst = new THREE.InstancedMesh(n.geometry, n.material, entries.length);
+        entries.forEach((o, i) => {
+          tmp.position.set(o.x, o.z - (type === 'tree' ? 0.35 : 0.45 * o.scale), -o.y);
+          tmp.rotation.set(0, THREE.MathUtils.degToRad(o.rotation_deg), 0);
+          tmp.scale.setScalar(o.scale);
+          tmp.updateMatrix();
+          inst.setMatrixAt(i, new THREE.Matrix4().multiplyMatrices(tmp.matrix, n.matrixWorld));
+        });
+        inst.computeBoundingSphere();
+        visual.add(inst);
+      });
+    }
+  }
+
+  // Prop colliders: one pre-baked world-space mesh from the pack.
+  if (A.gltf.br2_prop_col) stripToCollision(A.gltf.br2_prop_col.scene, collision);
+
+  // No grass tufts: the pack has grass placement records but no grass model.
+  visual.userData.stats = { placed, suppliedColliders, visualColliders, missing: [...new Set(missing)] };
+  return { visual, collision };
+}

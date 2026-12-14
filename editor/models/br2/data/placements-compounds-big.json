@@ -1,0 +1,71 @@
+[
+ {
+  "building": "Rookridge Grandstand",
+  "folder": "03-Rookridge-Grandstand",
+  "poi": "Main island east of Port Town",
+  "x": -230.0,
+  "y": -10.0,
+  "pad_z": 34.76,
+  "rot": 0.7854,
+  "rot_deg": 45,
+  "footprint_m": [
+   130,
+   102
+  ],
+  "local_rect": [
+   -65,
+   65,
+   -51,
+   51
+  ],
+  "tris": 53792,
+  "slope_before_m": 6.72,
+  "houses_removed": 0
+ },
+ {
+  "building": "Halcyon Civic Quarter",
+  "folder": "01-Halcyon-Civic-Quarter",
+  "poi": "SE island west of Resort",
+  "x": 290.0,
+  "y": -520.0,
+  "pad_z": 10.26,
+  "rot": 5.236,
+  "rot_deg": 300,
+  "footprint_m": [
+   122,
+   101
+  ],
+  "local_rect": [
+   -61,
+   61,
+   -52,
+   49
+  ],
+  "tris": 99220,
+  "slope_before_m": 5.97,
+  "houses_removed": 0
+ },
+ {
+  "building": "Blackstone Dry Locks",
+  "folder": "02-Blackstone-Dry-Locks",
+  "poi": "SW island east of Mining",
+  "x": -370.0,
+  "y": -560.0,
+  "pad_z": 11.34,
+  "rot": 4.9742,
+  "rot_deg": 285,
+  "footprint_m": [
+   106,
+   101
+  ],
+  "local_rect": [
+   -54,
+   52,
+   -47,
+   54
+  ],
+  "tris": 62412,
+  "slope_before_m": 4.61,
+  "houses_removed": 0
+ }
+]

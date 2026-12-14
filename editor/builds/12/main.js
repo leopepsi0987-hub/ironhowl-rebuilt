@@ -24,6 +24,7 @@ const canvas = document.getElementById('game');
 const URLQ = new URLSearchParams(location.search);
 const TESTMODE = URLQ.has('test');
 const BR_NO_BOTS = URLQ.get('br') === 'no-bots';
+const BR2 = URLQ.has('br2'); // opt-in test: run Last Howl on the supplied archipelago pack (default stays Verdant)
 const HQ = URLQ.has('hq'); // real-GPU test captures (cloud browser): full quality
 // real GPUs get MSAA; the local headless software renderer can't afford it
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !TESTMODE || HQ, powerPreference: 'high-performance' });
@@ -1264,7 +1265,7 @@ function updateNearbyLoot() {
   layoutNearbyLoot(node);
 }
 
-function curMode() { return MODES.find(md => md.id === G.sel.mode) || MODES[1]; }
+function curMode() { const m = MODES.find(md => md.id === G.sel.mode) || MODES[1]; return (BR2 && m.br) ? { ...m, mapKey: 'br2' } : m; }
 
 // deferred match world: built on first START, not at boot
 let worldBuilt = false;
@@ -1313,7 +1314,7 @@ async function enterBRQueue() {
   if(!ok){brQueue=null;G.state='menu';ui.hideLoading();ui.showMenu(true);return;}
   ensureWorld('waiting');q.avatar=makeQueueAvatar(G.sel.op);q.startedAt=TESTMODE?null:performance.now();G.state='brQueue';resetTouchModes();ui.hideLoading();ui.showHud(true);
   showBRStage('WAITING FOR ENOUGH PLAYERS\n'+queueStatus(0,false,BR_NO_BOTS),'queue');
-  const built=await ensureKeys(matchList(G.sel,'verdant'),{onProgress:(f)=>{q.progress=f;}});
+  const built=await ensureKeys(matchList(G.sel,curMode().mapKey),{onProgress:(f)=>{q.progress=f;}});
   if(brQueue!==q||q.cancelled)return;
   if(!built){q.avatar.char.group.removeFromParent();brQueue=null;showBRStage();G.state='menu';ui.showHud(false);ui.showMenu(true);return;}
   q.ready=true;
@@ -1324,7 +1325,7 @@ function stepBRQueue(dt,rawDt,draw) {
   const status=q.seconds>=WAIT_SOFT_MAX&&!q.ready?'FINISHING MAP DOWNLOAD':'WAITING FOR ENOUGH PLAYERS';
   showBRStage(status+'\n'+queueStatus(q.seconds,q.ready,BR_NO_BOTS),'queue');
   if(q.ready&&q.seconds>=WAIT_MIN){
-    q.avatar.char.group.removeFromParent();brQueue=null;ensureWorld('verdant');startMatch(!!A.gltf.transport);
+    q.avatar.char.group.removeFromParent();brQueue=null;ensureWorld(curMode().mapKey);startMatch(!!A.gltf.transport);
     if(A.gltf.transport){brDrop=makeDrop(G.player,A.gltf.transport.scene);G.player.char.group.visible=false;G.state='brDrop';showBRStage(IS_TOUCH?'ON THE TRANSPORT · TAP JUMP':'ON THE TRANSPORT · SPACE TO JUMP','air');}
     else showBRStage();
     return;

@@ -43,6 +43,8 @@ export const MAPS = {
   verdant:   { mapKey: 'verdant', colKey: 'verdantcol', arena: VARENA, land: [4.5, 60], sky: 0x9fcdb8, fog: [50, 200], camFar: 210 },
   // Lagoon Isle (Fares's new 5km island, Dec 14): terrain is the collider; sea at y=0
   lagoon:    { mapKey: 'lagoon', colKey: null, arena: { x0: -2600, x1: 2600, z0: -2600, z1: 2600 }, land: [1, 400], sky: 0x9fd0e8, fog: [300, 1600], camFar: 2200 },
+  // Supplied full BR archipelago (Dec 14 pack): 2km terrain + composed structures, opt-in via ?br2
+  br2:       { mapKey: 'br2', colKey: null, arena: { x0: -1000, x1: 1000, z0: -1000, z1: 1000 }, land: [-1.5, 62], sky: 0xbdd5e0, fog: [250, 1400], camFar: 2200 },
   // Garage test map (Fares's second export, Dec 11): indoor box ~44x26m, floor y=-0.2
   garage:    { mapKey: 'garage', colKey: 'garagecol', arena: { x0: -21, x1: 21, z0: -12, z1: 12 }, sky: 0x8fa3b8, fog: [40, 160], camFar: 300 },
 };

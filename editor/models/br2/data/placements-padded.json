@@ -1,0 +1,950 @@
+[
+ {
+  "poi": "Port Town",
+  "house": "Saltcourt-House",
+  "x": -338.71,
+  "y": 87.94,
+  "z": 46.92,
+  "rot": 4.609,
+  "pad_z": 46.92,
+  "footprint_slope_m": 0.89,
+  "footprint_m": [
+   16.5,
+   13.9
+  ],
+  "relocated": true
+ },
+ {
+  "poi": "Port Town",
+  "house": "Breakwater-Cottage",
+  "x": -404.31,
+  "y": 64.34,
+  "z": 47.36,
+  "rot": -0.015,
+  "pad_z": 47.36,
+  "footprint_slope_m": 1.85,
+  "footprint_m": [
+   16.5,
+   13.0
+  ]
+ },
+ {
+  "poi": "Port Town",
+  "house": "Tidehouse",
+  "x": -314.7,
+  "y": 116.92,
+  "z": 46.95,
+  "rot": 4.601,
+  "pad_z": 46.95,
+  "footprint_slope_m": 0.56,
+  "footprint_m": [
+   15.9,
+   14.8
+  ]
+ },
+ {
+  "poi": "Port Town",
+  "house": "Beacon-House",
+  "x": -460.27,
+  "y": 194.45,
+  "z": 47.09,
+  "rot": 3.027,
+  "pad_z": 47.09,
+  "footprint_slope_m": 1.97,
+  "footprint_m": [
+   12.8,
+   13.3
+  ]
+ },
+ {
+  "poi": "Port Town",
+  "house": "house-wood",
+  "x": -388.24,
+  "y": 27.99,
+  "z": 50.95,
+  "rot": -0.091,
+  "pad_z": 50.95,
+  "footprint_slope_m": 0.89,
+  "footprint_m": [
+   17.9,
+   16.6
+  ]
+ },
+ {
+  "poi": "Port Town",
+  "house": "Breakwater-Cottage",
+  "x": -527.92,
+  "y": 136.18,
+  "z": 56.72,
+  "rot": 3.243,
+  "pad_z": 56.72,
+  "footprint_slope_m": 1.86,
+  "footprint_m": [
+   16.5,
+   13.0
+  ]
+ },
+ {
+  "poi": "Port Town",
+  "house": "Saltcourt-House",
+  "x": -361.59,
+  "y": 70.13,
+  "z": 46.38,
+  "rot": 4.713,
+  "pad_z": 46.38,
+  "footprint_slope_m": 1.31,
+  "footprint_m": [
+   16.5,
+   13.9
+  ]
+ },
+ {
+  "poi": "Port Town",
+  "house": "Saltcourt-House",
+  "x": -509.84,
+  "y": 107.41,
+  "z": 55.38,
+  "rot": -0.077,
+  "pad_z": 55.38,
+  "footprint_slope_m": 1.57,
+  "footprint_m": [
+   16.5,
+   13.9
+  ]
+ },
+ {
+  "poi": "Port Town",
+  "house": "Breakwater-Cottage",
+  "x": -356.59,
+  "y": 28.5,
+  "z": 49.56,
+  "rot": 4.813,
+  "pad_z": 49.56,
+  "footprint_slope_m": 1.19,
+  "footprint_m": [
+   16.5,
+   13.0
+  ],
+  "relocated": true
+ },
+ {
+  "poi": "Port Town",
+  "house": "house-wood",
+  "x": -349.64,
+  "y": 126.32,
+  "z": 45.12,
+  "rot": 4.752,
+  "pad_z": 45.12,
+  "footprint_slope_m": 2.68,
+  "footprint_m": [
+   17.9,
+   16.6
+  ]
+ },
+ {
+  "poi": "Port Town",
+  "house": "house-wood",
+  "x": -365.21,
+  "y": 96.8,
+  "z": 45.65,
+  "rot": -0.015,
+  "pad_z": 45.65,
+  "footprint_slope_m": 0.8,
+  "footprint_m": [
+   17.9,
+   16.6
+  ]
+ },
+ {
+  "poi": "Port Town",
+  "house": "Beacon-House",
+  "x": -506.34,
+  "y": 176.75,
+  "z": 54.59,
+  "rot": 3.034,
+  "pad_z": 54.59,
+  "footprint_slope_m": 1.61,
+  "footprint_m": [
+   12.8,
+   13.3
+  ]
+ },
+ {
+  "poi": "Port Town",
+  "house": "Tidehouse",
+  "x": -324.11,
+  "y": 49.52,
+  "z": 47.3,
+  "rot": -0.059,
+  "pad_z": 47.3,
+  "footprint_slope_m": 2.7,
+  "footprint_m": [
+   15.9,
+   14.8
+  ]
+ },
+ {
+  "poi": "Farmstead",
+  "house": "Tidehouse",
+  "x": -548.79,
+  "y": -85.02,
+  "z": 41.34,
+  "rot": 0.109,
+  "pad_z": 41.34,
+  "footprint_slope_m": 2.14,
+  "footprint_m": [
+   15.9,
+   14.8
+  ],
+  "relocated": true
+ },
+ {
+  "poi": "Farmstead",
+  "house": "Tidehouse",
+  "x": -569.29,
+  "y": -70.68,
+  "z": 41.89,
+  "rot": 3.055,
+  "pad_z": 41.89,
+  "footprint_slope_m": 2.34,
+  "footprint_m": [
+   15.9,
+   14.8
+  ],
+  "relocated": true
+ },
+ {
+  "poi": "Farmstead",
+  "house": "Beacon-House",
+  "x": -689.51,
+  "y": -90.21,
+  "z": 13.5,
+  "rot": -0.027,
+  "pad_z": 13.5,
+  "footprint_slope_m": 3.49,
+  "footprint_m": [
+   12.8,
+   13.3
+  ]
+ },
+ {
+  "poi": "Harbor",
+  "house": "house-wood",
+  "x": 613.89,
+  "y": 535.42,
+  "z": 35.53,
+  "rot": 3.201,
+  "pad_z": 35.53,
+  "footprint_slope_m": 3.13,
+  "footprint_m": [
+   17.9,
+   16.6
+  ],
+  "relocated": true
+ },
+ {
+  "poi": "Harbor",
+  "house": "house-wood",
+  "x": 541.25,
+  "y": 541.83,
+  "z": 41.38,
+  "rot": 3.254,
+  "pad_z": 41.38,
+  "footprint_slope_m": 3.03,
+  "footprint_m": [
+   17.9,
+   16.6
+  ],
+  "relocated": true
+ },
+ {
+  "poi": "Harbor",
+  "house": "house-wood",
+  "x": 585.99,
+  "y": 453.68,
+  "z": 43.46,
+  "rot": 1.466,
+  "pad_z": 43.46,
+  "footprint_slope_m": 2.29,
+  "footprint_m": [
+   17.9,
+   16.6
+  ],
+  "relocated": true
+ },
+ {
+  "poi": "Harbor",
+  "house": "Tidehouse",
+  "x": 530.96,
+  "y": 517.11,
+  "z": 44.9,
+  "rot": 0.088,
+  "pad_z": 44.9,
+  "footprint_slope_m": 2.0,
+  "footprint_m": [
+   15.9,
+   14.8
+  ],
+  "relocated": true
+ },
+ {
+  "poi": "Harbor",
+  "house": "house-wood",
+  "x": 562.81,
+  "y": 537.35,
+  "z": 41.59,
+  "rot": 0.043,
+  "pad_z": 41.59,
+  "footprint_slope_m": 2.19,
+  "footprint_m": [
+   17.9,
+   16.6
+  ],
+  "relocated": true
+ },
+ {
+  "poi": "Harbor",
+  "house": "house-wood",
+  "x": 624.89,
+  "y": 507.22,
+  "z": 33.94,
+  "rot": 4.803,
+  "pad_z": 33.94,
+  "footprint_slope_m": 2.96,
+  "footprint_m": [
+   17.9,
+   16.6
+  ]
+ },
+ {
+  "poi": "Resort",
+  "house": "Tidehouse",
+  "x": 476.55,
+  "y": -467.73,
+  "z": 29.2,
+  "rot": 4.702,
+  "pad_z": 29.2,
+  "footprint_slope_m": 0.92,
+  "footprint_m": [
+   15.9,
+   14.8
+  ],
+  "relocated": true
+ },
+ {
+  "poi": "Resort",
+  "house": "Beacon-House",
+  "x": 420.79,
+  "y": -453.4,
+  "z": 27.05,
+  "rot": -0.005,
+  "pad_z": 27.05,
+  "footprint_slope_m": 1.53,
+  "footprint_m": [
+   12.8,
+   13.3
+  ]
+ },
+ {
+  "poi": "Resort",
+  "house": "house-wood",
+  "x": 568.19,
+  "y": -516.08,
+  "z": 25.19,
+  "rot": 3.08,
+  "pad_z": 25.19,
+  "footprint_slope_m": 3.06,
+  "footprint_m": [
+   17.9,
+   16.6
+  ]
+ },
+ {
+  "poi": "Resort",
+  "house": "house-wood",
+  "x": 553.8,
+  "y": -491.07,
+  "z": 28.76,
+  "rot": 4.79,
+  "pad_z": 28.76,
+  "footprint_slope_m": 2.48,
+  "footprint_m": [
+   17.9,
+   16.6
+  ]
+ },
+ {
+  "poi": "Resort",
+  "house": "Beacon-House",
+  "x": 596.88,
+  "y": -482.5,
+  "z": 26.21,
+  "rot": 1.526,
+  "pad_z": 26.21,
+  "footprint_slope_m": 1.17,
+  "footprint_m": [
+   12.8,
+   13.3
+  ]
+ },
+ {
+  "poi": "Resort",
+  "house": "Beacon-House",
+  "x": 545.43,
+  "y": -401.11,
+  "z": 26.42,
+  "rot": 3.17,
+  "pad_z": 26.42,
+  "footprint_slope_m": 2.68,
+  "footprint_m": [
+   12.8,
+   13.3
+  ]
+ },
+ {
+  "poi": "Resort",
+  "house": "Beacon-House",
+  "x": 461.49,
+  "y": -448.51,
+  "z": 28.51,
+  "rot": 1.62,
+  "pad_z": 28.51,
+  "footprint_slope_m": 0.5,
+  "footprint_m": [
+   12.8,
+   13.3
+  ],
+  "relocated": true
+ },
+ {
+  "poi": "Resort",
+  "house": "Saltcourt-House",
+  "x": 448.0,
+  "y": -524.13,
+  "z": 22.29,
+  "rot": 0.108,
+  "pad_z": 22.29,
+  "footprint_slope_m": 2.64,
+  "footprint_m": [
+   16.5,
+   13.9
+  ]
+ },
+ {
+  "poi": "Resort",
+  "house": "Breakwater-Cottage",
+  "x": 522.97,
+  "y": -478.49,
+  "z": 30.76,
+  "rot": 1.508,
+  "pad_z": 30.76,
+  "footprint_slope_m": 0.58,
+  "footprint_m": [
+   16.5,
+   13.0
+  ],
+  "relocated": true
+ },
+ {
+  "poi": "Resort",
+  "house": "Breakwater-Cottage",
+  "x": 467.93,
+  "y": -538.32,
+  "z": 23.05,
+  "rot": 4.704,
+  "pad_z": 23.05,
+  "footprint_slope_m": 2.79,
+  "footprint_m": [
+   16.5,
+   13.0
+  ]
+ },
+ {
+  "poi": "Resort",
+  "house": "Saltcourt-House",
+  "x": 427.54,
+  "y": -429.65,
+  "z": 27.13,
+  "rot": 1.611,
+  "pad_z": 27.13,
+  "footprint_slope_m": 1.87,
+  "footprint_m": [
+   16.5,
+   13.9
+  ]
+ },
+ {
+  "poi": "Docks",
+  "house": "Breakwater-Cottage",
+  "x": 686.38,
+  "y": -573.07,
+  "z": 6.22,
+  "rot": -0.036,
+  "pad_z": 6.22,
+  "footprint_slope_m": 3.23,
+  "footprint_m": [
+   16.5,
+   13.0
+  ]
+ },
+ {
+  "poi": "Docks",
+  "house": "Saltcourt-House",
+  "x": 661.5,
+  "y": -600.71,
+  "z": 7.8,
+  "rot": -0.102,
+  "pad_z": 7.8,
+  "footprint_slope_m": 3.78,
+  "footprint_m": [
+   16.5,
+   13.9
+  ]
+ },
+ {
+  "poi": "Docks",
+  "house": "Beacon-House",
+  "x": 662.48,
+  "y": -545.48,
+  "z": 11.96,
+  "rot": 1.473,
+  "pad_z": 11.96,
+  "footprint_slope_m": 4.14,
+  "footprint_m": [
+   12.8,
+   13.3
+  ]
+ },
+ {
+  "poi": "Docks",
+  "house": "Beacon-House",
+  "x": 685.36,
+  "y": -522.31,
+  "z": 9.1,
+  "rot": 3.061,
+  "pad_z": 9.1,
+  "footprint_slope_m": 2.84,
+  "footprint_m": [
+   12.8,
+   13.3
+  ]
+ },
+ {
+  "poi": "Docks",
+  "house": "Saltcourt-House",
+  "x": 658.98,
+  "y": -569.31,
+  "z": 10.92,
+  "rot": 1.516,
+  "pad_z": 10.92,
+  "footprint_slope_m": 3.1,
+  "footprint_m": [
+   16.5,
+   13.9
+  ]
+ },
+ {
+  "poi": "Mining",
+  "house": "Beacon-House",
+  "x": -603.06,
+  "y": -589.53,
+  "z": 30.71,
+  "rot": 0.04,
+  "pad_z": 30.71,
+  "footprint_slope_m": 0.68,
+  "footprint_m": [
+   12.8,
+   13.3
+  ]
+ },
+ {
+  "poi": "Mining",
+  "house": "Breakwater-Cottage",
+  "x": -571.46,
+  "y": -599.8,
+  "z": 32.56,
+  "rot": 3.086,
+  "pad_z": 32.56,
+  "footprint_slope_m": 1.21,
+  "footprint_m": [
+   16.5,
+   13.0
+  ]
+ },
+ {
+  "poi": "Mining",
+  "house": "Tidehouse",
+  "x": -637.73,
+  "y": -618.2,
+  "z": 30.76,
+  "rot": 1.459,
+  "pad_z": 30.76,
+  "footprint_slope_m": 1.31,
+  "footprint_m": [
+   15.9,
+   14.8
+  ]
+ },
+ {
+  "poi": "Mining",
+  "house": "Tidehouse",
+  "x": -556.25,
+  "y": -555.89,
+  "z": 32.43,
+  "rot": -0.042,
+  "pad_z": 32.43,
+  "footprint_slope_m": 0.91,
+  "footprint_m": [
+   15.9,
+   14.8
+  ]
+ },
+ {
+  "poi": "Mining",
+  "house": "Breakwater-Cottage",
+  "x": -587.61,
+  "y": -673.99,
+  "z": 30.04,
+  "rot": 0.05,
+  "pad_z": 30.04,
+  "footprint_slope_m": 2.25,
+  "footprint_m": [
+   16.5,
+   13.0
+  ]
+ },
+ {
+  "poi": "Mining",
+  "house": "Tidehouse",
+  "x": -608.15,
+  "y": -618.9,
+  "z": 31.04,
+  "rot": 0.098,
+  "pad_z": 31.04,
+  "footprint_slope_m": 0.45,
+  "footprint_m": [
+   15.9,
+   14.8
+  ]
+ },
+ {
+  "poi": "Mining",
+  "house": "house-wood",
+  "x": -593.99,
+  "y": -649.48,
+  "z": 31.3,
+  "rot": 0.113,
+  "pad_z": 31.3,
+  "footprint_slope_m": 0.94,
+  "footprint_m": [
+   17.9,
+   16.6
+  ]
+ },
+ {
+  "poi": "Factory houses",
+  "house": "Tidehouse",
+  "x": 522.85,
+  "y": 409.83,
+  "z": 44.27,
+  "rot": 1.505,
+  "pad_z": 44.27,
+  "footprint_slope_m": 1.08,
+  "footprint_m": [
+   15.9,
+   14.8
+  ]
+ },
+ {
+  "poi": "Factory houses",
+  "house": "Beacon-House",
+  "x": 534.73,
+  "y": 373.66,
+  "z": 40.43,
+  "rot": 1.629,
+  "pad_z": 40.43,
+  "footprint_slope_m": 3.48,
+  "footprint_m": [
+   12.8,
+   13.3
+  ]
+ },
+ {
+  "poi": "Factory houses",
+  "house": "Saltcourt-House",
+  "x": 475.26,
+  "y": 483.88,
+  "z": 44.51,
+  "rot": 3.051,
+  "pad_z": 44.51,
+  "footprint_slope_m": 2.0,
+  "footprint_m": [
+   16.5,
+   13.9
+  ]
+ },
+ {
+  "poi": "Factory houses",
+  "house": "Breakwater-Cottage",
+  "x": 511.55,
+  "y": 387.35,
+  "z": 43.83,
+  "rot": 1.512,
+  "pad_z": 43.83,
+  "footprint_slope_m": 1.18,
+  "footprint_m": [
+   16.5,
+   13.0
+  ],
+  "relocated": true
+ },
+ {
+  "poi": "Factory houses",
+  "house": "Breakwater-Cottage",
+  "x": 453.49,
+  "y": 343.34,
+  "z": 43.15,
+  "rot": 4.627,
+  "pad_z": 43.15,
+  "footprint_slope_m": 1.54,
+  "footprint_m": [
+   16.5,
+   13.0
+  ]
+ },
+ {
+  "poi": "Lighthouse village",
+  "house": "house-wood",
+  "x": 103.16,
+  "y": 769.01,
+  "z": 20.22,
+  "rot": 3.16,
+  "pad_z": 20.22,
+  "footprint_slope_m": 1.8,
+  "footprint_m": [
+   17.9,
+   16.6
+  ]
+ },
+ {
+  "poi": "Lighthouse village",
+  "house": "Breakwater-Cottage",
+  "x": 82.19,
+  "y": 759.67,
+  "z": 21.41,
+  "rot": 4.754,
+  "pad_z": 21.41,
+  "footprint_slope_m": 0.9,
+  "footprint_m": [
+   16.5,
+   13.0
+  ]
+ },
+ {
+  "poi": "Lighthouse village",
+  "house": "Tidehouse",
+  "x": 37.14,
+  "y": 789.73,
+  "z": 20.15,
+  "rot": 0.088,
+  "pad_z": 20.15,
+  "footprint_slope_m": 1.89,
+  "footprint_m": [
+   15.9,
+   14.8
+  ]
+ },
+ {
+  "poi": "Beach Camp",
+  "house": "Saltcourt-House",
+  "x": 820.22,
+  "y": -87.55,
+  "z": 4.66,
+  "rot": 4.783,
+  "pad_z": 4.66,
+  "footprint_slope_m": 1.27,
+  "footprint_m": [
+   16.5,
+   13.9
+  ]
+ },
+ {
+  "poi": "Beach Camp",
+  "house": "Saltcourt-House",
+  "x": 838.05,
+  "y": -68.76,
+  "z": 5.33,
+  "rot": 0.059,
+  "pad_z": 5.33,
+  "footprint_slope_m": 2.5,
+  "footprint_m": [
+   16.5,
+   13.9
+  ]
+ },
+ {
+  "poi": "Beach Camp",
+  "house": "Breakwater-Cottage",
+  "x": 848.04,
+  "y": -38.47,
+  "z": 5.62,
+  "rot": 1.483,
+  "pad_z": 5.62,
+  "footprint_slope_m": 1.71,
+  "footprint_m": [
+   16.5,
+   13.0
+  ]
+ },
+ {
+  "poi": "Port Town",
+  "house": "house-wood",
+  "x": -397.36,
+  "y": 224.41,
+  "z": 45.68,
+  "rot": 1.572,
+  "pad_z": 45.68,
+  "footprint_slope_m": 1.3,
+  "footprint_m": [
+   17.9,
+   16.6
+  ]
+ },
+ {
+  "poi": "Port Town",
+  "house": "Breakwater-Cottage",
+  "x": -430.79,
+  "y": 229.06,
+  "z": 44.64,
+  "rot": 4.593,
+  "pad_z": 44.64,
+  "footprint_slope_m": 1.16,
+  "footprint_m": [
+   16.5,
+   13.0
+  ]
+ },
+ {
+  "poi": "Factory houses",
+  "house": "Saltcourt-House",
+  "x": 385.04,
+  "y": 444.37,
+  "z": 43.08,
+  "rot": -0.062,
+  "pad_z": 43.08,
+  "footprint_slope_m": 1.07,
+  "footprint_m": [
+   16.5,
+   13.9
+  ]
+ },
+ {
+  "poi": "Scatter",
+  "house": "Tidehouse",
+  "x": -176.68,
+  "y": -551.86,
+  "z": 12.21,
+  "rot": 1.123,
+  "pad_z": 12.21,
+  "footprint_slope_m": 1.45,
+  "footprint_m": [
+   15.9,
+   14.8
+  ],
+  "scatter_readded": true
+ },
+ {
+  "poi": "Scatter",
+  "house": "Breakwater-Cottage",
+  "x": -462.89,
+  "y": 478.17,
+  "z": 6.98,
+  "rot": 1.578,
+  "pad_z": 6.98,
+  "footprint_slope_m": 2.9,
+  "footprint_m": [
+   16.5,
+   13.0
+  ],
+  "relocated": true,
+  "scatter_readded": true
+ },
+ {
+  "poi": "Scatter",
+  "house": "Breakwater-Cottage",
+  "x": -215.16,
+  "y": 339.13,
+  "z": 20.05,
+  "rot": 3.384,
+  "pad_z": 20.05,
+  "footprint_slope_m": 2.89,
+  "footprint_m": [
+   16.5,
+   13.0
+  ],
+  "relocated": true,
+  "scatter_readded": true
+ },
+ {
+  "poi": "Scatter",
+  "house": "Tidehouse",
+  "x": -144.18,
+  "y": 208.32,
+  "z": 15.44,
+  "rot": 1.361,
+  "pad_z": 15.44,
+  "footprint_slope_m": 1.14,
+  "footprint_m": [
+   15.9,
+   14.8
+  ],
+  "relocated": true,
+  "scatter_readded": true
+ },
+ {
+  "poi": "Scatter",
+  "house": "Saltcourt-House",
+  "x": -639.81,
+  "y": 295.44,
+  "z": 26.0,
+  "rot": 5.34,
+  "pad_z": 26.0,
+  "footprint_slope_m": 2.41,
+  "footprint_m": [
+   16.5,
+   13.9
+  ],
+  "relocated": true,
+  "scatter_readded": true
+ },
+ {
+  "poi": "Scatter",
+  "house": "Saltcourt-House",
+  "x": 52.84,
+  "y": 505.03,
+  "z": 3.69,
+  "rot": 2.947,
+  "pad_z": 3.69,
+  "footprint_slope_m": 0.84,
+  "footprint_m": [
+   16.5,
+   13.9
+  ],
+  "scatter_readded": true
+ },
+ {
+  "poi": "Scatter",
+  "house": "Tidehouse",
+  "x": -179.17,
+  "y": -424.31,
+  "z": 4.65,
+  "rot": 0.048,
+  "pad_z": 4.65,
+  "footprint_slope_m": 1.02,
+  "footprint_m": [
+   15.9,
+   14.8
+  ],
+  "scatter_readded": true
+ }
+]

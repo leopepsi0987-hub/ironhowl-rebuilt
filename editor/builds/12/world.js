@@ -9,6 +9,7 @@ import { RULES, MAPS } from './config.js';
 import { makeVerdantCuller } from './verdant-scenery.js';
 import { bakeVerdantScenery } from './verdant-light.js';
 import { applyLagoonTerrain } from './lagoon-terrain.js';
+import { composeBr2World } from './br2-world.js';
 import { indexStaticCollider } from './verdant-collision.js';
 const legacyCollision = new URLSearchParams(location.search).has('test') && new URLSearchParams(location.search).has('legacyCollision');
 let castVerdantStatic = null;
@@ -101,8 +102,12 @@ export function buildWorld(mapId = 'frostline') {
     scene.add(sun);
   }
 
-  const map = A.gltf[cfg.mapKey].scene;
+  // br2 composes its scene + collision from the supplied pack's placements;
+  // every other map is a single prebuilt GLB (optionally with a collider GLB).
+  const composed = mapId === 'br2' ? composeBr2World() : null;
+  const map = composed ? composed.visual : A.gltf[cfg.mapKey].scene;
   scene.add(map);
+  if (composed) console.log('[br2] composed', JSON.stringify(composed.visual.userData.stats));
   islandRenderBounds = [];
   cullVerdant = null;
   if (mapId === 'verdant') {
@@ -127,7 +132,7 @@ export function buildWorld(mapId = 'frostline') {
   }
 
   // collision mesh: invisible, used for all raycasts
-  const col = cfg.colKey ? A.gltf[cfg.colKey].scene : map.clone(true);
+  const col = composed ? composed.collision : (cfg.colKey ? A.gltf[cfg.colKey].scene : map.clone(true));
   col.visible = false;
   if (mapId === 'verdant' && new URLSearchParams(location.search).has('localColliderDebug')) {
     // Local-only debug: show the actual player collision surfaces near the player.
@@ -148,7 +153,7 @@ export function buildWorld(mapId = 'frostline') {
   col.traverse(o => { if (o.material) { if (mapId === 'waiting') o.material = o.material.clone(); o.material.side = THREE.DoubleSide; } });
   col.updateMatrixWorld(true);
   bvhify(col);
-  castVerdantStatic = mapId === 'verdant' && !legacyCollision ? indexStaticCollider(col) : null;
+  castVerdantStatic = (mapId === 'verdant' || mapId === 'br2') && !legacyCollision ? indexStaticCollider(col) : null;
   scene.add(col);
   world.collision = col;
   world.scene = scene;

@@ -1,0 +1,119 @@
+[
+ {
+  "building": "Copper Pump Market",
+  "folder": "03-Copper-Pump-Market",
+  "poi": "Port Town",
+  "x": -420.0,
+  "y": 200.0,
+  "pad_z": 44.93,
+  "rot": 0.5236,
+  "rot_deg": 30,
+  "footprint_m": [
+   50,
+   50
+  ],
+  "local_rect": [
+   -25,
+   25,
+   -25,
+   25
+  ],
+  "tris": 59008,
+  "slope_before_m": 0.58,
+  "houses_removed": 2
+ },
+ {
+  "building": "Cinder Railworks",
+  "folder": "01-Cinder-Railworks",
+  "poi": "Factory",
+  "x": 425.0,
+  "y": 460.0,
+  "pad_z": 42.84,
+  "rot": 0.5236,
+  "rot_deg": 30,
+  "footprint_m": [
+   67,
+   55
+  ],
+  "local_rect": [
+   -37,
+   30,
+   -25,
+   30
+  ],
+  "tris": 47840,
+  "slope_before_m": 0.06,
+  "houses_removed": 2
+ },
+ {
+  "building": "Bramble Orchard",
+  "folder": "04-Bramble-Orchard",
+  "poi": "Farmstead",
+  "x": -635.0,
+  "y": -50.0,
+  "pad_z": 31.35,
+  "rot": 2.8798,
+  "rot_deg": 165,
+  "footprint_m": [
+   67,
+   56
+  ],
+  "local_rect": [
+   -35,
+   32,
+   -31,
+   25
+  ],
+  "tris": 33672,
+  "slope_before_m": 0.18,
+  "houses_removed": 3
+ },
+ {
+  "building": "Shale Switchback",
+  "folder": "02-Shale-Switchback",
+  "poi": "Ruins",
+  "x": -765.0,
+  "y": 640.0,
+  "pad_z": 9.75,
+  "rot": 3.6652,
+  "rot_deg": 210,
+  "footprint_m": [
+   68,
+   45
+  ],
+  "local_rect": [
+   -34,
+   34,
+   -24,
+   21
+  ],
+  "tris": 41792,
+  "slope_before_m": 0.09,
+  "houses_removed": 0
+ },
+ {
+  "building": "Needle Ferry Terminal",
+  "folder": "05-Needle-Ferry-Terminal",
+  "poi": "Harbor shoreline",
+  "x": 745.0,
+  "y": 565.0,
+  "pad_z": 2.42,
+  "rot": 5.7596,
+  "rot_deg": 330,
+  "footprint_m": [
+   36,
+   64
+  ],
+  "local_rect": [
+   -19,
+   17,
+   -30,
+   34
+  ],
+  "tris": 51700,
+  "slope_before_m": 0.09,
+  "dock_median_terrain_m": -2.36,
+  "note": "dock arm local +y over water",
+  "houses_removed": 1
+ }
+]
