@@ -202,7 +202,7 @@ export function composeBr2World() {
   }
   const inStructureCell = (x, z) => structCells.has(Math.floor(x / STRUCT_CELL) + ':' + Math.floor(z / STRUCT_CELL));
 
-  const CULL_DIST = 480; // fog far (450) + margin; visuals only, collision untouched
+  const CULL_DIST = 580; // fog far (450) + max entry-center-to-mesh offset (~100) + margin; visuals only, collision untouched
   const cullBr2 = noCull ? null : (camPos) => {
     for (const e of cullList) {
       e.obj.visible = camPos.distanceTo(e.center) - e.radius < CULL_DIST;
