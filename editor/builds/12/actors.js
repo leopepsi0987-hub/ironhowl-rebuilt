@@ -210,5 +210,57 @@ export class Mover {
     } else if (this.vel.y > 0 || g === null || this.pos.y > g + 0.05) {
       this.grounded = false;
     }
+
+    // pushout: keep the body radius off near-vertical faces, so glancing
+    // contact cannot sink the avatar into a wall the centerline rays miss.
+    if (this.grounded && step > 1e-5 && world.mapId === 'verdant' && this.useWallSweep) {
+      const prePushX = this.pos.x, prePushZ = this.pos.z;
+      for (let pass = 0; pass < 2; pass++) {
+        let moved = false;
+        for (const hy of [h * 0.7]) {
+          for (let k = 0; k < 8; k++) {
+            const ang = k * Math.PI / 4;
+            tmpDir.set(Math.cos(ang), 0, Math.sin(ang));
+            tmpO.set(this.pos.x, this.pos.y + hy, this.pos.z);
+            const hit = rayHit(tmpO, tmpDir, MOVE.radius);
+            if (!hit || !hit.face) continue;
+            const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+            if (Math.abs(n.y) > .15) continue;
+            n.y = 0;
+            if (n.lengthSq() < 0.25) continue;
+            n.normalize();
+            if (n.dot(tmpDir) > 0) n.negate();
+            const inward = -(wishX*n.x + wishZ*n.z)/Math.max(1e-5,Math.hypot(wishX,wishZ));
+            if (inward < 0.045 || inward > 0.55) continue;
+            const perp = hit.distance * Math.max(0, -(tmpDir.x * n.x + tmpDir.z * n.z));
+            if (perp >= MOVE.radius) continue;
+            // don't fight risers the mover is allowed to step up
+            const gUp = groundAt(hit.point.x + tmpDir.x * 0.15, hit.point.z + tmpDir.z * 0.15, this.pos.y + MOVE.stepUp + 0.4, 3);
+            if (gUp !== null && gUp - this.pos.y > 0.08 && gUp - this.pos.y <= MOVE.stepUp) continue;
+            // gradual separation, and never into another wall or off an edge
+            const push = Math.min(MOVE.radius - perp, 0.06);
+            const tx2 = this.pos.x + n.x * push, tz2 = this.pos.z + n.z * push;
+            const destGround = groundAt(tx2, tz2, this.pos.y + MOVE.stepUp + 0.4, 3);
+            if (destGround === null || Math.abs(destGround - this.pos.y) > .035) continue;
+            tmpO.set(this.pos.x, this.pos.y + hy, this.pos.z);
+            if (rayHit(tmpO, n, push + 0.01)) continue;
+            this.pos.x = tx2;
+            this.pos.z = tz2;
+            moved = true;
+          }
+        }
+        if (!moved) break;
+      }
+      // the nudge itself must not cross another face; if it does, undo it
+      const px = this.pos.x - prePushX, pz = this.pos.z - prePushZ;
+      const pl = Math.hypot(px, pz);
+      if (pl > 1e-6) {
+        tmpDir.set(px / pl, 0, pz / pl);
+        for (const hy of [0.35, this.heightNow() * 0.7]) {
+          tmpO.set(prePushX, this.pos.y + hy, prePushZ);
+          if (rayHit(tmpO, tmpDir, pl)) { this.pos.x = prePushX; this.pos.z = prePushZ; break; }
+        }
+      }
+    }
   }
 }
