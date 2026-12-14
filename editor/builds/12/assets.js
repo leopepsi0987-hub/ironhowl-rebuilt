@@ -368,6 +368,7 @@ export async function ensureKeys(keys, opts = {}) {
   const useOverlay = !AUTO && !opts.onProgress;
   if (useOverlay && needNet.length) {
     const wireKnown = MANIFEST.wire && needNet.every(k => MANIFEST.wire[DEFS[k].url]);
+    if (MANIFEST.wire && !wireKnown) console.warn('[dl] no wire size for', needNet.filter(k => !MANIFEST.wire[DEFS[k].url]).map(k => DEFS[k].url).join(','));
     const wireBytes = wireKnown ? needNet.reduce((sum, k) => sum + MANIFEST.wire[DEFS[k].url], 0) : 0;
     const ok = await dlConfirm(opts.title || 'EXTRA CONTENT', bytes, wireBytes);
     if (!ok) return false;

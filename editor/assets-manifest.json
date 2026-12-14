@@ -194,7 +194,9 @@
   "models/br2/st/Tideway-Service.glb": 268292,
   "models/br2/st/04-Bramble-Orchard.glb": 656840,
   "models/br2/st/Gablefall-Ruin.glb": 462200,
-  "models/br2/st/02-Blackstone-Dry-Locks.glb": 946340
+  "models/br2/st/02-Blackstone-Dry-Locks.glb": 946340,
+  "audio/equip.mp3": 1633,
+  "audio/select.mp3": 1450
  },
  "wire": {
   "audio/br-wind.ogg": 33785,
@@ -325,6 +327,8 @@
   "models/weapons/mp40.glb": 1006989,
   "models/weapons/scar.glb": 1170296,
   "models/weapons/spas12.glb": 890758,
-  "models/weapons/ump.glb": 1094299
+  "models/weapons/ump.glb": 1094299,
+  "audio/equip.mp3": 1633,
+  "audio/select.mp3": 1450
  }
 }
