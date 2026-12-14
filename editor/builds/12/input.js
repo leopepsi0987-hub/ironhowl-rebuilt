@@ -6,6 +6,7 @@ export const input = {
   lookDX: 0, lookDY: 0,          // accumulated pixels this frame
   autoRun: false, wallSelectPressed: false, wallCancelPressed: false, placeWallPressed: false, fire: false, ads: false, sprint: false, crouch: false,
   jumpPressed: false,            // edge, consumed by player
+  jumpHeld: false, flyPressed: false,
   reloadPressed: false, wallPressed: false, swapPressed: false, weaponSlot: null, pausePressed: false, settingsPressed: false,
   medkitPressed: false, nadePressed: false, nadeCyclePressed: false, packPressed: false, nadeHeld: false,
 };
@@ -16,7 +17,7 @@ export function initInput(canvas, opts = {}) {
     if (e.repeat) return;
     keys[e.code] = true;
     if(e.code==='KeyF'&&!e.repeat)input.vehiclePressed=true;
-    if (e.code === 'Space') { input.jumpPressed = true; e.preventDefault(); }
+    if (e.code === 'Space') { input.jumpPressed = true; input.jumpHeld = true; e.preventDefault(); }
     if (e.code === 'KeyR') input.reloadPressed = true;
     if (e.code === 'KeyE') input.wallPressed = true;
     if (e.code === 'KeyG') input.nadeHeld = true;
@@ -27,7 +28,7 @@ export function initInput(canvas, opts = {}) {
     if (e.code === 'Escape') input.pausePressed = true;
     if (e.code === 'KeyC') input.crouch = !input.crouch;
   });
-  window.addEventListener('keyup', (e) => { keys[e.code] = false; if (e.code === 'KeyG' && input.nadeHeld) { input.nadeHeld = false; input.nadePressed = true; } });
+  window.addEventListener('keyup', (e) => { keys[e.code] = false; if (e.code === 'Space') input.jumpHeld = false; if (e.code === 'KeyG' && input.nadeHeld) { input.nadeHeld = false; input.nadePressed = true; } });
 
   if (!IS_TOUCH) {
     canvas.addEventListener('click', () => { if (opts.canLock && opts.canLock()) canvas.requestPointerLock(); });
@@ -134,7 +135,8 @@ function setupTouch() {
     input.fire = true;
   });
   bind('btnAds', () => { input.ads = !input.ads; if (!input.ads) document.getElementById('btnAds').classList.remove('on'); });
-  bind('btnJump', () => { input.jumpPressed = true; });
+  bind('btnJump', () => { input.jumpPressed = true; input.jumpHeld = true; }, () => { input.jumpHeld = false; });
+  bind('btnFly', () => { input.flyPressed = true; });
   bind('btnCrouch', () => { input.autoRun = false; input.crouch = !input.crouch; if (!input.crouch) document.getElementById('btnCrouch').classList.remove('on'); });
   bind('btnReload', () => { input.reloadPressed = true; });
   bind('btnWall', () => { input.wallSelectPressed = true; });

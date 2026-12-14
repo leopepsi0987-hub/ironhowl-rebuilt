@@ -1106,7 +1106,7 @@ function indoorLootPoints(n) {
     }
   });return roof;
 }
-const brCars=[];let drivenCar=null;
+const brCars=[];let drivenCar=null, flyOn=false;
 const brCarBtn=document.getElementById('brcar');
 brCarBtn.onclick=()=>{input.vehiclePressed=true;};
 function clearBRCars(){for(const c of brCars)c.mesh.removeFromParent();brCars.length=0;drivenCar=null;brCarBtn.hidden=true;}
@@ -1560,10 +1560,31 @@ function frame(dt, doRender, rawDt) {
       const speedMul = input.ads ? MOVE.adsMul : 1;
       const canSprintArmed = p.weapon.id === 'fists' || p.weapon.id === 'axe';
       const sprinting = (input.sprint || input.autoRun) && canSprintArmed && !input.ads && !input.fire && (p._firingT || 0) <= 0;
+      const flyBtn = document.getElementById('btnFly');
+      flyBtn.hidden = !(world.mapId === 'lagoon' && G.state === 'live' && p.alive);
+      if (input.flyPressed && !flyBtn.hidden) {
+        flyOn = !flyOn;
+        flyBtn.setAttribute('aria-pressed', String(flyOn));
+        if (!flyOn) { p.mover.pos.copy(p.pos); p.mover.vel.set(0, 0, 0); p.mover.grounded = false; }
+        else { input.crouch = false; p.mover.grounded = false; p.mover.pos.copy(p.pos); }
+      }
+      if (flyBtn.hidden && flyOn) { flyOn = false; flyBtn.setAttribute('aria-pressed', 'false'); }
       const beforeX = p.mover.pos.x, beforeZ = p.mover.pos.z;
       if(drivenCar){
         stepCar(drivenCar,dt,input.move.x,input.move.y);
         p.yaw=drivenCar.yaw;p.mover.pos.copy(drivenCar.mesh.position);p.mover.grounded=true;
+      } else if (flyOn && world.mapId === 'lagoon') {
+        // Lagoon explore fly mode: camera-relative free flight, terrain-clamped below
+        const spd = (input.sprint || input.autoRun) ? 45 : 20;
+        const f = input.autoRun ? 1 : input.move.y;
+        const cp = Math.cos(p.pitch), sp = Math.sin(p.pitch);
+        const fx = -sin, fz = -cos;
+        let mx = fx * f * cp + input.move.x * cos, my = f * sp + (input.jumpHeld ? 1 : 0) - (input.crouch ? 1 : 0), mz = fz * f * cp - input.move.x * sin;
+        const ml = Math.hypot(mx, my, mz);
+        if (ml > 1e-4) { const k = spd * dt / Math.max(1, ml); p.pos.x += mx * k; p.pos.y += my * k; p.pos.z += mz * k; }
+        const gFly = groundAt(p.pos.x, p.pos.z, p.pos.y + 2, 600);
+        p.pos.y = Math.min(320, Math.max((gFly === null ? 0 : gFly) + 0.4, p.pos.y));
+        p.mover.pos.copy(p.pos); p.mover.vel.set(0, 0, 0); p.mover.grounded = false;
       } else p.mover.update(dt, wx, wz, sprinting, input.crouch, input.jumpPressed, speedMul);
       if (p.mover.grounded && G.state==='live' && !curMode().hangout && !drivenCar) {
         p.stepDistance = (p.stepDistance || 0) + Math.hypot(p.mover.pos.x - beforeX, p.mover.pos.z - beforeZ);
@@ -1647,7 +1668,7 @@ function frame(dt, doRender, rawDt) {
       p._fireHeld = input.fire;
       // edge-triggered inputs are consumed each frame (latching these kept the
       // player jumping forever after one tap)
-      input.jumpPressed = input.reloadPressed = input.wallPressed = input.swapPressed = false;
+      input.jumpPressed = input.reloadPressed = input.wallPressed = input.swapPressed = input.flyPressed = false;
       if (input.pausePressed) { input.pausePressed = false; togglePause(true); }
       if (input.settingsPressed) { input.settingsPressed = false; togglePause(true); if (G.settingsHook) G.settingsHook(); }
 
