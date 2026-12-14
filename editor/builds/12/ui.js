@@ -271,7 +271,7 @@ export const ui = {
     $('opname').textContent = op.name;
     $('oprole').textContent = op.role;
     const mode = MODES.find(m => m.id === sel.mode);
-    $('modename').textContent = mode.br && actions.brNoBots ? 'LAST HOWL · NO BOTS' : mode.name + (mode.playable ? ` · ${mode.blue}v${mode.red}` : '');
+    $('modename').textContent = mode.br && actions.brNoBots ? 'LAST HOWL · NO BOTS' : mode.name + (mode.playable ? ` · ${mode.blue}v${mode.red}` : '') + (mode.br && actions.br2 ? ' · NEW ISLAND (TEST)' : '');
     $('modeimg').src = mode.card;
 
     document.querySelectorAll('#menu .lbtn').forEach(b => {
@@ -290,7 +290,7 @@ export const ui = {
       for (const m of MODES) {
         const b = document.createElement('button');
         b.className = 'card' + (sel.mode === m.id ? ' sel' : '') + (m.playable ? '' : ' soon');
-        b.innerHTML = `<img src="${m.card}" alt=""><div class="cb"><b>${m.name} · ${m.map}</b><small>${m.desc}</small>${m.playable ? '' : '<br><span class="tag">IN REBUILD</span>'}</div>`;
+        b.innerHTML = `<img src="${m.card}" alt=""><div class="cb"><b>${m.name} · ${(m.br && actions.br2) ? 'NEW ISLAND (TEST)' : m.map}</b><small>${m.desc}</small>${m.playable ? '' : '<br><span class="tag">IN REBUILD</span>'}</div>`;
         b.onclick = () => {
           if (!m.playable) { ui.toast(m.name + ' IS IN REBUILD — COMING NEXT'); return; }
           sel.mode = m.id;

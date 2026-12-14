@@ -1265,7 +1265,7 @@ function updateNearbyLoot() {
   layoutNearbyLoot(node);
 }
 
-function curMode() { const m = MODES.find(md => md.id === G.sel.mode) || MODES[1]; return (BR2 && m.br) ? { ...m, mapKey: 'br2' } : m; }
+function curMode() { const m = MODES.find(md => md.id === G.sel.mode) || MODES[1]; return (BR2 && m.br) ? { ...m, mapKey: 'br2', map: 'NEW ISLAND (TEST)' } : m; }
 
 // deferred match world: built on first START, not at boot
 let worldBuilt = false;
@@ -1373,6 +1373,7 @@ const DEFS_PET_OK = (k) => PET_KEYS.has(k);
   let lastOp = G.sel.op, lastWep = G.sel.wep, lastPet = G.sel.pet, lastPack = G.sel.pack;
   const lobbyActions = {
     brNoBots: BR_NO_BOTS,
+    br2: BR2,
     get dances() { return A.danceClips.map(c => c.name); },
     ensureDances: async () => {
       if (isLoaded('dances')) return true;
