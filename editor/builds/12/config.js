@@ -41,6 +41,8 @@ export const MAPS = {
   outpost:   { mapKey: 'outpost', colKey: 'outpostcol', arena: { x0: -130, x1: 100, z0: 290, z1: 500 }, sky: 0x9ab8d4, fog: [80, 400], camFar: 700 },
   friend:    { mapKey: 'friend', colKey: 'friendcol', arena: { x0: -300, x1: 300, z0: -300, z1: 300 }, sky: 0x9fd0e8, fog: [125, 355], camFar: 385 },
   verdant:   { mapKey: 'verdant', colKey: 'verdantcol', arena: VARENA, land: [4.5, 60], sky: 0x9fcdb8, fog: [50, 200], camFar: 210 },
+  // Lagoon Isle (Fares's new 5km island, Dec 14): terrain is the collider; sea at y=0
+  lagoon:    { mapKey: 'lagoon', colKey: null, arena: { x0: -2600, x1: 2600, z0: -2600, z1: 2600 }, land: [1, 400], sky: 0x9fd0e8, fog: [300, 1600], camFar: 2200 },
   // Garage test map (Fares's second export, Dec 11): indoor box ~44x26m, floor y=-0.2
   garage:    { mapKey: 'garage', colKey: 'garagecol', arena: { x0: -21, x1: 21, z0: -12, z1: 12 }, sky: 0x8fa3b8, fog: [40, 160], camFar: 300 },
 };
@@ -153,5 +155,6 @@ export const MODES = [
   { id: 'lonewolf2', name: 'LONE WOLF', map: 'OUTPOST', desc: '4v4 at the outpost. First to 4 rounds takes it.', card: 'art/card-outpost.jpg', playable: true, blue: 4, red: 4, mapKey: 'outpost' },
   { id: 'lonewolf', name: 'LONE WOLF', map: 'FROSTLINE ARENA', desc: '4v4 squad fight on the ice. First to 4 rounds takes it.', card: 'art/card-frostline.jpg', playable: true,  blue: 4, red: 4, mapKey: 'frostline' },
   { id: 'lasthowl',  name: 'LAST HOWL', map: 'VERDANT ISLE',    desc: 'Thirty fighters drop in. Loot, outrun the storm, be the last one standing.', card: 'art/card-verdant.jpg', playable: true, br: true, blue: 1, red: 29, mapKey: 'verdant' },
+  { id: 'lagoonwalk', name: 'EXPLORE', map: 'LAGOON ISLE', desc: 'Walk the new island. No weapons, just the land.', card: 'art/card-lagoon.jpg', playable: true, hangout: true, red: 0, blue: 1, mapKey: 'lagoon' },
   { id: 'hangout',   name: 'HANG OUT',  map: 'FRIEND ISLAND',   desc: 'A chill place to connect and explore. No weapons, just good vibes.',        card: 'art/card-friend.jpg',  playable: true, hangout: true, red: 0, blue: 1, mapKey: 'friend' },
 ];

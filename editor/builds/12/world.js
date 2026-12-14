@@ -8,6 +8,7 @@ import { A } from './assets.js';
 import { RULES, MAPS } from './config.js';
 import { makeVerdantCuller } from './verdant-scenery.js';
 import { bakeVerdantScenery } from './verdant-light.js';
+import { applyLagoonTerrain } from './lagoon-terrain.js';
 import { indexStaticCollider } from './verdant-collision.js';
 const legacyCollision = new URLSearchParams(location.search).has('test') && new URLSearchParams(location.search).has('legacyCollision');
 let castVerdantStatic = null;
@@ -108,6 +109,12 @@ export function buildWorld(mapId = 'frostline') {
     bakeVerdantScenery(map);
     if (!verdantCullers.has(map)) verdantCullers.set(map, makeVerdantCuller(map));
     cullVerdant = verdantCullers.get(map);
+  }
+  if (mapId === 'lagoon') {
+    // Terrain textures come from custom export metadata; log what got applied
+    // so a wrong-format export is visible instead of silently untextured.
+    const applied = applyLagoonTerrain(map);
+    console.log('[lagoon] terrain materials applied:', JSON.stringify(applied));
   }
   if (mapId === 'friend') {
     map.updateMatrixWorld(true);

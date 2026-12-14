@@ -38,6 +38,7 @@ const DEFS = {
   verdantcol:{ url: new URLSearchParams(location.search).has('v4col') ? 'models/verdant-isle-collision-v4.glb' : 'models/verdant-isle-collision.glb', kind: 'gltf' },
   garage:    { url: 'models/garage.glb', kind: 'gltf' },
   garagecol: { url: 'models/garage-collision.glb', kind: 'gltf' },
+  lagoon:   { url: 'models/lagoon-isle.glb', kind: 'gltf' },
   ammo_light:   { url: 'models/ammo-light.glb', kind: 'gltf' },
   ammo_heavy:   { url: 'models/ammo-heavy.glb', kind: 'gltf' },
   ammo_pistol:  { url: 'models/ammo-pistol.glb', kind: 'gltf' },
@@ -63,15 +64,19 @@ export function lobbyList(sel) {
 import { AMMO } from './config.js';
 
 export function matchList(sel, mapKey) {
-  const l = ['wall','nade','ak47','m4a1','deagle'];
+  // Lagoon explore is weapon-free: skip the gun models and combat audio so the
+  // map entry fits Fares's ~15 MB connection budget. Other modes are unchanged.
+  const explore = mapKey === 'lagoon';
+  const EXPLORE_SOUNDS = ['jump', 'land', 'step', 'step_hard', 'spawn', 'click', 'select'];
+  const l = explore ? [] : ['wall','nade','ak47','m4a1','deagle'];
   if (mapKey === 'verdant') l.push('verdant', 'verdantcol', 'transport', 'car_gtr', 'car_truck70');
   if (mapKey === 'verdant') l.push(...WEAPON_IDS.filter(id => !l.includes(id)), ...Object.values(AMMO).map(a => a.key));
-  else if (mapKey === 'friend') l.push('friend', 'friendcol', ...CAR_IDS.map(c => 'car_' + c)); else if (mapKey === 'outpost') l.push('outpost', 'outpostcol'); else if (mapKey === 'garage') l.push('garage', 'garagecol'); else l.push('map', 'collision');
-  for (const s of SOUND_IDS) l.push('snd_' + s);
-  if (sel.wep && !l.includes(sel.wep)) l.push(sel.wep);
+  else if (mapKey === 'friend') l.push('friend', 'friendcol', ...CAR_IDS.map(c => 'car_' + c)); else if (mapKey === 'outpost') l.push('outpost', 'outpostcol'); else if (mapKey === 'garage') l.push('garage', 'garagecol'); else if (explore) l.push('lagoon'); else l.push('map', 'collision');
+  for (const s of SOUND_IDS) { if (explore && !EXPLORE_SOUNDS.includes(s)) continue; l.push('snd_' + s); }
+  if (sel.wep && !explore && !l.includes(sel.wep)) l.push(sel.wep);
   // the backup slot (SWAP) needs its own model in hand, otherwise the fallback shows an AK
   const bk = sel.wep === 'deagle' ? 'ump' : 'deagle';
-  if (!l.includes(bk)) l.push(bk);
+  if (!explore && !l.includes(bk)) l.push(bk);
   if (sel.op && sel.op !== 'body' && DEFS[sel.op] && !l.includes(sel.op)) l.push(sel.op);
   const pk = PET_KEY[sel.pet || 'carrot'];
   if (pk && !l.includes(pk)) l.push(pk);
@@ -291,6 +296,11 @@ async function registerKey(key, buf) {
   if (d.kind === 'gltf' || d.kind === 'weapon') {
     const gltf = await new Promise((res, rej) => gltfLoader().parse(buf, d.url.slice(0, d.url.lastIndexOf('/') + 1), res, rej));
     bumpAniso(gltf.scene);
+    if (key === 'lagoon') {
+      // Custom terrain splat (grass/rock/sand/asphalt): install before first render.
+      const { applyLagoonSplat } = await import('./lagoon-splat.js');
+      await applyLagoonSplat(gltf, R?.capabilities?.getMaxAnisotropy?.() || 1);
+    }
     if (d.kind === 'weapon') A.weapons[key] = gltf.scene; else A.gltf[key] = gltf;
     refreshClips();
   } else if (d.kind === 'sound') {
