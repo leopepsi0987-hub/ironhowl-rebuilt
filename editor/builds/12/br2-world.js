@@ -142,7 +142,20 @@ export function composeBr2World() {
   // Prop colliders: one pre-baked world-space mesh from the pack.
   if (A.gltf.br2_prop_col) stripToCollision(A.gltf.br2_prop_col.scene, collision);
 
+  // Water: the pack's PBR blue goes black under the game's dimmer match rig on
+  // some phones (Fares, Dec 14). Give it a soft self-lit component so it keeps
+  // its color regardless of environment, and play the baked waves clip.
+  const water = terrainGltf.scene.getObjectByName('water');
+  let waterMixer = null;
+  if (water) {
+    water.material = water.material.clone();
+    water.material.emissive = new THREE.Color(0x0d2836);
+    water.material.emissiveIntensity = 1;
+    const clip = terrainGltf.animations.find(a => a.name === 'waves');
+    if (clip) { waterMixer = new THREE.AnimationMixer(water); waterMixer.clipAction(clip).play(); }
+  }
+
   // No grass tufts: the pack has grass placement records but no grass model.
   visual.userData.stats = { placed, suppliedColliders, visualColliders, missing: [...new Set(missing)] };
-  return { visual, collision };
+  return { visual, collision, waterMixer };
 }

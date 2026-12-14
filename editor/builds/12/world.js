@@ -94,7 +94,14 @@ export function buildWorld(mapId = 'frostline') {
 
   // baked-feel rig: lower ambient fill + stronger low sun for definition,
   // no dynamic shadow cost (pairs with ACES tone mapping set in main.js)
-  if (mapId !== 'verdant') {
+  if (mapId === 'br2') {
+    // brighter rig, close to the intake preview lighting the pack was authored against
+    const hemi = new THREE.HemisphereLight(0xd9e9ff, 0x8c8473, 1.6);
+    scene.add(hemi);
+    const sun = new THREE.DirectionalLight(0xffe6bd, 2.4);
+    sun.position.set(-440, 590, 260);
+    scene.add(sun);
+  } else if (mapId !== 'verdant') {
     const hemi = new THREE.HemisphereLight(0xcfe4ff, 0x2e3a47, 0.85);
     scene.add(hemi);
     const sun = new THREE.DirectionalLight(0xffe8c8, 3.1);
@@ -105,6 +112,7 @@ export function buildWorld(mapId = 'frostline') {
   // br2 composes its scene + collision from the supplied pack's placements;
   // every other map is a single prebuilt GLB (optionally with a collider GLB).
   const composed = mapId === 'br2' ? composeBr2World() : null;
+  world.waterMixer = composed ? composed.waterMixer : null;
   const map = composed ? composed.visual : A.gltf[cfg.mapKey].scene;
   scene.add(map);
   if (composed) console.log('[br2] composed', JSON.stringify(composed.visual.userData.stats));

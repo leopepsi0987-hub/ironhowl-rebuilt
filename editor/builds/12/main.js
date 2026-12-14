@@ -66,7 +66,7 @@ try {
 } catch (e) {}
 function applyRenderScale(inMatch) {
   const low = G.quality === 'low';
-  const ratio = low ? (inMatch && world.mapId === 'verdant' ? 0.65 : 1) : Math.min(devicePixelRatio, 2);
+  const ratio = low ? (inMatch && (world.mapId === 'verdant' || world.mapId === 'br2') ? 0.65 : 1) : Math.min(devicePixelRatio, 2);
   if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
 }
 applyRenderScale(false);
@@ -1604,7 +1604,7 @@ function frame(dt, doRender, rawDt) {
       if (p.mover.grounded && G.state==='live' && !curMode().hangout && !drivenCar) {
         p.stepDistance = (p.stepDistance || 0) + Math.hypot(p.mover.pos.x - beforeX, p.mover.pos.z - beforeZ);
         const stride = input.crouch ? 1.35 : sprinting ? 1.65 : 1.55;
-        if (p.stepDistance >= stride) { p.stepDistance %= stride; playSound(world.mapId==='verdant'?'step':'step_hard', input.crouch ? .33 : .55, p._stepPitch ? .95 : 1.06); p._stepPitch = !p._stepPitch; }
+        if (p.stepDistance >= stride) { p.stepDistance %= stride; playSound(world.mapId==='verdant'||world.mapId==='br2'?'step':'step_hard', input.crouch ? .33 : .55, p._stepPitch ? .95 : 1.06); p._stepPitch = !p._stepPitch; }
       } else p.stepDistance = 0;
       p.pos.copy(p.mover.pos);
       p.height = p.mover.heightNow();
@@ -1861,7 +1861,7 @@ function frame(dt, doRender, rawDt) {
   // ---- bots ----
   if (G.state === 'live' || G.state === 'countdown') {
     G._botTick = (G._botTick || 0) + 1;
-    const verdant = world.mapId === 'verdant';
+    const verdant = world.mapId === 'verdant' || world.mapId === 'br2';
     let botPhase = 0;
     for (const b of G.bots) {
       botPhase++;
@@ -1891,7 +1891,7 @@ function frame(dt, doRender, rawDt) {
   // Death continues even after the fighter leaves the AI loop or ends the round.
   for (const f of G.fighters) if (f.deathRemaining > 0 && f.char) {
     f.deathRemaining -= dt;
-    if (f.char.group.visible || world.mapId !== 'verdant' || f.isPlayer) f.char.mixer.update(dt);
+    if (f.char.group.visible || (world.mapId !== 'verdant' && world.mapId !== 'br2') || f.isPlayer) f.char.mixer.update(dt);
     else f.char.pendingPoseTime = (f.char.pendingPoseTime || 0) + dt;
     if (f.deathRemaining <= 0 && curMode().br) f.char.group.removeFromParent();
   }
@@ -1965,6 +1965,7 @@ function cullVerdantActors() {
 }
 
 function renderMatch() {
+  if (world.waterMixer) world.waterMixer.update(1 / 60);
   cullFriendScenery(camera);
   cullVerdantScenery(camera);
   updateLocalColliderDebug(G.player?.pos);
