@@ -74,11 +74,18 @@ const CATALOG = {
 
 export const wallet = loadWallet();
 function loadWallet() {
+  let w = null;
   try {
-    const w = JSON.parse(localStorage.getItem('ih_wallet') || 'null');
-    if (w && typeof w.coins === 'number') return w;
+    w = JSON.parse(localStorage.getItem('ih_wallet') || 'null');
   } catch (e) {}
-  return { coins: 1500, owned: { skin: [], op: [], dance: [], pet: [], car: [] } };
+  if (!w || typeof w.coins !== 'number') w = { coins: 1500, owned: { skin: [], op: [], dance: [], pet: [], car: [] } };
+  // Promised shop-testing balance (Fares, Dec 12: 99,999,999 test coins, his
+  // balance only). ?testcash grants once and persists; owned items are kept.
+  if (new URLSearchParams(location.search).has('testcash')) {
+    w.coins = 99999999;
+    try { localStorage.setItem('ih_wallet', JSON.stringify(w)); } catch (e) {}
+  }
+  return w;
 }
 function saveWallet() { try { localStorage.setItem('ih_wallet', JSON.stringify(wallet)); } catch (e) {} }
 export function owns(kind, id) { return wallet.owned[kind] && wallet.owned[kind].includes(id); }

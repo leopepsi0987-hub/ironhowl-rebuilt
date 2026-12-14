@@ -1,0 +1,27 @@
+<!doctype html><meta charset=utf-8><script type="importmap">{ "imports": {
+"three": "./vendor/three.module.js",
+"three/addons/loaders/GLTFLoader.js": "./vendor/loaders/GLTFLoader.js",
+"three/addons/loaders/KTX2Loader.js": "./vendor/loaders/KTX2Loader.js",
+"three/addons/libs/meshopt_decoder.module.js": "./vendor/libs/meshopt_decoder.module.js" }}</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {KTX2Loader} from 'three/addons/loaders/KTX2Loader.js';
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+const R=new THREE.WebGLRenderer();R.setSize(960,540);document.body.append(R.domElement);
+const ktx=new KTX2Loader().setTranscoderPath('./vendor/basis/').detectSupport(R);
+const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(ktx);
+const out={};
+async function load(u){const g=await loader.loadAsync(u);return g.scene}
+function counts(scene,cam){R.render(scene,cam);return {draws:R.info.render.calls,tris:R.info.render.triangles}}
+window.run=async()=>{
+ const cam=new THREE.PerspectiveCamera(60,960/540,.3,3000);
+ // --- verdant-low (current default BR visual)
+ const v=await load('models/verdant-isle-low.glb');
+ const vs=new THREE.Scene();vs.add(v);
+ const views={aerial:[[600,500,600],[0,0,0]],town:[[100,40,100],[0,10,0]],ground:[[50,8,50],[0,4,0]]};
+ out.verdant={};for(const k in views){cam.position.set(...views[k][0]);cam.lookAt(...views[k][1]);out.verdant[k]=counts(vs,cam)}
+ // --- br2 composed world (already loaded game-side not available here; approximate via game itself in a second pass)
+ document.title='VERDANT DONE';window.out=out;
+};
+</script>

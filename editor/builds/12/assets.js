@@ -283,12 +283,13 @@ function dlConfirm(title, bytes) {
     u.x.onclick = () => { u.el.style.display = 'none'; res(false); };
   });
 }
-function dlProgress(frac, label) {
+function dlProgress(frac, label, got, total) {
   const u = dlUi();
   u.go.style.display = 'none'; u.x.style.display = 'none';
   u.bar.style.display = ''; u.pct.style.display = '';
   u.fill.style.width = Math.round(frac * 100) + '%';
-  u.pct.textContent = Math.round(frac * 100) + '% · ' + label;
+  const mb = (typeof got === 'number' && total) ? fmtMB(Math.min(got, total)) + ' / ' + fmtMB(total) + ' · ' : '';
+  u.pct.textContent = mb + Math.round(frac * 100) + '% · ' + label;
 }
 function dlDone() { if (dlEl) dlEl.el.style.display = 'none'; }
 function dlError(label, msg) {
@@ -335,6 +336,24 @@ async function registerKey(key, buf) {
   loaded.add(key);
 }
 
+// ---- how many bytes a bundle still needs from the network (for pre-download prompts) ----
+export async function bundleBytes(keys) {
+  const missing = keys.filter(k => !loaded.has(k));
+  if (!missing.length) return 0;
+  await manifest();
+  const cached = await cachedKeys(missing);
+  return missing.filter(k => !cached.has(k)).reduce((sum, k) => sum + (MANIFEST.files[DEFS[k].url] || 0), 0);
+}
+
+// Download a bundle from the lobby with the size + progress visible BEFORE a
+// match starts (Fares, Dec 14: know the cost before joining on a slow line).
+// Trivial sizes and cached bundles skip the prompt; test mode stays silent.
+export async function ensureWithPrompt(title, keys) {
+  const bytes = await bundleBytes(keys);
+  if (AUTO || bytes < 1048576) return ensureKeys(keys, {});
+  return ensureKeys(keys, { title });
+}
+
 // ---- ensure a set of keys is ready (prompt if a real download is needed) ----
 // opts.title: show confirm prompt + overlay progress. opts.onProgress: no prompt, report to caller (boot screen).
 export async function ensureKeys(keys, opts = {}) {
@@ -358,7 +377,7 @@ export async function ensureKeys(keys, opts = {}) {
       const buf = await dlBytes(d.url, (got) => {
         const frac = totalAll ? (doneBytes + Math.min(got, p.total || got)) / totalAll : 1;
         if (opts.onProgress) opts.onProgress(frac, p.k);
-        else if (!AUTO) dlProgress(frac, p.k.replace(/^snd_/, '').toUpperCase());
+        else if (!AUTO) dlProgress(frac, p.k.replace(/^snd_/, '').toUpperCase(), doneBytes + Math.min(got, p.total || got), totalAll);
       });
       await registerKey(p.k, buf);
     } catch (e) {

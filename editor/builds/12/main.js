@@ -1,6 +1,6 @@
 // Ironhowl Rebuilt — main game orchestration.
 import * as THREE from 'three';
-import { loadAll, loadLobby, glideWind, ensureKeys, isLoaded, matchList, A, audioUnlock, playSound, musicStart, musicStop, musicSet, WEAPON_IDS , setSfxVolume } from './assets.js';
+import { loadAll, loadLobby, glideWind, ensureKeys, ensureWithPrompt, isLoaded, matchList, A, audioUnlock, playSound, musicStart, musicStop, musicSet, WEAPON_IDS , setSfxVolume } from './assets.js';
 import { makeItems, throwNade, updateItems, useMedkit, cycleNade, NADE_INFO, NADE_KINDS } from './items.js';
 import { buildWorld, cullFriendScenery, cullVerdantScenery, updateLocalColliderDebug, world, deployWall, previewWall, clearWallPreview, damageWall, updateWalls, zoneStart, zoneReset, updateZone, inZone, groundAt, rayHit, brSpawnPoints, placeCars, spawnClear } from './world.js';
 import { makeCharacter, playAnim, Mover } from './actors.js';
@@ -1412,7 +1412,13 @@ const DEFS_PET_OK = (k) => PET_KEYS.has(k);
       }
       lastPack = G.sel.pack; saveSel(); if (G.state === 'menu') menuScene();
     },
-    onMode: () => { saveSel(); ui.buildLobby(G.sel, lobbyActions); },
+    onMode: () => {
+      saveSel(); ui.buildLobby(G.sel, lobbyActions);
+      // Picking a mode tells him right away what it costs to download (Fares, Dec 14).
+      const m = curMode();
+      if (m.playable && !TESTMODE) G.dlGate = ensureWithPrompt(m.name + ' · ' + m.map, matchList(G.sel, m.mapKey || 'frostline')).finally(() => { if (G.dlGate === p) G.dlGate = null; });
+      const p = G.dlGate;
+    },
     onDance: async (name) => {
       if (!isLoaded('dances')) {
         const ok = await ensureKeys(['dances'], { title: 'DANCE PACK' });
@@ -1429,7 +1435,14 @@ const DEFS_PET_OK = (k) => PET_KEYS.has(k);
       const mode = curMode();
       const mk = mode.mapKey || 'frostline';
       ui.showMenu(false);
-      if(mode.br&&!TESTMODE){ await enterBRQueue();return; }
+      if(mode.br&&!TESTMODE){
+        // Show the map download cost up front (size + progress) before the queue,
+        // so a slow connection is judged in the lobby, not on the waiting plane.
+        // Reuses the picker-time prompt if one is already running.
+        const okDl=await (G.dlGate || ensureWithPrompt(mode.name+' · '+mode.map,matchList(G.sel,mk)));
+        if(!okDl){ ui.showMenu(true); return; }
+        await enterBRQueue();return;
+      }
       ui.showSplash(mode.name + ' · ' + mode.map, mode.card);
       const ok = await ensureKeys(matchList(G.sel, mk), { onProgress: (f, k) => ui.showLoading(f, mode.name + ' · ' + k.replace(/^snd_/, '').replace(/_/g, ' ')) });
       if (!ok) { ui.hideLoading(); ui.showMenu(true); return; }
