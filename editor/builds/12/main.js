@@ -1870,8 +1870,16 @@ function frame(dt, doRender, rawDt) {
       // weapons still advance every simulation frame, regardless of camera.
       const far = b.f.alive && !b.f.downed && b.f.pos.distanceToSquared(G.player.pos) > 80 * 80;
       const phase = (G._botTick + botPhase) % 4;
+      // br2 distant-bot light path: beyond 250 m, with no target and outside
+      // structure cells, bots run terrain-only physics every 4th frame. Full
+      // fidelity resumes automatically inside 250 m, in towns, or on contact.
+      const farLight = world.mapId === 'br2' && world.terrainGroundAt && b.f.alive && !b.f.downed && !b.target
+        && b.f.pos.distanceToSquared(G.player.pos) > 250 * 250
+        && !world.inStructureCell(b.f.pos.x, b.f.pos.z);
+      b.mover.lightMode = farLight;
+      if (farLight && phase !== 0) { if (b.f.char) b.advancePose(dt, { verdant }); continue; }
       if (!verdant && far && phase !== 0) continue;
-      b.update(!verdant && far ? dt * 4 : dt, G.fighters, {
+      b.update(farLight ? dt * 4 : (!verdant && far ? dt * 4 : dt), G.fighters, {
         verdant: verdant ? { far, think: phase === 0 } : null,
         sound: (name, volume, rate) => playBotSound(b.f, name, volume, rate),
         botShot: (botF, origin, dir) => {

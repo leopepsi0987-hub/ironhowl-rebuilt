@@ -114,6 +114,8 @@ export function buildWorld(mapId = 'frostline') {
   const composed = mapId === 'br2' ? composeBr2World() : null;
   world.waterMixer = composed ? composed.waterMixer : null;
   world.cullBr2 = composed ? composed.cullBr2 : null;
+  world.terrainGroundAt = composed ? composed.terrainGroundAt : null;
+  world.inStructureCell = composed ? composed.inStructureCell : null;
   const map = composed ? composed.visual : A.gltf[cfg.mapKey].scene;
   scene.add(map);
   if (composed) console.log('[br2] composed', JSON.stringify(composed.visual.userData.stats));

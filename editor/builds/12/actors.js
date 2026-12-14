@@ -103,9 +103,10 @@ export class Mover {
     const nz = this.pos.z + this.vel.z * dt;
     const h = this.heightNow();
 
-    // wall check at knee and chest height
+    // wall check at knee and chest height (skipped in far-bot light mode:
+    // open terrain only, guaranteed by the caller's structure-cell test)
     const step = Math.hypot(this.vel.x * dt, this.vel.z * dt);
-    if (step > 1e-5) {
+    if (step > 1e-5 && !this.lightMode) {
       tmpDir.set(this.vel.x, 0, this.vel.z).normalize();
       for (const hy of [0.35, h * 0.7]) {
         tmpO.set(this.pos.x, this.pos.y + hy, this.pos.z);
@@ -194,8 +195,10 @@ export class Mover {
     }
     this.pos.y += dy;
 
-    // ground snap
-    const g = groundAt(this.pos.x, this.pos.z, this.pos.y + Math.max(0.5, MOVE.stepUp), 8);
+    // ground snap (far-bot light mode: terrain-only raycast, much cheaper)
+    const g = this.lightMode && world.terrainGroundAt
+      ? world.terrainGroundAt(this.pos.x, this.pos.z, this.pos.y + Math.max(0.5, MOVE.stepUp), 8)
+      : groundAt(this.pos.x, this.pos.z, this.pos.y + Math.max(0.5, MOVE.stepUp), 8);
     const wasAir = !this.grounded;
     if (g !== null && this.pos.y <= g + 0.02 && this.vel.y <= 0.01) {
       this.pos.y = g;

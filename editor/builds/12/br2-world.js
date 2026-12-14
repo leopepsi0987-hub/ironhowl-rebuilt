@@ -182,6 +182,26 @@ export function composeBr2World() {
     const sphere = box.getBoundingSphere(new THREE.Sphere());
     cullList.push({ obj: child, center: sphere.center, radius: sphere.radius });
   }
+  // Fast terrain ground query for distant bots: one raycast against the land
+  // mesh only, instead of the full collision set (hundreds of structure meshes).
+  const terrainRay = new THREE.Raycaster();
+  terrainRay.firstHitOnly = true;
+  const terrainGroundAt = (x, z, fromY = 120, maxDist = 260) => {
+    terrainRay.set(new THREE.Vector3(x, fromY, z), new THREE.Vector3(0, -1, 0));
+    terrainRay.far = maxDist;
+    const hit = terrainRay.intersectObject(land, false)[0];
+    return hit ? hit.point.y : null;
+  };
+  // Cells containing structure footprints: distant bots keep full physics there.
+  const STRUCT_CELL = 20, structCells = new Set();
+  for (const f of files) {
+    for (const o of (A.data['br2_data_placements_' + f] || [])) {
+      const gx = Math.floor(o.x / STRUCT_CELL), gz = Math.floor(-o.y / STRUCT_CELL);
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) structCells.add((gx + a) + ':' + (gz + b));
+    }
+  }
+  const inStructureCell = (x, z) => structCells.has(Math.floor(x / STRUCT_CELL) + ':' + Math.floor(z / STRUCT_CELL));
+
   const CULL_DIST = 480; // fog far (450) + margin; visuals only, collision untouched
   const cullBr2 = noCull ? null : (camPos) => {
     for (const e of cullList) {
@@ -189,5 +209,5 @@ export function composeBr2World() {
     }
   };
   if (cullBr2) cullBr2(new THREE.Vector3(0, 0, 0));
-  return { visual, collision, waterMixer, cullBr2 };
+  return { visual, collision, waterMixer, cullBr2, terrainGroundAt, inStructureCell };
 }
