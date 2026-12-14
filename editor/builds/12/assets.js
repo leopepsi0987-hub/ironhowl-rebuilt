@@ -271,11 +271,13 @@ function dlUi() {
   dlEl = { el, t: el.querySelector('.t'), s: el.querySelector('.s'), bar: el.querySelector('.bar'), fill: el.querySelector('.bar i'), pct: el.querySelector('.pct'), go: el.querySelector('.go'), x: el.querySelector('.x') };
   return dlEl;
 }
-function dlConfirm(title, bytes) {
+function dlConfirm(title, bytes, wireBytes) {
   const u = dlUi();
   return new Promise((res) => {
     u.t.textContent = title;
-    u.s.textContent = 'Extra content · ' + fmtMB(bytes);
+    // Raw file size is exact; data use is the measured compressed size when we
+    // have it for every file, labeled as an estimate since caches/networks vary.
+    u.s.textContent = (wireBytes ? fmtMB(bytes) + ' of game files · about ' + fmtMB(wireBytes) + ' of data' : 'Extra content · ' + fmtMB(bytes) + ' of game files (before compression)');
     u.bar.style.display = 'none'; u.pct.style.display = 'none';
     u.go.style.display = ''; u.x.style.display = '';
     u.el.style.display = 'flex';
@@ -365,7 +367,9 @@ export async function ensureKeys(keys, opts = {}) {
   const bytes = needNet.reduce((s, k) => s + (MANIFEST.files[DEFS[k].url] || 0), 0);
   const useOverlay = !AUTO && !opts.onProgress;
   if (useOverlay && needNet.length) {
-    const ok = await dlConfirm(opts.title || 'EXTRA CONTENT', bytes);
+    const wireKnown = MANIFEST.wire && needNet.every(k => MANIFEST.wire[DEFS[k].url]);
+    const wireBytes = wireKnown ? needNet.reduce((sum, k) => sum + MANIFEST.wire[DEFS[k].url], 0) : 0;
+    const ok = await dlConfirm(opts.title || 'EXTRA CONTENT', bytes, wireBytes);
     if (!ok) return false;
   }
   let doneBytes = 0;
