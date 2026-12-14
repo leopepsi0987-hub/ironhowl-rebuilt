@@ -1966,6 +1966,7 @@ function cullVerdantActors() {
 
 function renderMatch() {
   if (world.waterMixer) world.waterMixer.update(1 / 60);
+  if (world.cullBr2) world.cullBr2(camera.position);
   cullFriendScenery(camera);
   cullVerdantScenery(camera);
   updateLocalColliderDebug(G.player?.pos);

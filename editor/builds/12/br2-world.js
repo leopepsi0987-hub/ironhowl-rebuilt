@@ -72,6 +72,7 @@ function stripToCollision(root, collision) {
 }
 
 export function composeBr2World() {
+  const noCull = new URLSearchParams(location.search).has('br2nocull');
   const visual = new THREE.Group();
   const collision = new THREE.Group();
   const terrainGltf = A.gltf.br2_terrain;
@@ -114,27 +115,39 @@ export function composeBr2World() {
     }
   }
 
-  // Trees/rocks: instanced from the supplied scatter (lod1 keeps phone cost down).
+  // Trees/rocks: instanced from the supplied scatter (lod1 keeps phone cost down),
+  // sliced into spatial cells. One map-wide InstancedMesh never frustum-culls, so
+  // every tree rendered in every view (measured ~3.4M tris); cells cull cleanly.
   const scatter = A.data.br2_data_scatter;
   if (scatter?.instances?.length) {
     const tmp = new THREE.Object3D();
+    const CELL = 250;
+    const cellKey = (x, z) => Math.floor(x / CELL) + ':' + Math.floor(z / CELL);
     for (const type of ['tree', 'rock']) {
       const entries = scatter.instances.filter(v => v.type === type);
       const proto = A.gltf['br2_prop_' + type];
       if (!entries.length || !proto) continue;
       proto.scene.updateMatrixWorld(true);
+      const cells = new Map();
+      for (const o of entries) {
+        const k = noCull ? 'all' : cellKey(o.x, -o.y);
+        if (!cells.has(k)) cells.set(k, []);
+        cells.get(k).push(o);
+      }
       proto.scene.traverse(n => {
         if (!n.isMesh) return;
-        const inst = new THREE.InstancedMesh(n.geometry, n.material, entries.length);
-        entries.forEach((o, i) => {
-          tmp.position.set(o.x, o.z - (type === 'tree' ? 0.35 : 0.45 * o.scale), -o.y);
-          tmp.rotation.set(0, THREE.MathUtils.degToRad(o.rotation_deg), 0);
-          tmp.scale.setScalar(o.scale);
-          tmp.updateMatrix();
-          inst.setMatrixAt(i, new THREE.Matrix4().multiplyMatrices(tmp.matrix, n.matrixWorld));
-        });
-        inst.computeBoundingSphere();
-        visual.add(inst);
+        for (const list of cells.values()) {
+          const inst = new THREE.InstancedMesh(n.geometry, n.material, list.length);
+          list.forEach((o, i) => {
+            tmp.position.set(o.x, o.z - (type === 'tree' ? 0.35 : 0.45 * o.scale), -o.y);
+            tmp.rotation.set(0, THREE.MathUtils.degToRad(o.rotation_deg), 0);
+            tmp.scale.setScalar(o.scale);
+            tmp.updateMatrix();
+            inst.setMatrixAt(i, new THREE.Matrix4().multiplyMatrices(tmp.matrix, n.matrixWorld));
+          });
+          inst.computeBoundingSphere();
+          visual.add(inst);
+        }
       });
     }
   }
@@ -157,5 +170,24 @@ export function composeBr2World() {
 
   // No grass tufts: the pack has grass placement records but no grass model.
   visual.userData.stats = { placed, suppliedColliders, visualColliders, missing: [...new Set(missing)] };
-  return { visual, collision, waterMixer };
+
+  // Distance culling for placed structures: fog hides them past ~450 m, so skip
+  // the draw entirely (radius-aware so big compounds don't pop at the edge).
+  const cullList = [];
+  for (const child of visual.children) {
+    if (child === terrainGltf.scene || child.isInstancedMesh) continue;
+    child.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(child);
+    if (box.isEmpty()) continue;
+    const sphere = box.getBoundingSphere(new THREE.Sphere());
+    cullList.push({ obj: child, center: sphere.center, radius: sphere.radius });
+  }
+  const CULL_DIST = 480; // fog far (450) + margin; visuals only, collision untouched
+  const cullBr2 = noCull ? null : (camPos) => {
+    for (const e of cullList) {
+      e.obj.visible = camPos.distanceTo(e.center) - e.radius < CULL_DIST;
+    }
+  };
+  if (cullBr2) cullBr2(new THREE.Vector3(0, 0, 0));
+  return { visual, collision, waterMixer, cullBr2 };
 }
