@@ -268,7 +268,7 @@
 (() => {
   const map = JSON.parse(document.getElementById('ironhowl-imports').textContent);
   if (new URLSearchParams(location.search).has('br2')) {
-    map.imports['./builds/12/br2-world.js'] = './builds/br2-water-preview.js';
+    map.imports['./builds/13/br2-world.js'] = './builds/13/br2-water-preview.js';
   }
   const script = document.createElement('script');
   script.type = 'importmap';
@@ -303,7 +303,7 @@
     <button class="lbtn" data-panel="friends"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="16.5" cy="9.5" r="2.5"/><path d="M15.5 14.6a5 5 0 0 1 5 4.4"/></svg></span>FRIENDS</button>
     <button class="lbtn" data-panel="chat"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9l-5 4z"/></svg></span>CHAT</button>
   </div>
-  <div class="opname"><b id="opname">HOWL</b><small id="oprole">FROSTLINE VANGUARD</small></div>
+  <div class="opname"><b id="opname">GOLD</b><small id="oprole">DEFAULT CHARACTER</small></div>
   <div class="launchbox">
     <button id="modecard"><img id="modeimg" src="art/card-frostline.jpg" alt=""><span><b>CASUAL</b><small id="modename">LONE WOLF · 4v4</small></span><span class="chev">▲</span></button>
     <button id="playbtn">START ▶</button>
@@ -382,6 +382,6 @@
   </div>
 </div>
 
-<script type="module" src="./builds/12/main.js"></script>
+<script type="module" src="./builds/13/main.js"></script>
 </body>
 </html>
