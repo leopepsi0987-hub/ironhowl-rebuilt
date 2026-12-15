@@ -1,3 +1,4 @@
+const submitScore = async () => false; // Standalone test never writes to the shared leaderboard.
 // Ironhowl Rebuilt — main game orchestration.
 import * as THREE from 'three';
 import { loadAll, loadLobby, glideWind, ensureKeys, ensureWithPrompt, isLoaded, matchList, A, audioUnlock, playSound, musicStart, musicStop, musicSet, WEAPON_IDS , setSfxVolume } from './assets.js';
@@ -16,7 +17,6 @@ import { bodyPoint, trackBody } from './br-target.js';
 import { makeCar, stepCar, carFooting, setCarFooting } from './br-vehicles.js';
 import { BR_CAP, carryUsed, carryFit, gunWeight } from './br-carry.js';
 import { SLOTS, initialSlots, slotForPickup, weaponSlotType, removeSlotWeapon } from './weapon-slots.js';
-import { submitScore } from './online.js';
 import { RULES, WEAPONS, OPERATIVES, FEMALE_OPS, BOT_NAMES, PETS, PACKS, MODES, MAPS, damageAt, MOVE, AMMO } from './config.js';
 
 // ---------- renderer ----------
@@ -44,7 +44,7 @@ addEventListener('resize', () => {
 
 // ---------- state ----------
 let savedSel = {};
-try { savedSel = JSON.parse(localStorage.getItem('ih_sel') || '{}'); } catch (e) {}
+try { savedSel = JSON.parse(localStorage.getItem('ih_br2lod_sel') || '{}'); } catch (e) {}
 const savedMode = (savedSel.mode === 'ironclash' ? 'lonewolf' : savedSel.mode) || 'lonewolf';
 const G = {
   state: 'loading',          // loading | menu | countdown | live | roundEnd | matchEnd
@@ -60,7 +60,7 @@ const G = {
   adsSens: 0.6, sfxVol: 1, showFps: true, quality: 'high', fov: 78, invertY: false,
 };
 try {
-  const saved = JSON.parse(localStorage.getItem('ih_settings') || '{}');
+  const saved = JSON.parse(localStorage.getItem('ih_br2lod_settings') || '{}');
   for (const k of ['sens','adsSens','assist','assistWin','scopePull','musicOn','sfxVol','showFps','quality','fov','invertY'])
     if (saved[k] !== undefined) G[k] = saved[k];
 } catch (e) {}
@@ -73,7 +73,7 @@ applyRenderScale(false);
 setSfxVolume(G.sfxVol);
 function saveSettings() {
   try {
-    localStorage.setItem('ih_settings', JSON.stringify({ sens: G.sens, adsSens: G.adsSens, assist: G.assist, assistWin: G.assistWin,
+    localStorage.setItem('ih_br2lod_settings', JSON.stringify({ sens: G.sens, adsSens: G.adsSens, assist: G.assist, assistWin: G.assistWin,
       scopePull: G.scopePull, musicOn: G.musicOn, sfxVol: G.sfxVol, showFps: G.showFps, quality: G.quality, fov: G.fov, invertY: G.invertY }));
   } catch (e) {}
 }
@@ -453,7 +453,7 @@ function boardSubmit() {
   const m = curMode();
   if (m.hangout || (m.br && BR_NO_BOTS)) return;
   const mode = m.br ? 'lasthowl' : m.id === 'duel' ? 'duel' : 'lonewolf';
-  const name = (localStorage.getItem('ih_name') || 'HOWL').slice(0, 24);
+  const name = (localStorage.getItem('ih_br2lod_name') || 'HOWL').slice(0, 24);
   submitScore(name, mode, G.playerKills || 0);
 }
 
@@ -1369,7 +1369,7 @@ const DEFS_PET_OK = (k) => PET_KEYS.has(k);
   G.state = 'menu';
   ui.showMenu(true);
   buildLobbyScene();
-  const saveSel = () => { try { localStorage.setItem('ih_sel', JSON.stringify(BR_NO_BOTS ? { ...G.sel, mode: savedMode } : G.sel)); } catch (e) {} };
+  const saveSel = () => { try { localStorage.setItem('ih_br2lod_sel', JSON.stringify(BR_NO_BOTS ? { ...G.sel, mode: savedMode } : G.sel)); } catch (e) {} };
   let lastOp = G.sel.op, lastWep = G.sel.wep, lastPet = G.sel.pet, lastPack = G.sel.pack;
   const lobbyActions = {
     brNoBots: BR_NO_BOTS,

@@ -27,7 +27,7 @@ const DEFAULT_LAYOUT = { v: 1, ctls: {
 } };
 const NOLABEL = new Set(['btnSwap', 'joy']);    // dynamic weapon card, joystick ring
 const NAMES = { btnFire: 'FIRE', btnAds: 'ADS', btnJump: 'JUMP', btnCrouch: 'CROUCH', btnReload: 'RELOAD', btnWall: 'WALL', btnNade: 'THROWABLE (CORNER = CYCLE)', btnMedkit: 'MEDKIT', btnPack: 'BACKPACK', btnRun: 'AUTO-RUN', btnMenu: 'PAUSE', btnSettings: 'SETTINGS', btnSwap: 'WEAPON CARD (TAP = RELOAD)', joy: 'JOYSTICK' };
-const STORE_KEY = 'ih_ctls';
+const STORE_KEY = 'ih_br2lod_ctls';
 
 const el = (id) => document.getElementById(id);
 const originals = {};
