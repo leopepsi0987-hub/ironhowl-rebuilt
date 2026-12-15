@@ -254,7 +254,7 @@
   }
   #deskhint{ position:absolute; bottom:8px; left:50%; transform:translateX(-50%); font-size:11px; color:#6b7280; }
 </style>
-<script type="importmap">
+<script type="application/json" id="ironhowl-imports">
 { "imports": {
     "three": "./vendor/three.module.js",
     "three-mesh-bvh": "./vendor/three-mesh-bvh.module.js",
@@ -264,6 +264,18 @@
     "three/addons/environments/RoomEnvironment.js": "./vendor/environments/RoomEnvironment.js",
     "three/addons/libs/meshopt_decoder.module.js": "./vendor/libs/meshopt_decoder.module.js"
 } }
+</script>
+<script>
+(() => {
+  const map = JSON.parse(document.getElementById('ironhowl-imports').textContent);
+  if (new URLSearchParams(location.search).has('br2')) {
+    map.imports['./builds/br2-lod-test/br2-world.js'] = './builds/br2-lod-water-preview.js';
+  }
+  const script = document.createElement('script');
+  script.type = 'importmap';
+  script.textContent = JSON.stringify(map);
+  document.currentScript.after(script);
+})();
 </script>
 </head>
 <body>
