@@ -86,7 +86,7 @@ export function matchList(sel, mapKey) {
   if (mapKey === 'verdant') l.push(...WEAPON_IDS.filter(id => !l.includes(id)), ...Object.values(AMMO).map(a => a.key));
   if (mapKey === 'br2') l.push(...BR2_KEYS, 'transport', 'car_gtr', 'car_truck70', ...WEAPON_IDS.filter(id => !l.includes(id)), ...Object.values(AMMO).map(a => a.key));
   else if (mapKey === 'friend') l.push('friend', 'friendcol', ...CAR_IDS.map(c => 'car_' + c)); else if (mapKey === 'outpost') l.push('outpost', 'outpostcol'); else if (mapKey === 'garage') l.push('garage', 'garagecol'); else if (explore) l.push('lagoon'); else l.push('map', 'collision');
-  if (mapKey === 'br2' && new URLSearchParams(location.search).has('br2lightbot')) l.push('vireo');
+  if (mapKey === 'br2') l.push('vireo');
   for (const s of SOUND_IDS) { if (explore && !EXPLORE_SOUNDS.includes(s)) continue; l.push('snd_' + s); }
   if (sel.wep && !explore && !l.includes(sel.wep)) l.push(sel.wep);
   // the backup slot (SWAP) needs its own model in hand, otherwise the fallback shows an AK
