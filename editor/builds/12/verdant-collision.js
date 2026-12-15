@@ -1,7 +1,7 @@
 // Candidate filtering for static geometry only. Never consult the viewer.
 import { Mesh, Matrix4, Vector3 } from 'three';
 
-export function indexStaticCollider(root) {
+export function indexStaticCollider(root, useGrid = false, stats = null) {
   const leaves = [];
   const matrix = new Matrix4();
   const scratch = new Vector3();
@@ -24,18 +24,65 @@ export function indexStaticCollider(root) {
       add(new Matrix4().multiplyMatrices(mesh.matrixWorld, matrix), i);
     }
   });
+  const testLeaf = ({mesh, mat, box, instanceId}, ray, hits) => {
+    if (!box.containsPoint(ray.ray.origin) && !ray.ray.intersectBox(box, scratch)) return;
+    if (instanceId === undefined) { mesh.raycast(ray, hits); return; }
+    proxy.geometry = mesh.geometry;
+    proxy.material = mesh.material;
+    proxy.matrixWorld.copy(mat);
+    const next = hits.length;
+    proxy.raycast(ray, hits);
+    for (let i = next; i < hits.length; i++) {
+      hits[i].object = mesh;
+      hits[i].instanceId = instanceId;
+    }
+  };
+  if (!useGrid) {
+    if (stats) Object.assign(stats, { mode: 'flat', leaves: leaves.length, support: support.length, cells: 0, entries: 0 });
+    return (ray, hits) => {
+      for (const leaf of leaves) testLeaf(leaf, ray, hits);
+      for (const mesh of support) mesh.raycast(ray, hits);
+      return hits;
+    };
+  }
+  // BR2-only broadphase grid: collision rays only test boxes near their
+  // segment, not every instanced leaf on the island. Grid membership is only
+  // a conservative candidate filter; the exact ray/box check stays in testLeaf.
+  const CELL = 64;
+  const cells = new Map();
+  let entries = 0;
+  for (const leaf of leaves) {
+    const {box} = leaf;
+    const x0 = Math.floor(box.min.x / CELL), x1 = Math.floor(box.max.x / CELL);
+    const z0 = Math.floor(box.min.z / CELL), z1 = Math.floor(box.max.z / CELL);
+    for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) {
+      const key = x + ':' + z;
+      let cell = cells.get(key);
+      if (!cell) cells.set(key, cell = []);
+      cell.push(leaf); entries++;
+    }
+  }
+  if (stats) Object.assign(stats, { mode: 'grid', leaves: leaves.length, support: support.length, cells: cells.size, entries });
+  let query = 0;
   return (ray, hits) => {
-    for (const {mesh, mat, box, instanceId} of leaves) {
-      if (!box.containsPoint(ray.ray.origin) && !ray.ray.intersectBox(box, scratch)) continue;
-      if (instanceId === undefined) { mesh.raycast(ray, hits); continue; }
-      proxy.geometry = mesh.geometry;
-      proxy.material = mesh.material;
-      proxy.matrixWorld.copy(mat);
-      const next = hits.length;
-      proxy.raycast(ray, hits);
-      for (let i = next; i < hits.length; i++) {
-        hits[i].object = mesh;
-        hits[i].instanceId = instanceId;
+    const r = ray.ray, far = ray.far ?? Infinity;
+    const ex = r.origin.x + r.direction.x * far, ez = r.origin.z + r.direction.z * far;
+    const x0 = Math.floor(Math.min(r.origin.x, ex) / CELL), x1 = Math.floor(Math.max(r.origin.x, ex) / CELL);
+    const z0 = Math.floor(Math.min(r.origin.z, ez) / CELL), z1 = Math.floor(Math.max(r.origin.z, ez) / CELL);
+    query++;
+    let candidateCells = null;
+    if (Number.isFinite(far) && (x1 - x0 + 1) * (z1 - z0 + 1) <= 4096) {
+      candidateCells = [];
+      for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) {
+        const cell = cells.get(x + ':' + z);
+        if (cell) candidateCells.push(cell);
+      }
+    } else candidateCells = cells.values();
+    for (const cell of candidateCells) {
+      for (const leaf of cell) {
+        if (leaf.query === query) continue;
+        leaf.query = query;
+        testLeaf(leaf, ray, hits);
       }
     }
     for (const mesh of support) mesh.raycast(ray, hits);

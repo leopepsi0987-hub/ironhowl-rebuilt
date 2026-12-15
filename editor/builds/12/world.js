@@ -164,7 +164,9 @@ export function buildWorld(mapId = 'frostline') {
   col.traverse(o => { if (o.material) { if (mapId === 'waiting') o.material = o.material.clone(); o.material.side = THREE.DoubleSide; } });
   col.updateMatrixWorld(true);
   bvhify(col);
-  castVerdantStatic = (mapId === 'verdant' || mapId === 'br2') && !legacyCollision ? indexStaticCollider(col) : null;
+  const useCollisionGrid = mapId === 'br2' && !legacyCollision;
+  castVerdantStatic = (mapId === 'verdant' || mapId === 'br2') && !legacyCollision ? indexStaticCollider(col, useCollisionGrid) : null;
+  world.collisionBroadphase = castVerdantStatic ? (useCollisionGrid ? 'grid' : 'flat') : 'none';
   scene.add(col);
   world.collision = col;
   world.scene = scene;
