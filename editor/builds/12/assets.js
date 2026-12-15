@@ -53,7 +53,7 @@ for (const w of WEAPON_IDS) DEFS[w] = { url: `models/weapons/${w}.glb`, kind: 'w
 // world by br2-world.js instead of shipping as one merged map GLB.
 DEFS.br2_terrain = { url: 'models/br2/terrain.glb', kind: 'gltf' };
 DEFS.br2_prop_tree = { url: 'models/br2/props/tree.glb', kind: 'gltf' };
-DEFS.br2_prop_rock = { url: 'models/br2/props/rock-lod2.glb', kind: 'gltf' };
+DEFS.br2_prop_rock = { url: 'models/br2/props/rock.glb', kind: 'gltf' };
 DEFS.br2_prop_col = { url: 'models/br2/props/colliders.glb', kind: 'gltf' };
 for (const s of BR2_STRUCTURES) DEFS['br2_st_' + s.name.replace(/[^A-Za-z0-9_-]/g, '-')] = { url: s.url, kind: 'gltf' };
 for (const d of ['scatter', 'placements_padded', 'placements_pack02', 'placements_breakers', 'placements_compounds', 'placements_compounds-big']) {
