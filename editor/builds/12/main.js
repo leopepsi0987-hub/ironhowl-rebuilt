@@ -340,7 +340,8 @@ function makeBotFighter(name, team, opId, wepId) {
 function spawnBRBots(spots) {
   const brPool = ['ak47','mp40','scar','ump','m1014','kar98k','m4a1','spas12'].filter(w=>A.weapons[w]);
   for (const [i,spot] of spots.entries()) {
-    const op=OPERATIVES[Math.floor(Math.random()*OPERATIVES.length)].id;
+    const selectedOp=OPERATIVES[Math.floor(Math.random()*OPERATIVES.length)].id;
+    const op=world.mapId==='br2' && URLQ.has('br2lightbot') && A.gltf.vireo ? 'vireo' : selectedOp;
     const e=makeBotFighter(BOT_NAMES.red[i%BOT_NAMES.red.length]+'-'+(i+1),'e'+i,op,brPool[Math.floor(Math.random()*brPool.length)]||'ak47');
     e.pos.copy(spot);e.hp=RULES.hp;
     const b=new Bot(e,{br:true});faceCenter(b,e);G.fighters.push(e);G.bots.push(b);
