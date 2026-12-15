@@ -136,6 +136,7 @@ export function composeBr2World() {
       }
       proto.scene.traverse(n => {
         if (!n.isMesh) return;
+        if (type === 'tree' && n.material?.name === 'normal_leaves') return;
         for (const list of cells.values()) {
           const inst = new THREE.InstancedMesh(n.geometry, n.material, list.length);
           list.forEach((o, i) => {
