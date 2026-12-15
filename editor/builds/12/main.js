@@ -23,8 +23,8 @@ import { RULES, WEAPONS, OPERATIVES, FEMALE_OPS, BOT_NAMES, PETS, PACKS, MODES, 
 const canvas = document.getElementById('game');
 const URLQ = new URLSearchParams(location.search);
 const TESTMODE = URLQ.has('test');
-const BR_NO_BOTS = URLQ.get('br') === 'no-bots';
 const BR2 = URLQ.has('br2'); // opt-in test: run Last Howl on the supplied archipelago pack (default stays Verdant)
+const BR_NO_BOTS = URLQ.get('br') === 'no-bots' || BR2;
 const HQ = URLQ.has('hq'); // real-GPU test captures (cloud browser): full quality
 // real GPUs get MSAA; the local headless software renderer can't afford it
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !TESTMODE || HQ, powerPreference: 'high-performance' });
