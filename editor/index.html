@@ -267,9 +267,6 @@
 <script>
 (() => {
   const map = JSON.parse(document.getElementById('ironhowl-imports').textContent);
-  if (new URLSearchParams(location.search).has('br2')) {
-    map.imports['./builds/13/br2-world.js'] = './builds/13/br2-water-preview.js';
-  }
   const script = document.createElement('script');
   script.type = 'importmap';
   script.textContent = JSON.stringify(map);
@@ -382,6 +379,6 @@
   </div>
 </div>
 
-<script type="module" src="./builds/13/main.js"></script>
+<script type="module" src="./builds/14/main.js"></script>
 </body>
 </html>
