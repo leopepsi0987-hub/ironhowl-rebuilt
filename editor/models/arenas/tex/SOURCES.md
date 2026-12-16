@@ -9,3 +9,7 @@ These six 512px, mipmapped KTX2/Basis ETC1S color tiles were made from ambientCG
 - [Paving Stones 003 / harbor stone](https://ambientcg.com/view?id=PavingStones003)
 - [Grass 004 / orchard ground](https://ambientcg.com/view?id=Grass004)
 - [CC0 1.0 license](https://docs.ambientcg.com/license/)
+- [Corrugated Steel 001 / shipping containers](https://ambientcg.com/view?id=CorrugatedSteel001)
+- [Concrete 045 / barriers and boundary ridges](https://ambientcg.com/view?id=Concrete045)
+- [Planks 039 / orchard planters](https://ambientcg.com/view?id=Planks039)
+- [Fabric 030 / sandbag burlap](https://ambientcg.com/view?id=Fabric030)
