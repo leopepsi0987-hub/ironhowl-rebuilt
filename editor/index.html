@@ -386,6 +386,14 @@
   </div>
 </div>
 
-<script type="module" src="./builds/35/main.js"></script>
+<style>
+#scope{display:none;position:fixed;inset:0;z-index:60;pointer-events:none;background:radial-gradient(circle at 50% 50%, transparent 25vh, rgba(2,4,6,.985) 26.5vh);}
+#scope i{position:absolute;left:50%;top:50%;background:rgba(8,10,12,.8);}
+#scope .sh{width:50vh;height:1px;transform:translate(-50%,-.5px);}
+#scope .sv{width:1px;height:50vh;transform:translate(-.5px,-50%);}
+#scope b{position:absolute;left:50%;top:50%;width:5px;height:5px;border-radius:50%;background:rgba(230,30,30,.9);transform:translate(-50%,-50%);}
+</style>
+<div id="scope"><i class="sh"></i><i class="sv"></i><b></b></div>
+<script type="module" src="./builds/36/main.js"></script>
 </body>
 </html>
