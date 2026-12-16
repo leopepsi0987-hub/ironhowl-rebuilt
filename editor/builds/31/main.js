@@ -117,7 +117,7 @@ function setViewModel(wepId) {
   camera.add(viewModel);
 }
 
-const BUILD = 30;
+const BUILD = 31;
 for (const id of ['buildtag', 'hudbuild']) {
   const tag = document.getElementById(id);
   if (tag) tag.textContent = 'Build ' + BUILD + (BR_NO_BOTS ? (id === 'hudbuild' ? '\n0 bots' : ' · No-bot BR test') : '');
