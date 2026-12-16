@@ -1,6 +1,10 @@
 {
  "v": 1,
  "files": {
+  "models/crossroads/tex/dust.webp": 52700,
+  "models/crossroads/tex/road.webp": 55082,
+  "models/crossroads/tex/dust.webp": 52700,
+  "models/crossroads/tex/road.webp": 55082,
   "models/operative-gold-v1.glb": 549580,
   "audio/medkit.mp3": 49581,
   "audio/death.mp3": 26062,
@@ -201,6 +205,10 @@
   "audio/select.mp3": 1450
  },
  "wire": {
+  "models/crossroads/tex/dust.webp": 52700,
+  "models/crossroads/tex/road.webp": 55082,
+  "models/crossroads/tex/dust.webp": 52700,
+  "models/crossroads/tex/road.webp": 55082,
   "audio/br-wind.ogg": 33785,
   "audio/buy.mp3": 1816,
   "audio/carbine.mp3": 12163,
