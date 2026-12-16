@@ -199,7 +199,7 @@ export function buildWorld(mapId = 'frostline', preparedBR = null) {
     const squad=x=>[0,-4,4,8].map(z=>new THREE.Vector3(x,0,z));
     const spawnX=SQUAD_ARENAS[mapId].w/2-6;
     world.spawns={blue:squad(-spawnX),red:squad(spawnX)};
-    world.zone.cx=world.zone.cz=0;world.zone.r0=SQUAD_ARENAS[mapId].h*.445;
+    world.zone.cx=world.zone.cz=0;world.zone.r0=Math.hypot(SQUAD_ARENAS[mapId].w,SQUAD_ARENAS[mapId].h)/2*0.92;
   } else if (mapId !== 'waiting') findSpawns(cfg);
   world.carProps = [];
   return scene;
