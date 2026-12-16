@@ -124,8 +124,58 @@ export function composeCrossroads(id) {
   const covers = feature==='cross' ? conts.map(([x,z,c,r])=>[x*sx,z*sz,c,r,6]) : feature==='rail' ?
     [[-34,-13,'R',0,12],[-15,-13,'O',0,14],[14,-13,'R',0,12],[33,-13,'G',0,12],[-33,13,'G',0,12],[-14,13,'R',0,12],[15,13,'O',0,14],[34,13,'R',0,12]] : feature==='quay' ?
     [[-17,-14,'B',1.57,7],[17,14,'B',1.57,7],[-14,17,'G',.15,6],[14,-17,'G',.15,6],[-34,3,'O',.4,6],[34,-3,'O',.4,6]] : [];
+  // Shipping container: one merged mesh per container (single draw call), corrugated body,
+  // protruding side ribs, corner posts, top/bottom rails, and a door end with lock rods.
+  function tileUV(g, w, h, d, tile) {
+    const uv = g.getAttribute('uv');
+    const dims = [[d,h],[d,h],[w,d],[w,d],[w,h],[w,h]];
+    for (let f = 0; f < 6; f++) for (let v = 0; v < 4; v++) {
+      const i = f * 4 + v;
+      uv.setXY(i, uv.getX(i) * dims[f][0] / tile, uv.getY(i) * dims[f][1] / tile);
+    }
+  }
+  function mergedBoxes(parts) {
+    const geos = parts.map(([w,h,d,x,y,z,tile]) => {
+      const g = new THREE.BoxGeometry(w,h,d);
+      if (tile) tileUV(g,w,h,d,tile);
+      const ng = g.toNonIndexed(); ng.translate(x,y,z); g.dispose(); return ng;
+    });
+    const out = new THREE.BufferGeometry();
+    for (const a of ['position','normal','uv']) {
+      const size = a === 'uv' ? 2 : 3;
+      const tot = geos.reduce((n,g) => n + g.getAttribute(a).count, 0);
+      const m = new Float32Array(tot * size); let o = 0;
+      for (const g of geos) { m.set(g.getAttribute(a).array, o); o += g.getAttribute(a).array.length; }
+      out.setAttribute(a, new THREE.BufferAttribute(m, size));
+    }
+    geos.forEach(g=>g.dispose());
+    return out;
+  }
+  const contGeoCache = new Map();
+  function containerGeo(len) {
+    if (contGeoCache.has(len)) return contGeoCache.get(len);
+    const parts = [[len - .06, 2.42, 2.26, 0, 1.3, 0, 1.3]];   // body, dense corrugation
+    for (const ex of [-1,1]) for (const ez of [-1,1])
+      parts.push([.2, 2.62, .2, ex*(len/2 - .1), 1.31, ez*1.11]);               // corner posts
+    const n = Math.max(4, Math.round((len - .6) / .62));
+    for (let i = 1; i < n; i++) {
+      const x = -len/2 + (len/n) * i;
+      for (const ez of [-1,1]) parts.push([.14, 2.3, .08, x, 1.32, ez*(1.13 + .045)]); // side ribs
+    }
+    for (const y of [2.54, .08]) parts.push([len, .16, 2.42, 0, y, 0]);           // top/bottom rails
+    parts.push([.06, 2.34, .12, len/2 + .015, 1.31, 0]);                            // door split bar
+    for (const z of [-.82, -.32, .32, .82]) parts.push([.07, 2.3, .07, len/2 + .03, 1.31, z]); // lock rods
+    const g = mergedBoxes(parts);
+    contGeoCache.set(len, g);
+    return g;
+  }
   for (const [x, z, c, r, len] of covers) {
-    box(len,2.6,2.4,contM[c],x,z,r,1.3,2.6);
+    const m = new THREE.Mesh(containerGeo(len), contM[c]);
+    m.position.set(x, 0, z); m.rotation.y = r;
+    m.castShadow = m.receiveShadow = true;
+    scene.add(m);
+    const col = new THREE.Mesh(new THREE.BoxGeometry(len, 2.6, 2.4), collider);
+    col.position.set(x, 1.3, z); col.rotation.y = r; collision.add(col);
   }
 
   // sandbag lines
