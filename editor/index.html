@@ -141,10 +141,11 @@
   #btnJump{ right:26px; bottom:calc(172px + env(safe-area-inset-bottom)); width:56px; height:56px; }
   #btnAds{ right:110px; bottom:calc(70px + env(safe-area-inset-bottom)); width:52px; height:52px; }
   #btnCrouch{ right:112px; bottom:calc(138px + env(safe-area-inset-bottom)); width:46px; height:46px; }
+  #btnProne{ right:164px; bottom:calc(138px + env(safe-area-inset-bottom)); width:46px; height:46px; }
   #btnReload{ right:172px; bottom:calc(70px + env(safe-area-inset-bottom)); width:46px; height:46px; }
   #btnWall{ right:calc(14% + env(safe-area-inset-right)); top:calc(60px + env(safe-area-inset-top)); width:52px; height:50px; border-radius:7px; flex-direction:column; gap:1px; }
   .tbtn .cecap{ display:none; }
-  #btnWall svg, #btnRun svg, #btnAds svg, #btnJump svg, #btnCrouch svg, #btnReload svg{ width:24px; height:24px; }
+  #btnWall svg, #btnRun svg, #btnAds svg, #btnJump svg, #btnCrouch svg, #btnProne svg, #btnReload svg{ width:24px; height:24px; }
   #btnMenu svg, #btnSettings svg{ width:20px; height:20px; }
   #btnSettings{ left:1.5%; top:27%; width:40px; height:40px; }
   #btnFire svg{ width:30px; height:30px; }
@@ -346,6 +347,7 @@
   <div class="tbtn" id="btnFire" aria-label="Fire"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5c1.7 2.1 2.6 3.9 2.6 6.1v6.6a2.6 2.6 0 0 1-5.2 0V8.6c0-2.2.9-4 2.6-6.1z"/><path d="M9.4 18.8h5.2"/></svg><span class="cecap">FIRE</span></div>
   <div class="tbtn" id="btnAds" aria-label="Aim down sights"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7.2"/><path d="M12 1.8v3.4M12 18.8v3.4M1.8 12h3.4M18.8 12h3.4"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/></svg><span class="cecap">ADS</span></div>
   <div class="tbtn" id="btnJump" aria-label="Jump"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V5.5"/><path d="M6 11l6-6 6 6"/></svg><span class="cecap">JUMP</span></div>
+  <div class="tbtn" id="btnProne" aria-label="Prone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17h13"/><path d="M16 17l5-3"/><path d="M6 13v4"/><circle cx="19" cy="12" r="1.6"/></svg><span class="cecap">PRONE</span></div>
   <div class="tbtn" id="btnCrouch" aria-label="Crouch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v14.5"/><path d="M6 13l6 6 6-6"/></svg><span class="cecap">CRCH</span></div>
   <div class="tbtn" id="btnReload" aria-label="Reload"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.4-5.6"/><path d="M20 2.8V7h-4.2"/></svg><span class="cecap">RLD</span></div>
   <button type="button" class="tbtn" id="btnWall" aria-label="Select frost wall" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 20V6l4-2 5 2 5-2 4 2v14l-4-2-5 2-5-2zM7 4v14M12 6v14M17 4v14"/></svg><span class="cecap">WALL</span></button>
@@ -384,6 +386,6 @@
   </div>
 </div>
 
-<script type="module" src="./builds/33/main.js"></script>
+<script type="module" src="./builds/34/main.js"></script>
 </body>
 </html>
