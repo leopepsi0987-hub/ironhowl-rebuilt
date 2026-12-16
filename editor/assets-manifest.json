@@ -1,6 +1,7 @@
 {
  "v": 1,
  "files": {
+  "models/crossroads/tex/plaster.webp": 58998,
   "models/crossroads/tex/dust.webp": 52700,
   "models/crossroads/tex/road.webp": 55082,
   "models/crossroads/tex/dust.webp": 52700,
@@ -205,6 +206,7 @@
   "audio/select.mp3": 1450
  },
  "wire": {
+  "models/crossroads/tex/plaster.webp": 58998,
   "models/crossroads/tex/dust.webp": 52700,
   "models/crossroads/tex/road.webp": 55082,
   "models/crossroads/tex/dust.webp": 52700,
