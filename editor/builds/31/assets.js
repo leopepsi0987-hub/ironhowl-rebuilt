@@ -14,6 +14,7 @@ const DEFS = {
   transport: { url:'models/br-transport.glb',kind:'gltf' },
   map:       { url: 'models/ice4v4.glb', kind: 'gltf' },
   collision: { url: 'models/ice4v4-collision.glb', kind: 'gltf' },
+  gloo_tex:  { url: 'models/gloo/frost.ktx2', kind:'ktx2' },
   wall:      { url: 'models/frost_wall.glb', kind: 'gltf' },
   nade:      { url: 'models/bomb.glb', kind: 'gltf' },
   anims:     { url: 'models/operative-anims.glb', kind: 'gltf' },
@@ -76,7 +77,7 @@ export function matchList(sel, mapKey) {
   // map entry fits Fares's ~15 MB connection budget. Other modes are unchanged.
   const explore = mapKey === 'lagoon';
   const EXPLORE_SOUNDS = ['jump', 'land', 'step', 'step_hard', 'spawn', 'click', 'select'];
-  const l = explore ? [] : ['wall','nade','ak47','m4a1','deagle'];
+  const l = explore ? [] : ['wall','gloo_tex','nade','ak47','m4a1','deagle'];
   if (mapKey === 'verdant') l.push('verdant', 'verdantcol', 'transport', 'car_gtr', 'car_truck70');
   if (mapKey === 'verdant') l.push(...WEAPON_IDS.filter(id => !l.includes(id)), ...Object.values(AMMO).map(a => a.key));
   if (mapKey === 'br2') l.push(...BR2_KEYS, 'transport', 'car_gtr', 'car_truck70', ...WEAPON_IDS.filter(id => !l.includes(id)), ...Object.values(AMMO).map(a => a.key));

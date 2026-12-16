@@ -424,8 +424,13 @@ export function previewWall(pos, yaw) {
   setWallPose(wallGhost, pos, yaw, point);
   return valid;
 }
+let glooIceMaterial=null;
 export function deployWall(pos, yaw) {
   const mesh = A.gltf.wall.scene.clone(true);
+  if(A.data.gloo_tex){
+    if(!glooIceMaterial)glooIceMaterial=new THREE.MeshBasicMaterial({map:A.data.gloo_tex,color:0xb3d9f2,side:THREE.DoubleSide});
+    mesh.traverse(o=>{if(o.isMesh)o.material=glooIceMaterial;});
+  }
   setWallPose(mesh, pos, yaw, wallPoint(pos, yaw));
   world.scene.add(mesh);
   mesh.updateMatrixWorld(true);

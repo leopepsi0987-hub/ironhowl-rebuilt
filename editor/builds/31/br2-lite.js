@@ -65,13 +65,18 @@ export function liteMaterial(src, yard = false) {
   // shading, the way the lit material applies it, so brightness tuning never
   // scales their glow.
   const emissive = src.emissive && src.emissiveIntensity ? src.emissive.clone().multiplyScalar(src.emissiveIntensity) : null;
+  // Some recovered vehicle materials have an emissive factor of white with
+  // a texture mask. Never add that factor to every pixel when the mask exists.
+  const masked = yard && emissive && src.emissiveMap && src.map;
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, liteUniforms(yard?crossroadsRig:brRig));
     if (emissive) sh.uniforms.uLiteEmissive.value = emissive;
     sh.vertexShader = VERT_DECL + sh.vertexShader.replace('#include <project_vertex>', VERT_BODY);
-    sh.fragmentShader = FRAG_DECL + 'uniform vec3 uLiteEmissive;\n' + sh.fragmentShader.replace('#include <alphatest_fragment>', '#include <alphatest_fragment>' + SHADE);
+    if(masked)sh.uniforms.uLiteEmissiveMap={value:src.emissiveMap};
+    const shade=masked?SHADE.replace('+ uLiteEmissive','+ uLiteEmissive * texture2D(uLiteEmissiveMap,vMapUv).rgb'):SHADE;
+    sh.fragmentShader = FRAG_DECL + 'uniform vec3 uLiteEmissive;\n' + (masked?'uniform sampler2D uLiteEmissiveMap;\n':'') + sh.fragmentShader.replace('#include <alphatest_fragment>', '#include <alphatest_fragment>' + shade);
   };
-  m.customProgramCacheKey = () => yard?'crossroads-lite-basic-v1':'br2-lite-basic-v1';
+  m.customProgramCacheKey = () => yard?(masked?'crossroads-lite-masked-v1':'crossroads-lite-basic-v1'):'br2-lite-basic-v1';
   variants.set(src,m);
   return m;
 }

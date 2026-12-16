@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { A } from './assets.js';
 import { liteMaterial } from './br2-lite.js';
+import { stageRigidCarMerges } from './rigid-wreck-merge.js';
 
 import { SQUAD_ARENAS } from './squad-arenas.js';
 
@@ -195,12 +196,17 @@ export function composeCrossroads(id) {
     c.position.set(1.5, .1, 1.5); c.rotation.y = .5;
     c.traverse(o => { if (o.isMesh) o.castShadow = true; });
     scene.add(c);
+    if(profile.truck&&!new URLSearchParams(location.search).has('truckunbatched')){
+      const merged=stageRigidCarMerges(THREE,[{mesh:c,model:c,wheels:[],steering:[],key:'truck70'}]);
+      merged.activate(true);
+      c.traverse(o=>{if(o.isMesh)o.userData.wreckSurface=true;});
+    }
     const body = new THREE.Mesh(new THREE.BoxGeometry(2.0,1.55,4.2),collider);
     body.position.set(1.5,.775,1.5);body.rotation.y=.5;collision.add(body);
   }
 
   if(!full)scene.traverse(o=>{
-    if(!o.isMesh)return;
+    if(!o.isMesh||(o.userData.wreckSurface&&new URLSearchParams(location.search).has('truckfull')))return;
     const convert=m=>liteMaterial(m,true);
     o.material=Array.isArray(o.material)?o.material.map(convert):convert(o.material);
   });
