@@ -1,5 +1,5 @@
 // HUD + lobby.
-import { OPERATIVES, resolveOperative, WEAPONS, PETS, MODES, PACKS } from './config.js';
+import { OPERATIVES, resolveOperative, WEAPONS, PETS, MODES, PACKS, DAMAGE, SQUAD_ECON } from './config.js';
 import { fetchTop } from './online.js';
 
 const $ = (id) => document.getElementById(id);
@@ -121,6 +121,11 @@ function tabs(box, names, current, onPick) {
 
 const FIRE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5c1.7 2.1 2.6 3.9 2.6 6.1v6.6a2.6 2.6 0 0 1-5.2 0V8.6c0-2.2.9-4 2.6-6.1z"/><path d="M9.4 18.8h5.2"/></svg>';
 const PLACE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v9"/><path d="M7.5 9.5L12 14l4.5-4.5"/><path d="M5 19h14"/></svg>';
+
+// ---- squad buy-phase shop ----
+let shopBtnEl = null;
+function squadRange(id) { const d = DAMAGE[id]; return d ? Math.round(20 + (d.rangeStat / 100) * 180) : 0; }
+function squadDmg(id) { const d = DAMAGE[id]; return d ? d.body[1] : 0; }
 
 export const ui = {
   showLoading(p, label) {
@@ -257,6 +262,69 @@ export const ui = {
     t.style.opacity = 1;
     clearTimeout(this._tt);
     this._tt = setTimeout(() => { t.style.opacity = 0; }, ms);
+  },
+
+  shopButton(show) {
+    if (!shopBtnEl) {
+      shopBtnEl = document.createElement('button');
+      shopBtnEl.id = 'btnSquadShop';
+      shopBtnEl.textContent = 'SHOP';
+      shopBtnEl.style.cssText = 'position:fixed;left:12px;bottom:118px;z-index:40;padding:12px 16px;border-radius:14px;border:1px solid rgba(255,255,255,.35);background:rgba(20,28,38,.82);color:#fff;font:700 13px/1 system-ui;letter-spacing:.08em;backdrop-filter:blur(4px)';
+      shopBtnEl.onclick = () => { if (ui._openSquadShop) ui._openSquadShop(); };
+      document.body.appendChild(shopBtnEl);
+    }
+    shopBtnEl.hidden = !show;
+  },
+
+  openSquadShop(G, weapons, buy) {
+    ui._openSquadShop = () => ui.openSquadShop(G, weapons, buy);
+    const sq = G.squad; if (!sq) return;
+    const box = $('sheetbox');
+    box.classList.add('inv');
+    const gunCard = (id) => {
+      const def = weapons[id]; if (!def || id === 'fists' || id === 'knife' || id === 'katana') return '';
+      const price = SQUAD_ECON.prices[id] ?? SQUAD_ECON.classPrices[def.cls] ?? 1000;
+      const owned = [sq.owned.primary, sq.owned.sidearm, sq.owned.melee].includes(id);
+      return `<button class="sqcard" data-kind="gun" data-id="${id}" ${owned ? 'disabled' : ''}>
+        <img src="art/weapons/${id}.webp" alt="">
+        <div class="sqname">${def.name}</div>
+        <div class="sqstats">DMG ${squadDmg(id)} · RANGE ${squadRange(id)}m</div>
+        <div class="sqprice">${owned ? 'OWNED' : '$' + price}</div>
+      </button>`;
+    };
+    const utilCard = (kind, icon, name, stat, count, max, price) => `<button class="sqcard" data-kind="${kind}">
+      <img src="art/icons/${icon}.png" alt="">
+      <div class="sqname">${name}</div>
+      <div class="sqstats">${stat} · ${count}/${max}</div>
+      <div class="sqprice">${count >= max ? 'MAX' : '$' + price}</div>
+    </button>`;
+    box.innerHTML = `
+      <div class="invhead"><h2>BUY PHASE<span class="x">✕</span></h2><div class="invsub">$${sq.cash} · ${Math.max(0, Math.ceil(G.countT))}s</div></div>
+      <div class="invbody"><div class="invgrid"><div class="invcontent sqgrid">
+        ${['deagle', 'axe', 'mp40', 'ump', 'm1014', 'spas12', 'ak47', 'm4a1', 'scar', 'kar98k', 'awm', 'm249'].map(gunCard).join('')}
+        ${utilCard('wall', 'wall', 'GLOO WALL', 'blocks shots', sq.wallsOwned, SQUAD_ECON.caps.wall, SQUAD_ECON.prices.wall)}
+        ${utilCard('nade', 'nade', 'FRAG BOMB', 'throws far', sq.nades, SQUAD_ECON.caps.nade, SQUAD_ECON.prices.nade)}
+        ${utilCard('kit', 'medkit', 'MEDKIT', '+75 hp', sq.kits, SQUAD_ECON.caps.kit, SQUAD_ECON.prices.kit)}
+      </div></div></div>`;
+    box.querySelector('.x').onclick = () => $('sheet').classList.remove('open');
+    box.querySelectorAll('.sqcard').forEach(b => b.onclick = async () => {
+      const r = await buy(b.dataset.kind, b.dataset.id);
+      if (r === 'ok') ui.openSquadShop(G, weapons, buy);
+      else if (r === 'broke') ui.toast('NOT ENOUGH CASH');
+      else if (r === 'max') ui.toast('ROUND LIMIT');
+      else if (r === 'closed') { $('sheet').classList.remove('open'); ui.toast('BUY PHASE OVER'); }
+    });
+    if (!document.getElementById('sqshop-css')) {
+      const st = document.createElement('style');
+      st.id = 'sqshop-css';
+      st.textContent = `.sqgrid{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;padding:10px}
+        .sqcard{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 6px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#fff}
+        .sqcard:disabled{opacity:.45}.sqcard img{width:64px;height:34px;object-fit:contain}
+        .sqname{font:700 10px/1.1 system-ui;letter-spacing:.04em}.sqstats{font:500 9px/1.1 system-ui;color:#9fb2c8}
+        .sqprice{font:700 11px/1.1 system-ui;color:#ffd479}`;
+      document.head.appendChild(st);
+    }
+    $('sheet').classList.add('open');
   },
 
   // Lobby wiring. sel = {op, wep, pet, mode}; actions = {onOp,onWep,onPet,onDance,onMode,onPlay,onSetting,dances}

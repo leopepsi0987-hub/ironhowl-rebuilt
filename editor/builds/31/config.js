@@ -10,7 +10,15 @@ export const MOVE = {
 };
 
 export const RULES = {
-  hp: 200, roundsToWin: 4, roundSeconds: 90, buySeconds: 8,   // Free Fire clash-squad rules: first to 4
+  hp: 200, roundsToWin: 5, roundSeconds: 300, buySeconds: 20,  // Fares's squad rules: first to 5, 20s buy cage
+  // Squad-mode zone (his spec: ~20s move, ~10s pause, ~20s move, ~2s outside
+  // is lethal). speed is metres/sec while shrinking; dps 110 kills 200hp in
+  // under two seconds. Chosen values: he marked the exact timing as unsure.
+  zoneSquad: [
+    { delay: 8,  shrink: 20, dps: 110, speed: 0.50 },
+    { delay: 10, shrink: 20, dps: 130, speed: 0.55 },
+    { delay: 6,  shrink: 15, dps: 160, speed: 0.60 },
+  ],
   wallLifetime: 60, wallCooldown: 14, wallHp: 300,
   zone: [ // gentler than the original's 40 dps melt
     { delay: 25, shrink: 12, dps: 6 },
@@ -82,6 +90,19 @@ export const AMMO = {
 };
 const AMMO_CLASS = { Assault: 'rifle', Heavy: 'rifle', SMG: 'light', Shotgun: 'shotgun', Sniper: 'sniper', Pistol: 'pistol' };
 export const ammoType = def => def ? AMMO_CLASS[def.cls] || null : null;
+
+// Squad economy (Fares, Dec 16 overnight order): 500 starting cash, +700 per
+// round, +500 on a win, +200 per kill, cash carries between rounds. First
+// round buys a pistol or an axe (or nothing, to save). Gloo walls and bombs
+// cost 200. Caps per round: 3 gloo, 2 bombs, 3 medkits, one free medkit each
+// round. Losers respawn with no old weapons; medkits and bombs carry, gloo
+// does not.
+export const SQUAD_ECON = {
+  start: 500, perRound: 700, winBonus: 500, killReward: 200,
+  prices: { deagle: 500, axe: 300, kit: 150, wall: 200, nade: 200 },
+  classPrices: { Pistol: 500, Melee: 300, SMG: 1200, Shotgun: 1400, Assault: 1800, Sniper: 2200, Heavy: 2400 },
+  caps: { wall: 3, nade: 2, kit: 3 },
+};
 
 export const DAMAGE = {
   ak47:   { body: [22, 45],  head: [62, 110],  falloffStart: 0.35, rangeStat: 72 },

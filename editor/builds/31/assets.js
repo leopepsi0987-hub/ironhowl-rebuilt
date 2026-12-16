@@ -152,6 +152,11 @@ function refreshClips() {
     if (clip.name === 'breathing_idle_f') clip.tracks = clip.tracks.filter(t => !/^(Cloak|Neck1)/.test(t.name));
     A.clips[clip.name] = clip;
   }
+  // Distinct knockdown: the first fall of the recovered death_back clip, held
+  // on its last frame. The old path reused crouch_to_prone into prone_idle,
+  // which read as the prone animation (Fares called this out).
+  const db = A.clips.death_back;
+  if (db && !A.clips.knockdown) A.clips.knockdown = THREE.AnimationUtils.subclip(db, 'knockdown', 0, 34, 30);
   // Compose recovered upper-body firing over direction-specific lower-body
   // motion. Legs keep their original gait; the arms loop a firing motion.
   const fire = A.clips.firing_rifle;

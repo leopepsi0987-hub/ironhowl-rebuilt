@@ -18,7 +18,8 @@ import { makeCar, stepCar, carFooting, setCarFooting } from './br-vehicles.js';
 import { BR_CAP, carryUsed, carryFit, gunWeight } from './br-carry.js';
 import { SLOTS, initialSlots, slotForPickup, weaponSlotType, removeSlotWeapon } from './weapon-slots.js';
 import { submitScore } from './online.js';
-import { RULES, WEAPONS, OPERATIVES, FEMALE_OPS, DEFAULT_OP, resolveOperative, BOT_NAMES, PETS, PACKS, MODES, MAPS, damageAt, MOVE, AMMO } from './config.js';
+import { SQUAD_ARENAS, ARENA_ROTATION } from './squad-arenas.js';
+import { RULES, SQUAD_ECON, WEAPONS, OPERATIVES, FEMALE_OPS, DEFAULT_OP, resolveOperative, BOT_NAMES, PETS, PACKS, MODES, MAPS, damageAt, MOVE, AMMO } from './config.js';
 
 // ---------- renderer ----------
 const canvas = document.getElementById('game');
@@ -358,6 +359,12 @@ function startMatch(deployByAir = false) {
   applyStoredLayout();
   G.score.blue = 0; G.score.red = 0;
   G.playerKills = 0;
+  const m0 = curMode();
+  G.squad = world.cfg.arenaSet || m0.arenaSet ? {
+    cash: SQUAD_ECON.start, kits: 2, nades: 0, wallsOwned: 0,
+    owned: { primary: null, sidearm: null, melee: null },
+    wonLast: false, roundsPlayed: 0, nextArena: null,
+  } : null;
   musicStop();
   ui.hideLoading();
   ui.showMenu(false);
@@ -381,6 +388,17 @@ function startRound(deployByAir = false) {
   }
   G.items = makeItems();
   G.items.walls = curMode().br ? 3 : null;
+  const sq = G.squad && (curMode().arenaSet || world.cfg.arenaSet) ? G.squad : null;
+  if (sq) {
+    // gloo walls never carry; medkits and bombs do (capped), one free kit per round
+    sq.wallsOwned = 0;
+    if (sq.roundsPlayed > 0) sq.kits = Math.min(SQUAD_ECON.caps.kit, (sq.kits || 0) + 1); // free kit each new round (round 1 starts with 2)
+    sq.nades = Math.min(SQUAD_ECON.caps.nade, sq.nades || 0);
+    if (!sq.wonLast) { sq.owned.primary = null; sq.owned.sidearm = null; sq.owned.melee = null; }
+    G.items.kits = sq.kits;
+    G.items.nades = { frag: sq.nades, flash: 0, smoke: 0 };
+    G.items.walls = sq.wallsOwned;
+  }
   clearDeathLoot();clearBRCars();
   if (G.drops) for (const d of G.drops) world.scene.remove(d.mesh);
   G.drops = [];
@@ -393,9 +411,21 @@ function startRound(deployByAir = false) {
   zoneReset();
   if (!mode.br) clearCrates();
   G.state = 'countdown';
+  G._shopGrace = true; G._shopHideAt = 0;
   G.countT = (mode.br || mode.hangout) ? 3 : RULES.buySeconds;
   G.roundT = (mode.br || mode.hangout || !mode.red) ? 5999 : RULES.roundSeconds; // no enemies = open sandbox round
+  if (sq) G.roundT = RULES.roundSeconds; // pacing display only: the round ends on a team wipe, not the clock
   G.player.wallCd = 0;
+  if (sq) {
+    const mk = id => new Weapon(id);
+    const o = sq.owned;
+    G.player.slots = { primary1: o.primary ? mk(o.primary) : null, primary2: null,
+      sidearm: o.sidearm ? mk(o.sidearm) : null, melee: mk(o.melee || 'fists') };
+    G.player.activeSlot = o.primary ? 'primary1' : o.sidearm ? 'sidearm' : 'melee';
+    G.player.weapon = G.player.slots[G.player.activeSlot];
+    attachWeapon(G.player.char, G.player.weapon.id);
+    makeCages();
+  }
   G.onTarget = false; G.aimProbeT = 0; G.brAimTarget=null;
   ui.zoneTint(false);
   setViewModel(G.player.weapon.id);
@@ -405,7 +435,51 @@ function startRound(deployByAir = false) {
   else ui.banner('ROUND ' + (G.score.blue + G.score.red + 1), 'GET READY', 1800);
 }
 
+// translucent animated buy-phase cage around each squad spawn; confinement is
+// enforced in the countdown block below (Fares: not a real cage, a colored
+// animated box, 20 seconds, shop while inside)
+let cages = [];
+function makeCages() {
+  clearCages();
+  for (const team of ['blue', 'red']) {
+    const pts = world.spawns[team];
+    if (!pts || !pts.length) continue;
+    const cx = pts.reduce((a, p) => a + p.x, 0) / pts.length, cz = pts.reduce((a, p) => a + p.z, 0) / pts.length;
+    const mat = new THREE.MeshBasicMaterial({ color: team === 'blue' ? 0x3b82f6 : 0xef4444, transparent: true, opacity: .24, side: THREE.DoubleSide, depthWrite: false });
+    const m = new THREE.Mesh(new THREE.BoxGeometry(13, 3.4, 24), mat);
+    m.position.set(cx, 1.7, cz);
+    const edge = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), new THREE.LineBasicMaterial({ color: team === 'blue' ? 0x9cc8ff : 0xffb3ad }));
+    m.add(edge);
+    world.scene.add(m);
+    cages.push({ mesh: m, team, cx, cz });
+  }
+}
+function clearCages() { for (const c of cages) world.scene.remove(c.mesh); cages = []; }
+function confineToCages() {
+  for (const f of G.fighters) {
+    const c = cages.find(c => c.team === f.team);
+    if (!c || !f.mover) continue;
+    f.mover.pos.x = THREE.MathUtils.clamp(f.mover.pos.x, c.cx - 5.6, c.cx + 5.6);
+    f.mover.pos.z = THREE.MathUtils.clamp(f.mover.pos.z, c.cz - 11, c.cz + 11);
+    f.pos.x = f.mover.pos.x; f.pos.z = f.mover.pos.z;
+  }
+  for (const c of cages) c.mesh.material.opacity = .18 + .09 * Math.sin(performance.now() / 240);
+}
+
 function endRound(winner) {
+  clearCages();
+  const sq = G.squad && (curMode().arenaSet || world.cfg.arenaSet) ? G.squad : null;
+  if (sq) {
+    sq.wonLast = winner === 'blue';
+    sq.cash += SQUAD_ECON.perRound + (sq.wonLast ? SQUAD_ECON.winBonus : 0);
+    sq.roundsPlayed++;
+    // two rounds per 4v4 arena, then rotate to the next (his spec)
+    if (ARENA_ROTATION.includes(curMode().id) && sq.roundsPlayed % 2 === 0 &&
+        !(G.score.blue >= RULES.roundsToWin || G.score.red >= RULES.roundsToWin)) {
+      const i = ARENA_ROTATION.indexOf(curMode().id);
+      sq.nextArena = ARENA_ROTATION[(i + 1) % ARENA_ROTATION.length];
+    }
+  }
   if (winner) {
     G.score[winner]++;
     ui.banner(winner === 'blue' ? 'ROUND WON' : 'ROUND LOST', winner === 'blue' ? 'Nice work' : 'Regroup', 2500);
@@ -492,12 +566,13 @@ function damageFighter(victim, amount, killer, head, source = 'combat') {
     // knockdown (from the original): lethal damage drops you to a downed,
     // bleeding-out state when a teammate is still up to revive you
     const canKnock = G.fighters.some(f => f !== victim && f.team === victim.team && f.alive && !f.downed);
-    if (canKnock) {
+    victim.knockCount = (victim.knockCount || 0) + 1;
+    if (canKnock && victim.knockCount < 3) {
       victim.downed = true; victim.bleedOut = 20; victim.beingRevived = 0; victim._knocker = killer;
       if (victim.isPlayer) resetTouchModes();
       ui.killfeed(killer.name, killer.team, victim.name + ' · DOWN', victim.team, head);
       if (victim.isPlayer) { playSound('death', 0.6); ui.banner('YOU ARE DOWN', 'a teammate can still revive you', 2500); }
-      if (victim.char) { playAnim(victim.char, 'crouch_to_prone', 0.15, true); victim._proneT = 0.9; }
+      if (victim.char) playAnim(victim.char, 'knockdown', 0.15, true);
       checkTeamElim();
     } else {
       finishDeath(victim, killer, head);
@@ -518,7 +593,8 @@ function finishDeath(victim, killer, head) {
   victim.alive = false; victim.downed = false; victim.beingRevived = 0;
   if (victim.isPlayer) {resetTouchModes();drivenCar=null;brCarBtn.hidden=true;}
   ui.killfeed(killer.name, killer.team, victim.name, victim.team, head);
-  if (killer.isPlayer) { playSound('kill', 0.6); G.playerKills = (G.playerKills || 0) + 1; }
+  if (killer.isPlayer) { playSound('kill', 0.6); G.playerKills = (G.playerKills || 0) + 1;
+    if (G.squad && (curMode().arenaSet || world.cfg.arenaSet)) { G.squad.cash += SQUAD_ECON.killReward; ui.toast('+$' + SQUAD_ECON.killReward, 900); } }
   if (victim.isPlayer) { playSound('death', 0.6); ui.banner('ELIMINATED', 'watching your teammate', 0); }
   if (victim.char) {
     const clip = victim._wasDowned ? 'prone_death' : (Math.random() < 0.5 ? 'death_back' : 'rifle_death');
@@ -561,7 +637,7 @@ function updateDowned(dt) {
       finishDeath(d, knocker, false);
       continue;
     }
-    if (d._proneT > 0) { d._proneT -= dt; if (d._proneT <= 0 && d.char) playAnim(d.char, 'prone_idle', 0.25); }
+    if (d._proneT > 0) d._proneT -= dt; // knockdown clip clamps on its last frame; no prone reuse
     let rev = null, best = REVIVE_RANGE;
     for (const f of G.fighters) {
       if (f === d || f.team !== d.team || !f.alive || f.downed) continue;
@@ -1576,16 +1652,34 @@ function frame(dt, doRender, rawDt) {
   // ---- countdown ----
   if (G.state === 'countdown') {
     G.countT -= dt;
-    ui.banner('ROUND ' + (G.score.blue + G.score.red + 1), 'Starting in ' + Math.ceil(G.countT), 300);
+    const sq = G.squad && (curMode().arenaSet || world.cfg.arenaSet) ? G.squad : null;
+    if (sq) {
+      confineToCages();
+      ui.banner('ROUND ' + (G.score.blue + G.score.red + 1), Math.ceil(G.countT) + 's · $' + sq.cash, 300);
+    } else ui.banner('ROUND ' + (G.score.blue + G.score.red + 1), 'Starting in ' + Math.ceil(G.countT), 300);
     if (G.countT <= 0) {
       G.state = 'live';
-      if (!curMode().hangout) zoneStart(curMode().br ? RULES.zoneBR : RULES.zone);
+      clearCages();
+      if (!curMode().hangout) zoneStart(curMode().br ? RULES.zoneBR : (sq ? RULES.zoneSquad : RULES.zone));
       ui.banner('FIGHT', '', 900);
+      if (sq) { G._shopHideAt = performance.now() + 3000; setTimeout(() => { G._shopGrace = false; ui.shopButton(false); }, 3000); } // shop icon hides 3s after the cage opens
     }
   }
   if (G.state === 'roundEnd') {
     G.countT -= dt;
-    if (G.countT <= 0) startRound();
+    if (G.countT <= 0) {
+      const sq = G.squad, nx = sq && sq.nextArena;
+      if (nx && (curMode().arenaSet || world.cfg.arenaSet)) {
+        sq.nextArena = null;
+        G.state = 'loading';
+        (async () => {
+          await ensureKeys(matchList(G.sel, nx), { title: (SQUAD_ARENAS[nx] || {}).label || 'NEXT ARENA' });
+          worldBuilt = false;
+          ensureWorld(nx);
+          startRound();
+        })();
+      } else startRound();
+    }
   }
 
   if (G.state === 'live') updateDowned(dt);
@@ -1970,13 +2064,18 @@ function frame(dt, doRender, rawDt) {
         }
       }
     }
-    if (G.roundT <= 0 && !curMode().br && !curMode().hangout) {
+    if (G.roundT <= 0 && !curMode().br && !curMode().hangout && !(G.squad && (curMode().arenaSet || world.cfg.arenaSet))) {
       const bHp = G.fighters.filter(f => f.team === 'blue' && f.alive).reduce((s, f) => s + f.hp, 0);
       const rHp = G.fighters.filter(f => f.team === 'red' && f.alive).reduce((s, f) => s + f.hp, 0);
       endRound(bHp === rHp ? null : bHp > rHp ? 'blue' : 'red');
     }
   }
   updateWalls(dt);
+  if (G.items && G.items.healing > 0 && p && p.alive && Math.hypot(p.mover.vel.x, p.mover.vel.z) > 0.6) {
+    G.items.healing = 0; // Fares: moving cancels the medkit
+    const ha = p.char?.actions.self_bandage; if (ha) ha.fadeOut(0.12);
+    ui.toast('MEDKIT CANCELLED', 900);
+  }
   if (G.items) updateItems(G, world, dt, itemCtx);
   if (G.drops) updateDrops(dt, performance.now() / 1000);
   if (crates.length && G.state === 'live') updateCrates(dt);
@@ -1994,6 +2093,7 @@ function frame(dt, doRender, rawDt) {
     const healing=p.alive&&G.state==='live'&&(G.items?.healing||0)>0;
     heal.hidden=!healing;if(healing)heal.textContent=`HEALING · ${G.items.healing.toFixed(1)}s`;
     ui.hud(p.hp, RULES.hp, hg ? '' : (Number.isFinite(p.weapon.reserve) ? p.weapon.ammo + ' / ' + p.weapon.reserve : p.weapon.ammo), hg ? 0 : p.weapon.def.mag, hg ? '' : p.weapon.def.name, hg ? null : p.wallCd, G.score.blue, G.score.red, G.state === 'live' ? G.roundT : G.countT);
+    ui.shopButton(!!G.squad && (curMode().arenaSet || world.cfg.arenaSet) && (G.state === 'countdown' || (G.state === 'live' && G._shopGrace !== false && performance.now() < (G._shopHideAt || 0))));
   }
 
   if (doRender) renderMatch(rawDt ?? dt);
@@ -2049,6 +2149,54 @@ function renderMatch(rawDt) {
   else renderer.render(world.scene,camera);
 }
 
+// ---------- squad shop (buy phase) ----------
+async function squadBuy(kind, id) {
+  const sq = G.squad; if (!sq || G.state !== 'countdown') return 'closed';
+  const p = G.player;
+  if (kind === 'gun') {
+    const def = WEAPONS[id]; if (!def) return 'no';
+    const price = SQUAD_ECON.prices[id] ?? SQUAD_ECON.classPrices[def.cls] ?? 1000;
+    const type = weaponSlotType(id);
+    const slot = type === 'primary' ? 'primary' : type;
+    if (sq.owned[slot === 'melee' ? 'melee' : slot] === id) return 'owned';
+    if (sq.cash < price) return 'broke';
+    await ensureKeys([id], { title: def.name });
+    if (G.state !== 'countdown') return 'closed';
+    sq.cash -= price;
+    if (type === 'melee') sq.owned.melee = id;
+    else if (type === 'sidearm') sq.owned.sidearm = id;
+    else sq.owned.primary = id;
+    const mk = wid => new Weapon(wid);
+    if (type === 'melee') p.slots.melee = mk(id);
+    else if (type === 'sidearm') p.slots.sidearm = mk(id);
+    else p.slots.primary1 = mk(id);
+    p.activeSlot = type === 'primary' ? 'primary1' : type;
+    p.weapon = p.slots[p.activeSlot];
+    attachWeapon(p.char, id);
+    setViewModel(id);
+    playSound('buy', 0.55);
+    return 'ok';
+  }
+  const caps = SQUAD_ECON.caps;
+  if (kind === 'wall') {
+    if (sq.wallsOwned >= caps.wall) return 'max';
+    if (sq.cash < SQUAD_ECON.prices.wall) return 'broke';
+    sq.cash -= SQUAD_ECON.prices.wall; sq.wallsOwned++; G.items.walls = sq.wallsOwned;
+  } else if (kind === 'nade') {
+    if (sq.nades >= caps.nade) return 'max';
+    if (sq.cash < SQUAD_ECON.prices.nade) return 'broke';
+    sq.cash -= SQUAD_ECON.prices.nade; sq.nades++; G.items.nades.frag = sq.nades;
+  } else if (kind === 'kit') {
+    if (sq.kits >= caps.kit) return 'max';
+    if (sq.cash < SQUAD_ECON.prices.kit) return 'broke';
+    sq.cash -= SQUAD_ECON.prices.kit; sq.kits++; G.items.kits = sq.kits;
+  }
+  playSound('buy', 0.55);
+  return 'ok';
+}
+function openSquadShop() { ui.openSquadShop(G, WEAPONS, squadBuy); }
+ui._openSquadShop = openSquadShop;
+
 // ---------- test hooks (headless verification; harmless in production) ----------
 const TEST = new URLSearchParams(location.search).has('test');
 if (TEST) {
@@ -2064,6 +2212,9 @@ window.__damage = (i, amt) => { const f = G.fighters[i]; if (f) damageFighter(f,
   window.__nadeAimVisible = () => !!(nadeAim && nadeAim.shown);
   window.__input = input;
   window.__start = () => startMatch();
+  window.__SQUAD = () => G.squad;
+  window.__BUY = squadBuy;
+  window.__endRound = endRound;
   window.__play = async (modeId) => {
     G.sel.mode = modeId;
     const mk = curMode().mapKey;

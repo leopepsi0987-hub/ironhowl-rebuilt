@@ -463,7 +463,7 @@ export function zoneStart(phases) {
   const z = world.zone;
   z.phases = phases || RULES.zone;
   z.phase = 0; z.timer = z.phases[0].delay;
-  z.r = z.r0; z.target = z.r0; z.dps = 0; z.active = true;
+  z.r = z.r0; z.target = z.r0; z.dps = 0; z.speed = 0; z.active = true;
   z.mesh.visible = true;
 }
 export function zoneReset() {
@@ -482,12 +482,13 @@ export function updateZone(dt) {
       z.target = z.r0 * (RULES.zoneStart + (RULES.zoneFinal - RULES.zoneStart) * ((z.phase + 1) / phases.length)) / RULES.zoneStart * RULES.zoneStart;
       z.target = z.r0 * THREE.MathUtils.lerp(1, RULES.zoneFinal / RULES.zoneStart, (z.phase + 1) / phases.length);
       z.dps = p.dps;
+      z.speed = p.speed || 0;
       z.timer = p.shrink;
       z.phase++;
     }
   }
   if (z.r > z.target) {
-    z.r = Math.max(z.target, z.r - dt * (z.r0 * 0.5 / 12) * 2);
+    z.r = Math.max(z.target, z.r - dt * (z.speed > 0 ? z.speed : (z.r0 * 0.5 / 12) * 2));
   }
   z.mesh.scale.set(z.r, 1, z.r);
   z.mesh.position.set(z.cx, world.center.y + 15, z.cz);
