@@ -118,7 +118,11 @@ function skinTexture(url, srgb = true) {
   skinTexCache.set(url, t);
   return t;
 }
+const SKIN_TEST = new URLSearchParams(location.search).has('skintest');
 function applyWeaponSkin(root, wepId) {
+  // Fares's standing gate: weapon skins ship only after he personally tests
+  // them. Until then they render only on the ?skintest preview route.
+  if (!SKIN_TEST) return;
   const id = G.sel.skin;
   const sk = id && SKIN_MAP[id];
   if (!sk || sk.wep !== wepId || !owns('skin', id)) return;
