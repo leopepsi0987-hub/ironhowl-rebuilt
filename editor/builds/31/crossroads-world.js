@@ -138,9 +138,9 @@ export function composeCrossroads(id) {
   if(feature==='cross'&&!small)for(const [x,z] of [[-45,-6],[45,6],[-14,29],[14,-29]])box(6,.98,1.25,bagM,x,z,.45);
 
   // boundary: low ridge so the arena reads enclosed
-  for (const [w, d, x, z] of [[w+2,2,0,-h/2-1],[w+2,2,0,h/2+1],[2,h+4,-w/2-1,0],[2,h+4,w/2+1,0]])
-    { box(w, 2.2, d, M(feature==='quay'?0x637a7e:feature==='rail'?0x4d484a:feature==='orchard'?0x62533a:0x6d5b3d), x, z, 0, 1.1);
-      const stop = new THREE.Mesh(new THREE.BoxGeometry(w,8,d),collider);stop.position.set(x,4,z);collision.add(stop); }
+  for (const [rw, rd, rx, rz] of [[w+2,2,0,-h/2-1],[w+2,2,0,h/2+1],[2,h+4,-w/2-1,0],[2,h+4,w/2+1,0]])
+    { box(rw, 2.2, rd, M(feature==='quay'?0x637a7e:feature==='rail'?0x4d484a:feature==='orchard'?0x62533a:0x6d5b3d), rx, rz, 0, 1.1);
+      const stop = new THREE.Mesh(new THREE.BoxGeometry(rw,8,rd),collider);stop.position.set(rx,4,rz);collision.add(stop); }
 
   // spawn pads
   for (const [x, c] of [[-w/2+7,0x3b82f6],[w/2-7,0xef4444]]) {
