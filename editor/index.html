@@ -358,16 +358,21 @@
     #brdance[hidden],#brdancewheel[hidden]{display:none!important}
     #brdance{pointer-events:auto;position:fixed;z-index:36;left:calc(50% + 122px);top:8px;width:38px;height:38px;display:grid;place-items:center;border:1px solid #649fa6;border-radius:10px;background:#122633;color:#b6f1dc;cursor:pointer;touch-action:manipulation}
     #brdance svg{width:22px;height:22px}
-    #brdancewheel{pointer-events:auto;position:fixed;inset:0;z-index:53;display:grid;place-items:center;background:#06121b8a}
-    #brdancedial{position:relative;width:min(400px,90vw,94vh);height:min(330px,85vh);border-radius:50%;border:2px solid #4c8e95;background:radial-gradient(ellipse at center,#173442 0 29%,#112530 30% 65%,#20444c 66% 67%,#142935 68%);box-shadow:0 12px 40px #071219}
+    #brdancewheel{pointer-events:auto;position:fixed;inset:0;z-index:53;display:grid;place-items:center}
+    #brdancedial{position:relative;width:min(396px,88vw,84vh);aspect-ratio:1;isolation:isolate;transform:translateY(2.7vh)}
     #brdancechoices{position:absolute;inset:0}
-    .brdancechoice,#brdanceclose{position:absolute;transform:translate(-50%,-50%);color:#edfaf6;background:#234859;border:1px solid #81bebe;border-radius:12px;font:700 clamp(10px,2.05vh,14px) system-ui;text-align:center;min-width:clamp(55px,15vw,103px);padding:8px 5px;touch-action:manipulation;cursor:pointer;box-shadow:0 4px 8px #0b1e26}
-    .brdancechoice:active,#brdanceclose:active{background:#376978}
-    #brdanceclose{top:58%;left:50%;min-width:60px;background:#172d3a}
-    #brdancestatus{position:absolute;left:23%;right:23%;top:33%;text-align:center;color:#d5eeea;font:700 clamp(10px,2.4vh,14px) system-ui;pointer-events:none}
+    .brdancechoice,.brdanceslot{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;background:#08121ac2;color:#f5fafb}
+    .brdancechoice{touch-action:manipulation;cursor:pointer}
+    .brdanceslot{background:#08121a83;pointer-events:none}
+    .brdancechoice svg{position:absolute;left:var(--dx);top:var(--dy);width:max(44px,18.5%);height:max(44px,18.5%);transform:translate(-50%,-50%);filter:drop-shadow(0 2px 2px #03080cee);pointer-events:none}
+    .brdancechoice:active,.brdancechoice:focus-visible{background:#33606bde;outline:0}
+    @media (hover:hover) {.brdancechoice:hover{background:#33606bde}}
+    #brdanceclose{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);height:52%;width:52%;border-radius:50%;background:transparent;border:0;color:transparent;cursor:pointer;touch-action:manipulation}
+    #brdanceclose:focus-visible{outline:2px solid #eef9fa}
+
   </style>
   <button id="brdance" aria-label="Open dances" aria-controls="brdancewheel" aria-expanded="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="4" r="1.7"/><path d="M4 8l5 3 3-3 3 2 5-4M12 8l-1 6 5 3 2 4m-7-7-4 4H4"/></svg></button>
-  <div id="brdancewheel" role="dialog" aria-label="Waiting room dances" hidden><div id="brdancedial"><div id="brdancechoices"></div><div id="brdancestatus" aria-live="polite"></div><button type="button" id="brdanceclose">CLOSE</button></div></div>
+  <div id="brdancewheel" role="dialog" aria-label="Waiting room dances" hidden><div id="brdancedial"><div id="brdancechoices"></div><button type="button" id="brdanceclose" aria-label="Close dances"></button></div></div>
   <div id="glidewind" aria-hidden="true"></div><div id="brstage" hidden></div><button id="brjump" type="button" hidden>JUMP</button><button id="brcancel" type="button" hidden>BACK</button>
   <button id="brcar" type="button" hidden>DRIVE</button>
   <div id="nearloot" hidden aria-label="Nearby loot"></div>
@@ -408,6 +413,6 @@
 #scope b{position:absolute;left:50%;top:50%;width:5px;height:5px;border-radius:50%;background:rgba(230,30,30,.9);transform:translate(-50%,-50%);}
 </style>
 <div id="scope"><i class="sh"></i><i class="sv"></i><b></b></div>
-<script type="module" src="./builds/55/main.js"></script>
+<script type="module" src="./builds/56/main.js"></script>
 </body>
 </html>
