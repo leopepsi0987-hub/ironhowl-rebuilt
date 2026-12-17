@@ -216,7 +216,14 @@
   "models/br2/st/Gablefall-Ruin.glb": 462200,
   "models/br2/st/02-Blackstone-Dry-Locks.glb": 946340,
   "audio/equip.mp3": 1633,
-  "audio/select.mp3": 1450
+  "audio/select.mp3": 1450,
+  "models/bay-dances/bboy.glb": 166388,
+  "models/bay-dances/breakdance_1.glb": 232372,
+  "models/bay-dances/breakdance_3.glb": 229968,
+  "models/bay-dances/gangnam_style.glb": 381940,
+  "models/bay-dances/hip_hop_dancing.glb": 417560,
+  "models/bay-dances/robot_hip_hop.glb": 444776,
+  "models/bay-dances/thriller.glb": 1260408
  },
  "wire": {
   "models/arenas/tex/dock.ktx2": 77724,
@@ -364,6 +371,13 @@
   "models/weapons/spas12.glb": 890758,
   "models/weapons/ump.glb": 1094299,
   "audio/equip.mp3": 1633,
-  "audio/select.mp3": 1450
+  "audio/select.mp3": 1450,
+  "models/bay-dances/bboy.glb": 84823,
+  "models/bay-dances/breakdance_1.glb": 166780,
+  "models/bay-dances/breakdance_3.glb": 167020,
+  "models/bay-dances/gangnam_style.glb": 232549,
+  "models/bay-dances/hip_hop_dancing.glb": 321290,
+  "models/bay-dances/robot_hip_hop.glb": 349565,
+  "models/bay-dances/thriller.glb": 947679
  }
 }
