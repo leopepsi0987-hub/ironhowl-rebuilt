@@ -256,6 +256,7 @@
     #modecard img{ width:46px; height:32px; }
   }
   #deskhint{ position:absolute; bottom:8px; left:50%; transform:translateX(-50%); font-size:11px; color:#6b7280; }
+  #btnFriendWeather[hidden]{display:none !important;}
 </style>
 <script type="application/json" id="ironhowl-imports">
 { "imports": {
@@ -322,6 +323,7 @@
   <button id="btnResume" class="lbtn" style="justify-content:center; min-width:200px;">RESUME</button>
   <button id="btnCtls" class="lbtn" style="justify-content:center; min-width:200px;">EDIT CONTROLS</button>
   <button id="btnPauseSettings" class="lbtn" style="justify-content:center; min-width:200px;">SETTINGS</button>
+  <button id="btnFriendWeather" class="lbtn" hidden style="justify-content:center; min-width:200px;">WEATHER: DAY</button>
   <button id="btnQuit" class="lbtn" style="justify-content:center; min-width:200px;">QUIT TO LOBBY</button>
 </div>
 
@@ -413,6 +415,6 @@
 #scope b{position:absolute;left:50%;top:50%;width:5px;height:5px;border-radius:50%;background:rgba(230,30,30,.9);transform:translate(-50%,-50%);}
 </style>
 <div id="scope"><i class="sh"></i><i class="sv"></i><b></b></div>
-<script type="module" src="./builds/60/main.js"></script>
+<script type="module" src="./builds/61/main.js"></script>
 </body>
 </html>
