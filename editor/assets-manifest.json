@@ -228,7 +228,9 @@
   "models/arenas/tex/bay-floor.ktx2": 49319,
   "models/arenas/tex/bay-steel.ktx2": 35429,
   "art/card-new-island-v55.webp": 26944,
-  "art/card-new-island-v57.webp": 61390
+  "art/card-new-island-v57.webp": 61390,
+  "art/card-4v4-rotation-v58.webp": 59340,
+  "art/card-2v2-rotation-v58.webp": 48412
  },
  "wire": {
   "models/arenas/tex/dock.ktx2": 77724,
