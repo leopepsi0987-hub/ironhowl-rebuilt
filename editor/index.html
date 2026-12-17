@@ -347,7 +347,7 @@
 <div id="touch">
   <div id="joy"><div id="joyknob"></div></div>
   <div class="tbtn" id="btnFire" aria-label="Fire"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5c1.7 2.1 2.6 3.9 2.6 6.1v6.6a2.6 2.6 0 0 1-5.2 0V8.6c0-2.2.9-4 2.6-6.1z"/><path d="M9.4 18.8h5.2"/></svg><span class="cecap">FIRE</span></div>
-  <div class="tbtn" id="btnAds" role="button" aria-pressed="false" aria-label="Aim down sights"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7.2"/><path d="M12 1.8v3.4M12 18.8v3.4M1.8 12h3.4M18.8 12h3.4"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/></svg><span class="cecap">ADS</span></div>
+  <div class="tbtn" id="btnAds" hidden role="button" aria-pressed="false" aria-label="Aim down sights"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7.2"/><path d="M12 1.8v3.4M12 18.8v3.4M1.8 12h3.4M18.8 12h3.4"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/></svg><span class="cecap">ADS</span></div>
   <div class="tbtn" id="btnJump" aria-label="Jump"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V5.5"/><path d="M6 11l6-6 6 6"/></svg><span class="cecap">JUMP</span></div>
   <div class="tbtn" id="btnProne" aria-label="Prone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17h13"/><path d="M16 17l5-3"/><path d="M6 13v4"/><circle cx="19" cy="12" r="1.6"/></svg><span class="cecap">PRONE</span></div>
   <div class="tbtn" id="btnCrouch" aria-label="Crouch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v14.5"/><path d="M6 13l6 6 6-6"/></svg><span class="cecap">CRCH</span></div>
@@ -414,13 +414,25 @@
 #scope.on-target .optic-dot{fill:#ff4b54;stroke:#5b1820;}
 #scope .optic-marks{display:none;stroke:#151c24;stroke-width:.46;}
 #scope.sniper .optic-marks{display:block;}
+#touch:not(.ce-edit) #btnAds[hidden]{display:none!important;}
+#touch.ce-edit #btnAds[hidden]{display:flex!important;}
 #btnAds[aria-pressed="true"]{border-color:#6ee7e8;box-shadow:0 0 0 1px #6ee7e8,inset 0 0 12px #56dfe34d;}
 </style>
 <div id="scope" hidden aria-hidden="true">
   <svg class="optic" viewBox="0 0 100 100">
-    <defs><linearGradient id="optic-metal" x1="0" x2=".7" y1="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#55636e"/><stop offset=".28" stop-color="#26313a"/><stop offset=".7" stop-color="#0d1218"/><stop offset="1" stop-color="#46515a"/></linearGradient></defs>
-    <path d="M40 92h20l3 9v8H37v-8z" fill="#10171d" stroke="#2e3a43" stroke-width="1.3"/>
-    <path d="M94 44h4v12h-4M6 44H2v12h4" fill="#26313a" stroke="#0d1319" stroke-width="1.5"/>
+    <defs><linearGradient id="optic-metal" x1="0" x2=".7" y1="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#55636e"/><stop offset=".23" stop-color="#1b232a"/><stop offset=".43" stop-color="#3b4751"/><stop offset=".68" stop-color="#0b1015"/><stop offset="1" stop-color="#46515a"/></linearGradient><linearGradient id="optic-body"><stop stop-color="#090e13"/><stop offset=".16" stop-color="#424d57"/><stop offset=".30" stop-color="#1e282f"/><stop offset=".65" stop-color="#0c1117"/><stop offset=".89" stop-color="#374149"/><stop offset="1" stop-color="#090e13"/></linearGradient></defs>
+    <g fill="url(#optic-body)" stroke="#0b1016" stroke-width="1.2">
+      <path d="M34 7V4l4-6h24l4 6v3z"/>
+      <path d="M94.8 33h5.2l4 4v25l-4 4h-5.2z"/>
+      <path d="M36 94h29l8 5-1 4 6 6v23H25v-23l4-6-2-4z"/>
+      <path d="M31 98h37l5 6-4 4H31l-5-4z"/>
+    </g>
+    <g fill="none" stroke="#83919a" stroke-opacity=".42" stroke-width=".8">
+      <path d="M39 0v8m4-8v6m4-6v6m4-6v6m4-6v6m4-6v7m4-6v7m35 25v30m3-27v24M32 102h35m-34 6v16m34-16v16"/>
+      <path d="M45 131v-17l2-3h7l2 3v17"/>
+    </g>
+    <circle cx="74" cy="106" r="6.4" fill="url(#optic-body)" stroke="#101820" stroke-width="1.4"/>
+    <circle cx="74" cy="106" r="3.3" fill="#121a20" stroke="#596670" stroke-width=".8"/>
     <circle cx="50" cy="50" r="46.5" fill="none" stroke="#070a0e" stroke-width="5.5"/>
     <circle cx="50" cy="50" r="45.5" fill="none" stroke="url(#optic-metal)" stroke-width="4.8"/>
     <circle cx="50" cy="50" r="43" fill="none" stroke="#0c1218" stroke-width="1.2"/>
@@ -428,6 +440,6 @@
     <circle class="optic-dot" cx="50" cy="50" r=".85"/>
   </svg>
 </div>
-<script type="module" src="./builds/75/main.js"></script>
+<script type="module" src="./builds/76/main.js"></script>
 </body>
 </html>
