@@ -13,3 +13,7 @@ These six 512px, mipmapped KTX2/Basis ETC1S color tiles were made from ambientCG
 - [Concrete 045 / barriers and boundary ridges](https://ambientcg.com/view?id=Concrete045)
 - [Planks 039 / orchard planters](https://ambientcg.com/view?id=Planks039)
 - [Fabric 030 / sandbag burlap](https://ambientcg.com/view?id=Fabric030)
+
+- [Bricks 085 / launch bay street brick](https://ambientcg.com/view?id=Bricks085)
+- [Concrete 036 / launch bay worn concrete floor](https://ambientcg.com/view?id=Concrete036)
+- [Metal Plates 009 / launch bay shutter and framing](https://ambientcg.com/view?id=MetalPlates009)

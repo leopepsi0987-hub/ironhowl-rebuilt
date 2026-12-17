@@ -223,7 +223,11 @@
   "models/bay-dances/gangnam_style.glb": 381940,
   "models/bay-dances/hip_hop_dancing.glb": 417560,
   "models/bay-dances/robot_hip_hop.glb": 444776,
-  "models/bay-dances/thriller.glb": 1260408
+  "models/bay-dances/thriller.glb": 1260408,
+  "models/arenas/tex/bay-brick.ktx2": 27574,
+  "models/arenas/tex/bay-floor.ktx2": 49319,
+  "models/arenas/tex/bay-steel.ktx2": 35429,
+  "art/card-new-island-v55.webp": 26944
  },
  "wire": {
   "models/arenas/tex/dock.ktx2": 77724,
@@ -378,6 +382,9 @@
   "models/bay-dances/gangnam_style.glb": 232549,
   "models/bay-dances/hip_hop_dancing.glb": 321290,
   "models/bay-dances/robot_hip_hop.glb": 349565,
-  "models/bay-dances/thriller.glb": 947679
+  "models/bay-dances/thriller.glb": 947679,
+  "models/arenas/tex/bay-brick.ktx2": 27218,
+  "models/arenas/tex/bay-floor.ktx2": 48949,
+  "models/arenas/tex/bay-steel.ktx2": 35077
  }
 }
