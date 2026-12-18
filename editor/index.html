@@ -413,26 +413,28 @@
 <style>
 #scope{position:fixed;inset:0;z-index:29;pointer-events:none;background:radial-gradient(circle at center,transparent 27.3vmin,rgba(2,4,7,.43) 28.1vmin);}
 #scope .optic-body{position:absolute;left:50%;top:50%;width:89.05vmin;height:auto;max-width:none;transform:translate(-50%,-44.444444%);pointer-events:none;}
+#scope .optic-sniper{display:none;width:100vmin;}
+#scope.sniper .optic-rifle,#scope.sniper .optic{display:none;}
+#scope.sniper .optic-sniper{display:block;}
+#scope.sniper{background:radial-gradient(circle at calc(50% + 1.42vmin) calc(50% - .62vmin),transparent 27.35vmin,rgba(2,4,7,.65) 28.2vmin);}
 #scope .optic{position:absolute;left:50%;top:50%;width:66vmin;height:66vmin;transform:translate(-50%,-50%);overflow:visible;}
 #scope .optic-dot{fill:#5ef6ef;stroke:#163e43;stroke-width:.35;}
 #scope.on-target .optic-dot{fill:#ff4b54;stroke:#5b1820;}
-#scope .optic-marks{display:none;stroke:#151c24;stroke-width:.46;}
-#scope.sniper .optic-marks{display:block;}
 #touch:not(.ce-edit) #btnAds[hidden]{display:none!important;}
 #touch.ce-edit #btnAds[hidden]{display:flex!important;}
 #btnAds[aria-pressed="true"]{border-color:#6ee7e8;box-shadow:0 0 0 1px #6ee7e8,inset 0 0 12px #56dfe34d;}
 </style>
 <div id="scope" hidden aria-hidden="true">
-  <img class="optic-body" src="./art/scope-optic-v79.webp" alt="" width="1024" height="1152" decoding="async" draggable="false">
+  <img class="optic-body optic-rifle" src="./art/scope-optic-v79.webp" alt="" width="1024" height="1152" decoding="async" draggable="false">
+  <img class="optic-body optic-sniper" src="./art/sniper-optic-v81.webp" alt="" width="1024" height="1152" decoding="async" draggable="false">
   <svg class="optic" viewBox="0 0 100 100">
     <defs>
       <radialGradient id="optic-glass"><stop offset=".72" stop-color="#0a1928" stop-opacity="0"/><stop offset=".93" stop-color="#07111a" stop-opacity=".12"/><stop offset="1" stop-color="#020509" stop-opacity=".33"/></radialGradient>
     </defs>
     <circle cx="50" cy="50" r="41.5" fill="url(#optic-glass)"/>
-    <path class="optic-marks" d="M9 50h37m8 0h37M50 9v37m0 8v37m-3-26h6m-4 7h2"/>
     <circle class="optic-dot" cx="50" cy="50" r=".85"/>
   </svg>
 </div>
-<script type="module" src="./builds/80/main.js"></script>
+<script type="module" src="./builds/81/main.js"></script>
 </body>
 </html>
