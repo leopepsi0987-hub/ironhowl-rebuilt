@@ -1,6 +1,7 @@
 {
  "v": 1,
  "files": {
+  "builds/88/parked-b85.bin": 1628176,
   "models/arenas/tex/dock.ktx2": 77724,
   "models/arenas/tex/dust.ktx2": 74639,
   "models/arenas/tex/orchard.ktx2": 89882,
@@ -234,6 +235,7 @@
   "art/card-2v2-rotation-v58.webp": 48412
  },
  "wire": {
+  "builds/88/parked-b85.bin": 992026,
   "models/arenas/tex/dock.ktx2": 77724,
   "models/arenas/tex/dust.ktx2": 74639,
   "models/arenas/tex/orchard.ktx2": 89882,
