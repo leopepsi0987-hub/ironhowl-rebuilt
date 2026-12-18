@@ -118,6 +118,8 @@
   #wallcd{ position:absolute; right:16px; bottom:max(76px, calc(env(safe-area-inset-bottom) + 60px)); font-size:11px; color:#bae6fd; background:rgba(0,0,0,.4); padding:4px 8px; border-radius:6px; }
   #crosshair{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:var(--aim-size,12px); height:var(--aim-size,12px); border:1.5px solid #f8fafc; border-radius:50%; box-shadow:0 0 2px #000; pointer-events:none; }
   #crosshair.on-target{border-color:#ff414d;}
+  #crosshair.sniper-point{width:3px;height:3px;border:0;background:#f8fafc;box-shadow:0 0 1px 1px #101319;}
+  #crosshair.sniper-point.on-target{background:#ff414d;}
   #dmgnum{position:absolute;left:calc(50% + 20px);top:calc(50% - 25px);font-size:19px;font-weight:900;color:#ffd23d;text-shadow:0 1px 3px #000;pointer-events:none;opacity:0;}
   #dmgnum.head{color:#ff414d;}
   #hitmark{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%) rotate(45deg); width:22px; height:22px; opacity:0; }
@@ -420,6 +422,8 @@
 #scope .optic{position:absolute;left:50%;top:50%;width:66vmin;height:66vmin;transform:translate(-50%,-50%);overflow:visible;}
 #scope .optic-dot{fill:#5ef6ef;stroke:#163e43;stroke-width:.35;}
 #scope.on-target .optic-dot{fill:#ff4b54;stroke:#5b1820;}
+#scope .sniper-target-dot{display:none;position:absolute;left:50%;top:50%;width:4px;height:4px;transform:translate(-50%,-50%);border-radius:50%;background:#ff4b54;box-shadow:0 0 1px 1px #5b1820;}
+#scope.sniper.on-target .sniper-target-dot{display:block;}
 #touch:not(.ce-edit) #btnAds[hidden]{display:none!important;}
 #touch.ce-edit #btnAds[hidden]{display:flex!important;}
 #btnAds[aria-pressed="true"]{border-color:#6ee7e8;box-shadow:0 0 0 1px #6ee7e8,inset 0 0 12px #56dfe34d;}
@@ -434,7 +438,8 @@
     <circle cx="50" cy="50" r="41.5" fill="url(#optic-glass)"/>
     <circle class="optic-dot" cx="50" cy="50" r=".85"/>
   </svg>
+  <span class="sniper-target-dot"></span>
 </div>
-<script type="module" src="./builds/81/main.js"></script>
+<script type="module" src="./builds/82/main.js"></script>
 </body>
 </html>
