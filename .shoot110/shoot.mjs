@@ -7,8 +7,9 @@ fs.mkdirSync(OUT, { recursive: true });
 const logs = [];
 
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox', '--disable-dev-shm-usage'] });
-const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
+const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
 const page = await ctx.newPage();
+page.on('console', (m) => { const t = m.text(); if (t.indexOf('[dl]') === -1 && (m.type() === 'error' || t.indexOf('skins') !== -1)) logs.push(m.type() + ': ' + t.slice(0, 240)); });
 page.on('pageerror', (e) => logs.push('pageerror: ' + e.message));
 
 await ctx.addInitScript(() => {
@@ -22,28 +23,70 @@ await page.route('**/skins-wire.js', async (route) => {
   const resp = await route.fetch();
   let body = await resp.text();
   body += `
-window.__R = { n: 0, state: 'none', hasLobbyActions: false };
-const __prevRender = THREE.WebGLRenderer.prototype.render;
-window.__PATCHED_BEFORE = String(__prevRender).indexOf('lobbyScene') !== -1;
-THREE.WebGLRenderer.prototype.render = function (s, c) { window.__R.n++; try { window.__R.state = (lobbyActions && lobbyActions.getSettings ? lobbyActions.getSettings().state : 'no-actions'); window.__R.hasLobbyActions = !!lobbyActions; window.__R.lastSceneType = s && s.type; } catch (e) { window.__R.state = 'err ' + e.message; } return __prevRender.apply(this, arguments); };
-window.__DBG = {
-  info() {
-    return { scene: !!lobbyScene, lc: !!lobbyChar, tracked: tracked.size, ready: window.__IH_SKINS_READY, tex: Array.from(texState.keys()).map((k) => k.split('/').pop() + ':' + texState.get(k).state), R: window.__R, patchedBefore: window.__PATCHED_BEFORE, hasRender: typeof THREE.WebGLRenderer.prototype.render };
-  }
-};
+window.__DBG = { info() { const maps = []; if (lobbyChar) lobbyChar.traverse((n) => { if (n.isMesh && n.material) { const ms = Array.isArray(n.material) ? n.material : [n.material]; ms.forEach((m) => maps.push(m.name + '=' + ((m.map && m.map.image && (m.map.image.currentSrc || m.map.image.src)) || 'none').split('/').pop())); } }); return { scene: !!lobbyScene, lc: !!lobbyChar, tracked: tracked.size, clothed: lobbyChar ? (lobbyChar.__outfitId || null) : null, tex: Array.from(texState.keys()).map((k) => k.split('/').pop() + ':' + texState.get(k).state), maps: maps.slice(0, 12) }; } };
 `;
   await route.fulfill({ response: resp, body });
 });
 
+const clickShop = (panel) => page.evaluate((p) => { const b = document.querySelector('#menu .lbtn[data-panel="' + p + '"]'); if (!b) return false; b.click(); return true; }, panel);
+const clickTab = (name) => page.evaluate((n) => { const b = [...document.querySelectorAll('#sheetbox .rtab')].find((x) => (x.textContent || '').trim() === n); if (!b) return false; b.click(); return true; }, name);
+const closeSheet = () => page.evaluate(() => { const s = document.getElementById('sheet'); if (s) s.classList.remove('open'); });
+const clickCard = (label) => page.evaluate((l) => { const cards = [...document.querySelectorAll('#sheetbox .cards .card')]; const c = cards.find((x) => (x.textContent || '').toUpperCase().includes(l)); if (!c) return false; c.click(); return true; }, label);
+const dbg = () => page.evaluate(() => (window.__DBG ? window.__DBG.info() : null));
+
 try {
   await page.goto(BASE, { waitUntil: 'domcontentloaded', timeout: 180000 });
   await page.waitForFunction(() => { const m = document.getElementById('menu'); return m && getComputedStyle(m).display !== 'none'; }, null, { timeout: 240000 });
-  await page.waitForTimeout(9000);
-  logs.push('DBG ' + JSON.stringify(await page.evaluate(() => window.__DBG && window.__DBG.info())));
+  await page.waitForFunction(() => window.__IH_SKINS_READY === true, null, { timeout: 90000 }).catch(() => logs.push('skins-ready wait timed out'));
+  await page.waitForTimeout(6000);
+  logs.push('lobby s01: ' + JSON.stringify(await dbg()));
+  await page.screenshot({ path: OUT + '/lobby_s01.png' });
+
+  await clickShop('shop');
+  await page.waitForSelector('#sheet.open #sheetbox .rtab', { timeout: 30000 });
+  await page.waitForTimeout(500);
+  logs.push('outfits tab click: ' + (await clickTab('OUTFITS')));
+  await page.waitForFunction(() => document.querySelectorAll('#sheetbox .cards .card').length > 0, null, { timeout: 30000 });
+  await page.waitForTimeout(3000);
+  await page.screenshot({ path: OUT + '/shop_outfits.png' });
+  logs.push('cards: ' + (await page.evaluate(() => document.querySelectorAll('#sheetbox .cards .card').length)));
+
+  logs.push('buy s03: ' + (await clickCard('DESERT FANG')));
+  await page.waitForTimeout(1500);
+  await closeSheet();
+  await page.waitForTimeout(700);
+
+  await clickShop('backpack');
+  await page.waitForSelector('#sheet.open #sheetbox .rtab', { timeout: 30000 });
+  await page.waitForTimeout(400);
+  await clickTab('OUTFITS');
+  await page.waitForFunction(() => document.querySelectorAll('#sheetbox .cards .card').length > 0, null, { timeout: 30000 });
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: OUT + '/backpack_outfits.png' });
+  logs.push('equip s03: ' + (await clickCard('DESERT FANG')));
+  await page.waitForTimeout(1000);
+  await closeSheet();
+  await page.waitForTimeout(6000);
+  logs.push('lobby s03: ' + JSON.stringify(await dbg()));
+  await page.screenshot({ path: OUT + '/lobby_s03.png' });
+
+  await clickShop('backpack');
+  await page.waitForSelector('#sheet.open #sheetbox .rtab', { timeout: 30000 });
+  await page.waitForTimeout(400);
+  await clickTab('OUTFITS');
+  await page.waitForFunction(() => document.querySelectorAll('#sheetbox .cards .card').length > 0, null, { timeout: 30000 });
+  await page.waitForTimeout(1000);
+  logs.push('equip s01: ' + (await clickCard('SCRAPWOLF')));
+  await page.waitForTimeout(1000);
+  await closeSheet();
+  await page.waitForTimeout(6000);
+  logs.push('lobby s01 again: ' + JSON.stringify(await dbg()));
+  await page.screenshot({ path: OUT + '/lobby_s01_again.png' });
 } catch (e) {
   logs.push('FAILED: ' + String((e && e.message) || e));
+  try { await page.screenshot({ path: OUT + '/failure.png' }); } catch (e2) {}
 }
-fs.writeFileSync(OUT + '/debug.log', logs.join('\n'));
+fs.writeFileSync(OUT + '/console.log', logs.join('\n'));
 console.log(logs.join('\n'));
 await browser.close();
 process.exit(0);
