@@ -38,10 +38,10 @@ Ironhowl's shared work log for Instinct and Pally. Use it to avoid two people ed
 
 | Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
 | --- | --- | --- | --- | --- | --- |
-| 2026-12-20 | Instinct | OPEN | Local copy only: `editor/friend-arrival-local.html`, `editor/friend-arrival-local/main.js`, `editor/friend-arrival-local/friend-arrival.js` | Check a dry arrival for the existing Friend Island Hang Out mode. The stock sampler produced offshore starts. Verify actual plaza ground and arrival clearance without touching maps, pets, assets, the launcher used on Pages, or Pally's lobby and download work. | Local Build 89 test only. No numbered preview or game PR. |
+| 2026-12-20 | Instinct | CLOSED | Local copy only: `editor/friend-arrival-local.html`, `editor/friend-arrival-local/main.js`, `editor/friend-arrival-local/friend-arrival.js` | Check a dry arrival for the existing Friend Island Hang Out mode. The stock sampler produced offshore starts. Verify actual plaza ground and arrival clearance without touching maps, pets, assets, the launcher used on Pages, or Pally's lobby and download work. | [Build 105 PR #21](https://github.com/leopepsi0987-hub/ironhowl-rebuilt/pull/21) is ready for independent review. No merge or promotion. |
 
 ### Build 105 review only: dry Friend Island arrival
 
 | Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
 | --- | --- | --- | --- | --- | --- |
-| 2026-12-20 | Instinct | OPEN | `editor/build-105.html`, `editor/builds/105-friend-island-arrival-review/` | Package the independent Friend Island Hang Out arrival check against stock Build 89 only. Verify the four dry plaza spots and unchanged controls and downloads. No pet, lobby, collider, map, or live launcher changes. | `instinct/friend-island-arrival-preview-105` for independent review only. No merge or promotion. |
+| 2026-12-20 | Instinct | CLOSED | `editor/build-105.html`, `editor/builds/105-friend-island-arrival-review/` | Package the independent Friend Island Hang Out arrival check against stock Build 89 only. Verify the four dry plaza spots and unchanged controls and downloads. No pet, lobby, collider, map, or live launcher changes. | [Build 105 PR #21](https://github.com/leopepsi0987-hub/ironhowl-rebuilt/pull/21) is ready for independent review. No merge or promotion. |
