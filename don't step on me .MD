@@ -39,3 +39,9 @@ Ironhowl's shared work log for Instinct and Pally. Use it to avoid two people ed
 | Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-20 | Instinct | CLOSED | `editor/build-102.html`, `editor/builds/102-garage-downed-crawl-review/` | Package the locally checked, stock-only injured crawl for flat solo Garage. Verify old motions still work and the existing three-second revive still holds position and returns control. | Independent review: [PR #15](https://github.com/leopepsi0987-hub/ironhowl-rebuilt/pull/15). Build 98, other previews, and the live launcher stay unchanged. |
+
+### Local-only selected pet companion in Friend Island
+
+| Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-20 | Instinct | OPEN | Local copy only: `editor/friend-pet-local.html`, `editor/friend-pet-local/main.js`, `editor/friend-pet-local/friend-companion.js` | Check whether the already loaded selected pet can appear and follow in solo Friend Island Hang Out. Use existing meshes only. No art, lobby, picker, download, map, spawn point, competitive mode, or live launcher change. | Local validation only; keep separate from Build 105 dry arrival and existing previews. |
