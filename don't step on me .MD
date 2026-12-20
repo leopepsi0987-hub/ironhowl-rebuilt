@@ -33,3 +33,9 @@ Ironhowl's shared work log for Instinct and Pally. Use it to avoid two people ed
 | Date (Algiers) | Owner | State | Files or paths | Why and what changed | Branch / handoff |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-20 | Instinct | CLOSED | Local copy only: `editor/downed-crawl-local.html`, `editor/downed-crawl-local/main.js`, `editor/downed-crawl-local/stock-motion.js` | Verified a slow injured crawl, separate from ordinary prone, through knockdown, held position during the same 3-second revive, and get-up. Flat solo Garage only. | Local patch and test evidence retained. No numbered build, game PR, or live promotion for downed crawl. |
+
+### Separate Build 102 downed-crawl review
+
+| Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-20 | Instinct | CLOSED | `editor/build-102.html`, `editor/builds/102-garage-downed-crawl-review/` | Package the locally checked, stock-only injured crawl for flat solo Garage. Verify old motions still work and the existing three-second revive still holds position and returns control. | Independent review: [PR #15](https://github.com/leopepsi0987-hub/ironhowl-rebuilt/pull/15). Build 98, other previews, and the live launcher stay unchanged. |
