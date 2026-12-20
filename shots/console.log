@@ -1,8 +1,3 @@
-lobby s01: {"scene":false,"lc":false,"tracked":0,"clothed":null,"tex":[],"maps":[]}
-outfits tab click: true
-cards: 49
-buy s03: true
-equip s03: true
-lobby s03: {"scene":false,"lc":false,"tracked":0,"clothed":null,"tex":[],"maps":[]}
-equip s01: true
-lobby s01 again: {"scene":false,"lc":false,"tracked":0,"clothed":null,"tex":[],"maps":[]}
+skins-wire served has fix: true
+error: Failed to load resource: the server responded with a status of 503 ()
+FAILED: page.waitForFunction: Timeout 240000ms exceeded.
