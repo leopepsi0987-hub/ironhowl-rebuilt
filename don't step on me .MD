@@ -21,3 +21,9 @@ Ironhowl's shared work log for Instinct and Pally. Use it to avoid two people ed
 
 - Fares assigned the art, lobby and mode picker redesign to Pally. Avoid that work; let Pally fill in his own exact files and status.
 - [PR #2: Build 97 download and touch fixes](https://github.com/leopepsi0987-hub/ironhowl-rebuilt/pull/2) covers `editor/build-97.html` and `editor/builds/97/`. Keep that work on its existing PR; don't duplicate it here.
+
+### Additional open claims
+
+| Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-20 | Instinct | OPEN | `editor/build-99.html`, `editor/builds/99-visual-tracer-review/` | Move the visible third-person tracer start from the hidden camera gun to the rendered barrel. Verify it does not change aim, damage, cover or ammo, using existing weapons. Isolated review only, with no changes to existing builds. | Planned `instinct/visual-tracer-preview-99`; separate from the Build 98 animation review and Pally's Build 97. |
