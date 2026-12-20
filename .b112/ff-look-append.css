@@ -1,0 +1,134 @@
+
+/* Build 112 — Armoury restructure: the weapon sits on top, its skins are listed
+   right under it (full width), then the stat bars and the EQUIP button. EQUIP
+   commits the weapon and the selected skin for that weapon together. */
+.ff-arm-stage { grid-template-rows: auto minmax(0, 1fr) auto auto auto; }
+.ff-arm-skins {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+.ff-skin { width: auto; min-width: 0; }
+.ff-skin.cur { border-color: rgba(255, 196, 46, .55); }
+@media (max-height: 520px), (min-width: 781px) and (max-width: 900px) {
+  .ff-bars { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 10px; padding: 6px 8px; }
+  .ff-bar { grid-template-columns: 54px minmax(0, 1fr) 32px; gap: 4px; font-size: 8px; }
+  .ff-bar b { font-size: 8px; }
+}
+
+/* Build 112 — OUTFITS panel: type tabs (TOPS / JEANS / HATS / GLASSES /
+   OUTFITS), an icon-only item grid and the live 3D character on the right.
+   Tapping an item tries it on; EQUIP commits it. */
+.invbody.ff-outbody { grid-template-columns: 150px minmax(0, 1fr); min-height: 0; }
+.ff-outgrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 212px;
+  gap: 10px;
+  padding: 12px 14px;
+  overflow: hidden;
+  min-height: 0;
+}
+.ff-outmain { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.ff-typebar { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; flex: 0 0 auto; }
+.ff-type {
+  padding: 6px 11px;
+  background: rgba(12, 16, 26, .9);
+  border: 1px solid rgba(255, 255, 255, .1);
+  color: #a9b4c8;
+  font: 800 10px/1 system-ui, sans-serif;
+  letter-spacing: 1.4px;
+  cursor: pointer;
+}
+.ff-type.on {
+  color: var(--ff-ink);
+  background: linear-gradient(180deg, #ffd257 0%, #f5a300 100%);
+  border-color: transparent;
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+}
+.ff-type:active { transform: scale(.97); }
+.ff-itemgrid {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  touch-action: pan-y;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(62px, 1fr));
+  gap: 7px;
+  align-content: start;
+  padding: 2px 2px 4px;
+}
+.ff-item {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  display: flex; align-items: center; justify-content: center;
+  padding: 5px;
+  background: radial-gradient(circle at 50% 42%, #27334f 0%, #0e1420 78%);
+  border: 1px solid rgba(255, 255, 255, .09);
+  cursor: pointer;
+}
+.ff-item img { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
+.ff-item.on { border-color: var(--ff-gold); box-shadow: inset 0 0 0 1px var(--ff-gold), 0 0 12px rgba(255, 170, 0, .3); }
+.ff-item.eq::after {
+  content: '';
+  position: absolute; left: 50%; bottom: 4px; width: 5px; height: 5px; margin-left: -2.5px;
+  border-radius: 50%; background: var(--ff-gold); box-shadow: 0 0 6px var(--ff-gold);
+}
+.ff-outempty {
+  grid-column: 1 / -1;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 6px; padding: 28px 10px; text-align: center;
+  color: var(--ff-mute);
+}
+.ff-outempty b { color: #cfd8e8; font-size: 12px; letter-spacing: 2px; }
+.ff-outempty small { font-size: 9px; letter-spacing: 1.2px; }
+.ff-charpane {
+  display: flex; flex-direction: column; gap: 6px;
+  min-width: 0; min-height: 0;
+  padding: 8px;
+  border: 1px solid var(--ff-line-soft);
+  background: linear-gradient(180deg, rgba(30, 40, 64, .6), rgba(8, 11, 18, .88));
+  clip-path: var(--ff-cut);
+}
+.ff-charbox {
+  position: relative;
+  flex: 1 1 auto; min-height: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 50% 60%, #2c3c62 0%, #0a0e18 72%);
+  border: 1px solid rgba(255, 255, 255, .07);
+  overflow: hidden;
+}
+.ff-charcanvas { width: 100%; height: 100%; display: block; }
+.ff-charlive {
+  position: absolute; left: 6px; top: 5px;
+  font-size: 8px; font-weight: 800; letter-spacing: 1.4px;
+  color: var(--ff-gold); opacity: .85; pointer-events: none;
+}
+.ff-charmeta { min-width: 0; }
+.ff-charmeta b { display: block; font-size: 12px; letter-spacing: 1.2px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ff-charmeta small { display: block; margin-top: 1px; font-size: 9px; letter-spacing: 1px; color: var(--ff-gold); font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ff-outequip { width: 100%; margin-top: auto; padding: 10px 0; font-size: 13px; letter-spacing: 2px; }
+@media (max-height: 520px), (min-width: 781px) and (max-width: 900px) {
+  .invbody.ff-outbody { grid-template-columns: 104px minmax(0, 1fr); }
+  .ff-outbody .rtab { padding: 8px 8px; font-size: 9px; letter-spacing: 1.1px; }
+  .ff-outgrid { grid-template-columns: minmax(0, 1fr) 172px; gap: 8px; padding: 8px 10px; }
+  .ff-outbody .invhead { padding: 8px 12px 6px; }
+  .ff-outbody .invhead h2 { font-size: 14px; }
+  .ff-outbody .invsub { font-size: 10px; margin-top: 2px; }
+  .ff-typebar { gap: 3px; margin-bottom: 6px; }
+  .ff-type { padding: 5px 8px; font-size: 9px; letter-spacing: 1px; }
+  .ff-itemgrid { grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 5px; }
+  .ff-item { padding: 3px; }
+  .ff-charpane { padding: 6px; gap: 4px; }
+  .ff-charmeta b { font-size: 10px; letter-spacing: 1px; }
+  .ff-charmeta small { font-size: 8px; }
+  .ff-outequip { padding: 8px 0; font-size: 11px; letter-spacing: 1.6px; }
+  .ff-charlive { display: none; }
+}
+@media (max-height: 520px) and (max-width: 680px) {
+  .ff-outgrid { grid-template-columns: minmax(0, 1fr) 132px; }
+}
