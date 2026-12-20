@@ -1,0 +1,343 @@
+/* Build 111 — Free Fire look theme entry (Build 100 core + Build 107 portrait + Build 109 and Build 111 short-landscape fixes).
+   The Build 100 theme rules live unchanged in ff-look-core.css (a byte copy of
+   editor/builds/100/ff-look.css); this file imports them and adds the Build 107
+   portrait lobby spacing plus the Build 109 short-landscape spacing: the right
+   rail buttons (TOP / FRIENDS / CHAT) are tightened and the launch box is made
+   shorter so the CHAT button never sits under the CASUAL / LAST HOWL mode card.
+   Build 111 adds the short-landscape Armoury fit rules further down.
+   Restyle only: no layout ids or game code paths change. Every label stays
+   English. */
+
+@import url("./ff-look-core.css");
+
+@media (max-width: 600px) {
+  /* brand keeps the top row; the profile card drops to its own line below it */
+  .lgo {
+    font-size: 19px;
+    letter-spacing: 3px;
+    padding: 6px 12px 7px;
+  }
+  .prof {
+    top: calc(max(10px, env(safe-area-inset-top)) + 58px);
+    right: 12px;
+    padding: 5px 9px;
+    gap: 8px;
+  }
+  .prof .avatar { width: 30px; height: 30px; }
+
+  /* bottom stack: mode card + START sit between the gear button and the right edge */
+  .launchbox {
+    left: 74px;
+    right: 12px;
+    width: auto;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    gap: 8px;
+  }
+  #modecard { padding: 7px 10px; gap: 9px; }
+  #modecard img { width: 56px; height: 38px; }
+  #modecard small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #playbtn { padding: 13px 0; letter-spacing: 5px; }
+  #buildtag { margin-top: 0; letter-spacing: 1.5px; }
+
+  /* character name line sits above the launch box, left aligned */
+  .opname {
+    left: 16px;
+    right: auto;
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 144px);
+    transform: none;
+    text-align: left;
+  }
+  .opname b { font-size: 20px; letter-spacing: 4px; }
+  .opname small { letter-spacing: 2px; }
+}
+
+/* Build 109 — short landscape phones (800x360, 844x390, 700x360 and small
+   phones sideways). The right rail is anchored right under the compacted
+   profile chip and its buttons are shorter; the launch box below it is
+   shortened so its top edge always clears the bottom of the CHAT button. */
+@media (max-height: 520px) {
+  /* profile chip back on the top row so the right rail has room under it */
+  .prof {
+    top: max(8px, env(safe-area-inset-top));
+    right: 12px;
+    padding: 4px 8px;
+    gap: 7px;
+  }
+  .prof .avatar { width: 26px; height: 26px; }
+
+  .sidecol.right {
+    top: calc(max(8px, env(safe-area-inset-top)) + 50px);
+    gap: 6px;
+  }
+  .sidecol.right .lbtn {
+    min-width: 108px;
+    padding: 5px 12px 5px 10px;
+    gap: 8px;
+    font-size: 10px;
+    letter-spacing: 1.2px;
+  }
+  .sidecol.right .lbtn .ic { width: 22px; height: 22px; }
+  .sidecol.right .lbtn .ic svg { width: 14px; height: 14px; }
+
+  .launchbox { gap: 6px; }
+  #modecard { padding: 6px 10px; gap: 9px; }
+  #modecard img { width: 46px; height: 32px; }
+  #modecard b { font-size: 9px; letter-spacing: 2px; }
+  #modecard small { font-size: 12px; }
+  #playbtn { padding: 11px 0; font-size: clamp(16px, 2.3vw, 22px); letter-spacing: 5px; }
+  #buildtag { margin-top: 2px; letter-spacing: 1.5px; }
+  .opname { display: none; }
+}
+
+/* Extra-short landscape (e.g. 320px tall): trim a little more so the rail
+   still ends above the mode card. */
+@media (max-height: 340px) {
+  .sidecol.right { gap: 4px; }
+  .sidecol.right .lbtn { padding: 3px 10px 3px 8px; }
+  .sidecol.right .lbtn .ic { width: 20px; height: 20px; }
+  .launchbox { gap: 4px; }
+  #modecard { padding: 4px 9px; }
+  #modecard img { width: 40px; height: 28px; }
+  #playbtn { padding: 8px 0; font-size: 16px; }
+}
+
+/* Build 111 — Armoury fit on short or narrow landscape (800x360, 844x390 and
+   similar phone-sideways sizes). The three-column armoury body (148 + 232 +
+   stage) left the stage only about 420px wide, and the lower row (stat bars
+   minmax(200px, 310px) + the 104px skin tiles) could not shrink inside it, so
+   the skin row and the EQUIP button ran past the right edge of the screen.
+   These rules slim the rail and the weapon column, cap every lower-row grid
+   item at its track with min-width: 0, turn the skin row into an auto-fill
+   grid so each tile is clamped to its column and wraps instead of running
+   past the edge, and tighten the paddings so the weapon preview, stat bars,
+   skin row and EQUIP button all stay inside the viewport. Applies only to short
+   landscape or 781-900px wide windows, so the Build 107 narrow-portrait
+   layout is unchanged. Restyle only: no layout ids or game code paths change.
+   Every label stays English. */
+@media (max-height: 520px), (min-width: 781px) and (max-width: 900px) {
+  .ff-arm { overflow: hidden; }
+
+  .ff-arm-top { padding: 8px 14px; gap: 10px; }
+  .ff-arm-title { font-size: 14px; letter-spacing: 3px; }
+  .ff-arm-title small { font-size: 9px; margin-top: 1px; letter-spacing: 1.5px; }
+  .ff-arm-coins { padding: 4px 10px; }
+  .ff-x { font-size: 18px; padding: 1px 6px; }
+
+  .ff-arm-body {
+    grid-template-columns: 100px 186px minmax(0, 1fr);
+    overflow: hidden;
+  }
+  .ff-arm-rail { padding: 6px 0; gap: 1px; }
+  .ff-cls { padding: 8px 10px; font-size: 10px; letter-spacing: 1.2px; }
+  .ff-cls b { font-size: 9px; }
+  .ff-arm-list { padding: 8px; gap: 5px; min-width: 0; }
+  .ff-wrow { padding: 5px 7px; gap: 6px; }
+  .ff-wrow img, .ff-noart { width: 48px; height: 24px; }
+  .ff-wrow b { font-size: 10px; letter-spacing: .6px; }
+  .ff-wrow small { font-size: 8px; margin-top: 1px; letter-spacing: .5px; }
+  .ff-wrow .eq { font-size: 7px; padding: 2px 4px; letter-spacing: .5px; }
+
+  .ff-arm-stage {
+    padding: 8px 12px 10px;
+    gap: 6px;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .ff-arm-head { gap: 8px; }
+  .ff-arm-head b { font-size: 18px; letter-spacing: 2px; }
+  .ff-arm-head small { font-size: 9px; letter-spacing: 1.5px; }
+
+  .ff-arm-lower {
+    grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
+    gap: 10px;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .ff-arm-lower > * { min-width: 0; }
+  .ff-bars { padding: 7px 9px; gap: 4px; }
+  .ff-bar { grid-template-columns: 62px minmax(0, 1fr) 38px; gap: 6px; font-size: 9px; letter-spacing: .5px; }
+  .ff-bar b { font-size: 9px; }
+  .ff-bar i { height: 5px; }
+
+  /* skin row: an auto-fill grid inside its own column, so every tile is
+     clamped to the column width and wraps to a second line instead of
+     scrolling past the right edge */
+  .ff-arm-skins {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(68px, 1fr));
+    align-content: start;
+    gap: 6px;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding-bottom: 0;
+  }
+  .ff-skin { width: auto; min-width: 0; padding: 4px 5px 4px; font-size: 8px; letter-spacing: .4px; }
+  .ff-skin img, .ff-skin-art { height: 30px; }
+  .ff-skin-none { grid-column: 1 / -1; padding: 6px 2px; font-size: 9px; }
+
+  .ff-arm-foot { gap: 8px; min-width: 0; }
+  .ff-arm-note { font-size: 9px; letter-spacing: 1px; }
+  .ff-arm-equip {
+    padding: 9px 20px;
+    font-size: 13px;
+    letter-spacing: 2px;
+    clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  }
+}
+
+/* Build 111 — narrow short-landscape phones (about 680px wide or less, e.g.
+   568x320): two columns like the Build 100 narrow layout (rail beside the
+   stage) and a single-column lower row so the skin row keeps a usable width. */
+@media (max-height: 520px) and (max-width: 680px) {
+  .ff-arm-body {
+    grid-template-columns: 88px minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .ff-arm-rail { grid-row: 1 / 3; }
+  .ff-arm-list {
+    flex-direction: row;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border-right: 0;
+    border-bottom: 1px solid var(--ff-line-soft);
+    padding: 6px;
+  }
+  .ff-wrow { flex: 0 0 auto; min-width: 132px; }
+  .ff-arm-lower { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Build 112 — Armoury restructure: the weapon sits on top, its skins are listed
+   right under it (full width), then the stat bars and the EQUIP button. EQUIP
+   commits the weapon and the selected skin for that weapon together. */
+.ff-arm-stage { grid-template-rows: auto minmax(0, 1fr) auto auto auto; }
+.ff-arm-skins {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+.ff-skin { width: auto; min-width: 0; }
+.ff-skin.cur { border-color: rgba(255, 196, 46, .55); }
+@media (max-height: 520px), (min-width: 781px) and (max-width: 900px) {
+  .ff-bars { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 10px; padding: 6px 8px; }
+  .ff-bar { grid-template-columns: 54px minmax(0, 1fr) 32px; gap: 4px; font-size: 8px; }
+  .ff-bar b { font-size: 8px; }
+}
+
+/* Build 112 — OUTFITS panel: type tabs (TOPS / JEANS / HATS / GLASSES /
+   OUTFITS), an icon-only item grid and the live 3D character on the right.
+   Tapping an item tries it on; EQUIP commits it. */
+.invbody.ff-outbody { grid-template-columns: 150px minmax(0, 1fr); min-height: 0; }
+.ff-outgrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 212px;
+  gap: 10px;
+  padding: 12px 14px;
+  overflow: hidden;
+  min-height: 0;
+}
+.ff-outmain { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.ff-typebar { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; flex: 0 0 auto; }
+.ff-type {
+  padding: 6px 11px;
+  background: rgba(12, 16, 26, .9);
+  border: 1px solid rgba(255, 255, 255, .1);
+  color: #a9b4c8;
+  font: 800 10px/1 system-ui, sans-serif;
+  letter-spacing: 1.4px;
+  cursor: pointer;
+}
+.ff-type.on {
+  color: var(--ff-ink);
+  background: linear-gradient(180deg, #ffd257 0%, #f5a300 100%);
+  border-color: transparent;
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+}
+.ff-type:active { transform: scale(.97); }
+.ff-itemgrid {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  touch-action: pan-y;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(62px, 1fr));
+  gap: 7px;
+  align-content: start;
+  padding: 2px 2px 4px;
+}
+.ff-item {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  display: flex; align-items: center; justify-content: center;
+  padding: 5px;
+  background: radial-gradient(circle at 50% 42%, #27334f 0%, #0e1420 78%);
+  border: 1px solid rgba(255, 255, 255, .09);
+  cursor: pointer;
+}
+.ff-item img { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
+.ff-item.on { border-color: var(--ff-gold); box-shadow: inset 0 0 0 1px var(--ff-gold), 0 0 12px rgba(255, 170, 0, .3); }
+.ff-item.eq::after {
+  content: '';
+  position: absolute; left: 50%; bottom: 4px; width: 5px; height: 5px; margin-left: -2.5px;
+  border-radius: 50%; background: var(--ff-gold); box-shadow: 0 0 6px var(--ff-gold);
+}
+.ff-outempty {
+  grid-column: 1 / -1;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 6px; padding: 28px 10px; text-align: center;
+  color: var(--ff-mute);
+}
+.ff-outempty b { color: #cfd8e8; font-size: 12px; letter-spacing: 2px; }
+.ff-outempty small { font-size: 9px; letter-spacing: 1.2px; }
+.ff-charpane {
+  display: flex; flex-direction: column; gap: 6px;
+  min-width: 0; min-height: 0;
+  padding: 8px;
+  border: 1px solid var(--ff-line-soft);
+  background: linear-gradient(180deg, rgba(30, 40, 64, .6), rgba(8, 11, 18, .88));
+  clip-path: var(--ff-cut);
+}
+.ff-charbox {
+  position: relative;
+  flex: 1 1 auto; min-height: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 50% 60%, #2c3c62 0%, #0a0e18 72%);
+  border: 1px solid rgba(255, 255, 255, .07);
+  overflow: hidden;
+}
+.ff-charcanvas { width: 100%; height: 100%; display: block; }
+.ff-charlive {
+  position: absolute; left: 6px; top: 5px;
+  font-size: 8px; font-weight: 800; letter-spacing: 1.4px;
+  color: var(--ff-gold); opacity: .85; pointer-events: none;
+}
+.ff-charmeta { min-width: 0; }
+.ff-charmeta b { display: block; font-size: 12px; letter-spacing: 1.2px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ff-charmeta small { display: block; margin-top: 1px; font-size: 9px; letter-spacing: 1px; color: var(--ff-gold); font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ff-outequip { width: 100%; margin-top: auto; padding: 10px 0; font-size: 13px; letter-spacing: 2px; }
+@media (max-height: 520px), (min-width: 781px) and (max-width: 900px) {
+  .invbody.ff-outbody { grid-template-columns: 104px minmax(0, 1fr); }
+  .ff-outbody .rtab { padding: 8px 8px; font-size: 9px; letter-spacing: 1.1px; }
+  .ff-outgrid { grid-template-columns: minmax(0, 1fr) 172px; gap: 8px; padding: 8px 10px; }
+  .ff-outbody .invhead { padding: 8px 12px 6px; }
+  .ff-outbody .invhead h2 { font-size: 14px; }
+  .ff-outbody .invsub { font-size: 10px; margin-top: 2px; }
+  .ff-typebar { gap: 3px; margin-bottom: 6px; }
+  .ff-type { padding: 5px 8px; font-size: 9px; letter-spacing: 1px; }
+  .ff-itemgrid { grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 5px; }
+  .ff-item { padding: 3px; }
+  .ff-charpane { padding: 6px; gap: 4px; }
+  .ff-charmeta b { font-size: 10px; letter-spacing: 1px; }
+  .ff-charmeta small { font-size: 8px; }
+  .ff-outequip { padding: 8px 0; font-size: 11px; letter-spacing: 1.6px; }
+  .ff-charlive { display: none; }
+}
+@media (max-height: 520px) and (max-width: 680px) {
+  .ff-outgrid { grid-template-columns: minmax(0, 1fr) 132px; }
+}
