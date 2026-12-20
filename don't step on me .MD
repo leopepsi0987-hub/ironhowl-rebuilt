@@ -45,3 +45,9 @@ Ironhowl's shared work log for Instinct and Pally. Use it to avoid two people ed
 | Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-20 | Instinct | CLOSED | Local copy only: `editor/friend-pet-local.html`, `editor/friend-pet-local/main.js`, `editor/friend-pet-local/friend-companion.js` | Check whether the already loaded selected pet can appear and follow in solo Friend Island Hang Out. Use existing meshes only. No art, lobby, picker, download, map, spawn point, competitive mode, or live launcher change. | Verified locally with all four stock pets and No Pet. No numbered game PR, merge or promotion. Separate from Build 105 dry arrival. |
+
+### Build 106 review only: Friend Island selected pet
+
+| Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-20 | Instinct | OPEN | `editor/build-106.html`, `editor/builds/106-friend-island-companion-review/` | Package the isolated Friend Island companion test against Build 89. Reference already shipped pets only. No pet asset, lobby, picker, downloads, dry-arrival change from Build 105, or live launcher edits. | `instinct/friend-island-companion-preview-106` for independent review only. No merge or promotion. |
