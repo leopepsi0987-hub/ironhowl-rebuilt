@@ -202,7 +202,11 @@ let MANIFEST = null;
 async function manifest() {
   if (!MANIFEST) {
     try { MANIFEST = await (await fetch('assets-manifest.json')).json(); } catch (e) { MANIFEST = { files: {} }; }
-    for(const [url,n] of Object.entries({"builds/88-new-island-layout-v2/scatter.json":66896,"builds/88-new-island-layout-v2/houses.json":6931,"builds/88-new-island-layout-v2/prop-colliders.glb":84348,"models/outpost.glb":11431288,"models/outpost-collision.glb":874848}))MANIFEST.files[url]=n;
+    // Sizes of repo files the shared manifest leaves out or has stale in `files`
+    // (checked against editor/ at this snapshot): every DEFS URL that exists has
+    // its decoded byte size here or in assets-manifest.json, so a complete gzip
+    // 200 can be accepted by its decoded length on the first attempt.
+    for(const [url,n] of Object.entries({'builds/88-new-island-layout-v2/scatter.json':66896,'builds/88-new-island-layout-v2/houses.json':6931,'builds/88-new-island-layout-v2/prop-colliders.glb':84348,'models/outpost.glb':11431288,'models/outpost-collision.glb':874848,'models/lagoon-isle.glb':8253244,'models/operative-idle-women.glb':498740,'models/operative-unarmed-extra.glb':464824,'models/verdant-isle-collision-v4.glb':22712192,'models/pets/carrot.glb':83900,'models/pets/leminha.glb':284404,'models/pets/puppy.glb':7883728,'models/pets/doberman.glb':11102740,'audio/buy.mp3':1816,'audio/click.mp3':931,'audio/death.mp3':2308,'audio/hit.mp3':879,'audio/hurt.mp3':1217,'audio/hurt2.mp3':1243,'audio/jump.mp3':1919,'audio/kill.mp3':1373,'audio/land.mp3':1217,'audio/spawn.mp3':3353,'audio/victory.mp3':6319}))MANIFEST.files[url]=n;
   }
   return MANIFEST;
 }
@@ -357,6 +361,8 @@ async function dlBytes(url, onprog, signal) {
         rangeTotal = +m[3];
       } else {
         // Server declined the resume (or no partial was sent): start fresh.
+        // A compressed full 200 cannot be resumed, so any saved partial is dead.
+        if (hadRange || !identity) void partDel(url);
         got = 0; base = null;
         etag = resp.headers.get('etag') || etag;
         lastMod = resp.headers.get('last-modified') || lastMod;
@@ -373,6 +379,11 @@ async function dlBytes(url, onprog, signal) {
         if (resp.status === 206) resetPartial();
         throw new Error('Size mismatch ' + url + ' (expected ' + known + ', response said ' + respTotal + ')');
       }
+      // A complete compressed (gzip) 200 is accepted by its decoded byte count
+      // alone: Pages sends the compressed size in Content-Length, which is not
+      // the length of the body Response.body yields. The manifest's decoded
+      // file size is the reference, so a body that decodes to exactly `known`
+      // bytes passes on this first attempt with no range retry.
       const total = known || respTotal || 0;
       const reader = resp.body.getReader();
       for (;;) {
