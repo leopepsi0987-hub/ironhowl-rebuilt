@@ -58,10 +58,19 @@ export function composeCompact(id){
       const u=pos.getX(j),v=pos.getY(j),w=pos.getZ(j),t=Math.atan2(w,u),f=1+.1*Math.cos(t*3+11*x)+.08*Math.cos(t*5+z);
       pos.setXYZ(j,u*f*r*1.6,v*l,w*f*r*1.28);
     }
-    if(!gallery){g=g.toNonIndexed();g.computeVertexNormals();g.setIndex(Array.from({length:g.getAttribute('position').count},(_,i)=>i));}
-    else g.computeVertexNormals();
-    g.rotateZ(a).translate(x,y+l*.62,z);m(g,'gem',false);
-    const shimmer=bevelCylinder(r*.57,r*.57,.028,25).translate(x,y-.022,z);m(shimmer,'light',false);
+    if(!gallery){
+      g=g.toNonIndexed();g.computeVertexNormals();g.setIndex(Array.from({length:g.getAttribute('position').count},(_,i)=>i));
+      const attr=g.getAttribute('position'),colors=[];
+      for(let i=0;i<attr.count;i++){
+        const at=i-i%3,k=Math.atan2(attr.getZ(at)+attr.getZ(at+1)+attr.getZ(at+2),attr.getX(at)+attr.getX(at+1)+attr.getX(at+2));
+        const face=.74+.26*(.5+.5*Math.cos(k*3+.65));colors.push(1,face,Math.min(1,face+.08));
+      }
+      g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+      g.translate(0,l*.33,0).rotateZ(a).translate(x,y-.035,z);m(g,'gem',false);
+    }else{
+      g.computeVertexNormals();g.rotateZ(a).translate(x,y+l*.62,z);m(g,'gem',false);
+      const shimmer=bevelCylinder(r*.57,r*.57,.028,25).translate(x,y-.022,z);m(shimmer,'light',false);
+    }
   }
   function shadow(x,z,w,d,y=.028,angle=0){
     const g=new THREE.PlaneGeometry(w,d).rotateX(-Math.PI/2).rotateY(angle).translate(x,y,z);m(g,'ao',false);
@@ -112,6 +121,21 @@ export function composeCompact(id){
     const g=new THREE.BufferGeometry();g.setIndex(indices);g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();m(g,'blue',false);
   }
   function cutRock(tag,x,z,r,h,seed){m(detailedRock(x,z,r,h,seed),tag,false);}
+  // Visual sockets overlap their parent rock on purpose; no new obstacle.
+  // Real cave floor pieces additionally get a flush, soft contact shadow.
+  function moonSeat(x,z,y,r,l,a,floor=false){
+    const w=r*(floor?.98:.63)+.13,hm=floor?.40+r*.13:.27;
+    const foot=new THREE.CylinderGeometry(w*.53,w,hm,7,2),p=foot.getAttribute('position'),uv=foot.getAttribute('uv');
+    for(let i=0;i<p.count;i++){
+      const px=p.getX(i),py=p.getY(i),pz=p.getZ(i),az=Math.atan2(px,pz);
+      const shape=1+.13*Math.cos(az*3+x*.7)+.12*Math.sin(az*5+z*.96);
+      p.setXYZ(i,px*shape,py+.055*Math.sin(az*3+x),pz*shape);
+      uv.setXY(i,uv.getX(i)*1.6,uv.getY(i)*.90);
+    }
+    foot.computeVertexNormals();m(foot.translate(x,y+hm*.19,z),'ink',false);
+    if(floor)shadow(x,z,w*3.4,w*3.4,y+.018);
+    crystal(x,z,y+hm*.43,r,l,a);
+  }
   function moonPool(){
     const poly=[[-14,-9.5],[-11.6,-13.4],[-6.9,-12.7],[-2.4,-13.8],[6.4,-12.9],[11.0,-11.1],[14,-7.8],[13.2,-1.2],[14.0,5.6],[11.7,12.9],[6.25,12.5],[.6,13.8],[-6.3,13.0],[-11.3,11.1],[-14.0,6.9],[-12.8,1.8]];
     const shape=new THREE.Shape();shape.moveTo(...poly[0]);for(let i=1;i<poly.length;i++)shape.lineTo(...poly[i]);shape.closePath();
@@ -308,27 +332,27 @@ export function composeCompact(id){
       slab('stone',0,s*12.12,0,0,s*10.68,-.72,27.5);
       for(const [x,z,r,j] of [[6.3,15.0,1.7,0],[1.1,17.7,2.35,1],[10.3,18.1,1.7,2],[-15.0,5.0,1.4,3]]){
         cylinder('stone',s*x,s*z,0,r*.60,r,2.38+j*.25,7);
-        crystal(s*(x+.3),s*z,2.08+j*.24,r*.44,1.21,s*.21);
-        crystal(s*(x-.7),s*(z+.27),2.04+j*.24,r*.26,.74,-s*.39);
+        moonSeat(s*(x+.22),s*z,2.38+j*.25,r*.44,1.21,s*.21);
+        moonSeat(s*(x-.45),s*(z+.22),2.38+j*.25,r*.26,.74,-s*.39);
         shadow(s*x,s*z,r*3.1,r*3.1);
       }
       rockFace('z',s);rockFace('x',s);
       for(const [x,l,r,k] of [[-21,6.4,1.1,7],[-11.8,5.1,1.66,3],[-2.5,6.7,1.73,9],[10.2,6.0,1.45,11],[18.6,6.8,1.45,6]]){
         cutRock(k%2?'blue':'stone',s*x,s*22.4,r,l,k);
-        crystal(s*(x-.25),s*20.47,1.45+(.5+Math.sin(k))*.63,.53+(k%4)*.10,1.23,s*.25);
-        crystal(s*(x+.8),s*20.12,1.28,.44,.76,-s*.31);
+        moonSeat(s*(x-.27),s*20.30,0,.53+(k%4)*.10,1.23,s*.25,true);
+        moonSeat(s*(x+.74),s*19.87,0,.44,.76,-s*.31,true);
       }
       for(const x of [-18,-9,0,9,18])cylinder('stone',x,s*20.3,7.08,1.75,.60,1.85,6,false);
       for(const x of [-8.5,-5.8,5.3,8.3])ring('stone',x,s*4.65,-.47,.78,.081,.012,19);
-      crystal(s*26.2,3,.06,1.67,2.24,-s*.27);
-      crystal(s*25.7,-3.1,.02,.76,1.53,s*.23);
+      moonSeat(s*25.36,s*3,0,1.24,2.25,-s*.15,true);
+      moonSeat(s*25.55,-s*3.1,0,.63,1.52,s*.18,true);
     }
     cylinder('blue',0,0,-.72,2.3,3.1,2.45,8);
-    crystal(0,0,1.75,1.55,2.0,-.26);
-    crystal(-1.8,1.5,1.48,.86,1.25,.4);
-    crystal(1.9,-.9,1.45,.71,1.45,-.7);
-    crystal(-.98,-1.21,1.49,.53,1.18,-.5);
-    crystal(1.12,1.42,1.51,.46,1.62,.45);
+    moonSeat(0,0,1.73,1.40,2.14,-.20);
+    moonSeat(-1.35,1.16,1.73,.72,1.20,.32);
+    moonSeat(1.48,-.84,1.73,.62,1.34,-.44);
+    moonSeat(-.90,-1.16,1.73,.53,1.14,-.36);
+    moonSeat(1.01,1.29,1.73,.46,1.49,.32);
     shadow(0,0,8.4,8.4,-.467);
     for(const [x,z,side] of [[-7,3,-1],[6,-3,1],[-12.5,1,-1],[12.2,.4,1]]){
       for(let j=0;j<5;j++){
@@ -362,8 +386,8 @@ export function composeCompact(id){
         cutRock(i%3?'stone':'blue',x+.52*side,z,.5+.10*Math.cos(i),2.96+.30*Math.sin(i*4),17+i);
         cutRock(i%2?'blue':'stone',x-.48*side,z,.54+.1*Math.sin(i),2.88+.30*Math.cos(i*4),25+i);
       }
-      crystal(x,side*2.9,2.96,.41,.50,side*.19);
-      crystal(x,-side*2.8,2.9,.30,.34,-side*.24);
+      moonSeat(x,side*2.9,2.64,.41,.50,side*.16);
+      moonSeat(x,-side*2.8,2.61,.30,.34,-side*.20);
     }
   }
   for(const side of [-1,1]){

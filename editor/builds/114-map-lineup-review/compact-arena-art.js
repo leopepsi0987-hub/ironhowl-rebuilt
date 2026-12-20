@@ -66,6 +66,24 @@ function ripple(){
     im.data[i]=128+127*dx/l;im.data[i+1]=128+127*dy/l;im.data[i+2]=128+127/l;im.data[i+3]=255;
   }cx.putImageData(im,0,0);const t=texture(c,true);cache.set('ripple',t);return t;
 }
+// Shared opaque mineral atlas: dark amethyst roots, warm prismatic tips,
+// and fine inclusion bands. No downloaded image or extra draw pass.
+function moonCrystalTexture(){
+  if(cache.has('moonCrystal'))return cache.get('moonCrystal');
+  const c=makeCanvas(),ctx=c.getContext('2d'),img=ctx.createImageData(N,N);
+  const root=rgb(0x261831),body=rgb(0x9f57c3),tip=rgb(0xf9c789),vein=rgb(0xf9debd);
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+    const u=x/N,v=1-y/(N-1),noise=cloud(u,v,63),warp=field(u,v,7,39);
+    const height=clamp(v+.12*(noise-.5)),plume=smooth(clamp((height-.27)/.59));
+    const band=1-Math.abs(Math.sin((v*9+u*6+warp*.85+noise*.4)*Math.PI));
+    const seam=(1-Math.abs(Math.cos((u*14+.5*Math.sin(v*10)+.46*warp)*Math.PI)))**24;
+    const grit=field(u,v,53,33), glow=(band**17)*.40+seam*(.05+.12*plume),foot=smooth(clamp(height*3.2));
+    const i=(y*N+x)*4;
+    for(let k=0;k<3;k++)img.data[i+k]=clamp(mix(mix(root[k],body[k],foot),tip[k],plume)*(.77+.28*noise+.13*grit)+vein[k]*glow,0,255);
+    img.data[i+3]=255;
+  }
+  ctx.putImageData(img,0,0);const t=texture(c);t.wrapT=THREE.ClampToEdgeWrapping;cache.set('moonCrystal',t);return t;
+}
 export function arenaFinish(id){
   if(finishes.has(id))return finishes.get(id);
   const gallery=id==='echoGallery';
@@ -83,7 +101,9 @@ export function arenaFinish(id){
   for(const [name,c] of Object.entries(gallery?{light:0xffd68f,glass:0xdf8050,violet:0x8055bd}:{light:0x92e5da,glass:0x4fb6c7,violet:0x8aa4d5})){
     mats[name]=new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:gallery?.19:.27,roughness:.23,metalness:.31,side:THREE.DoubleSide});
   }
-  mats.gem=new THREE.MeshPhysicalMaterial({color:gallery?0xeea763:0x73c4d1,emissive:gallery?0x723c10:0x207c8a,emissiveIntensity:.30,roughness:.16,metalness:.52,clearcoat:.46,side:THREE.DoubleSide});
+  mats.gem=gallery
+    ? new THREE.MeshPhysicalMaterial({color:0xeea763,emissive:0x723c10,emissiveIntensity:.30,roughness:.16,metalness:.52,clearcoat:.46,side:THREE.DoubleSide})
+    : new THREE.MeshStandardMaterial({map:moonCrystalTexture(),vertexColors:true,roughness:.41,metalness:.16,emissive:0x3e193e,emissiveIntensity:.20,side:THREE.DoubleSide});
   mats.skylight=new THREE.MeshStandardMaterial({color:0x9caebe,emissive:0x687e94,emissiveIntensity:.41,roughness:.34,metalness:.26,side:THREE.DoubleSide});
   mats.ceiling=new THREE.MeshStandardMaterial({...paint('fossil',0x405958,28),emissive:0x16282e,emissiveIntensity:.55,roughness:.89,metalness:.07,normalScale:new THREE.Vector2(.63,.63),side:THREE.DoubleSide});
   mats.water=new THREE.MeshPhysicalMaterial({color:0x28818d,emissive:0x0c465b,emissiveIntensity:.31,roughness:.26,metalness:.36,clearcoat:.24,normalMap:ripple(),normalScale:new THREE.Vector2(.25,.25),transparent:true,opacity:.70,depthWrite:false,side:THREE.DoubleSide});
