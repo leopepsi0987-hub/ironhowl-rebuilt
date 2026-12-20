@@ -103,6 +103,7 @@ function setPart(c, part, tex) {
         const clone = m.clone();
         ownedOrigMap.set(clone, m.map || null);
         mats[i] = clone;
+        if (clone.color) clone.color.set(0xffffff);
       }
       mats[i].map = tex;
       mats[i].needsUpdate = true;
@@ -164,15 +165,29 @@ function charInScene(scene) {
   return found;
 }
 
-const origRender = THREE.WebGLRenderer.prototype.render;
-THREE.WebGLRenderer.prototype.render = function (scene, camera) {
+// three r160 keeps WebGLRenderer.render as a per-instance method, so patching
+// the prototype never fires. Watch Object3D.add instead: when a scene receives
+// a tree that carries the player's outfit materials (the lobby character
+// menuScene builds, or a freshly spawned fighter), remember it as the latest
+// character to dress.
+const origAdd = THREE.Object3D.prototype.add;
+THREE.Object3D.prototype.add = function () {
   try {
-    if (scene && lobbyActions && lobbyActions.getSettings) {
-      const G = lobbyActions.getSettings();
-      if (G && G.state === 'menu') lobbyScene = scene;
+    if (this && this.isScene) {
+      for (let i = 0; i < arguments.length; i++) {
+        const o = arguments[i];
+        if (!o || !o.isObject3D || o.isScene) continue;
+        let has = false;
+        o.traverse(function (n) {
+          if (has || !n.isMesh || !n.material) return;
+          const ms = Array.isArray(n.material) ? n.material : [n.material];
+          if (ms.some(function (m) { return m && PART_BY_MAT[m.name]; })) has = true;
+        });
+        if (has) { lobbyScene = this; lobbyChar = o; }
+      }
     }
   } catch (e) {}
-  return origRender.apply(this, arguments);
+  return origAdd.apply(this, arguments);
 };
 
 // ---------- build tag ----------
