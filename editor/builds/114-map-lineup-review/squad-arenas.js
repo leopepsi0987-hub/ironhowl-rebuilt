@@ -12,7 +12,7 @@ export const SQUAD_ARENAS = {
   crossroadsSmall: { label:'CROSSROADS DEPOT', w:90,h:64, sky:0xb4cad1,light:0xffe6bd,ground:'dust',accent:0xe8decc,feature:'cross',assets:crossroads,truck:true,small:true },
 };
 export const ARENA_ROTATION=Object.freeze(['crossroads','railhead','saltworks','orchard']);
-export const SMALL_ARENA_ROTATION=Object.freeze(['garage','crossroadsSmall','copperworks','relayCourt']);
+export const SMALL_ARENA_ROTATION=Object.freeze(['garage','crossroadsSmall','echoGallery','moonwell']);
 export function arenaAssets(id){
   const p=SQUAD_ARENAS[id];if(!p)return [];
   if(p.compactLayout)return [...COMPACT_KEYS];
