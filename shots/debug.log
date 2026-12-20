@@ -1,4 +1,1 @@
-DBG1 {"scene":false,"lc":false,"tracked":0,"ready":true,"tex":[],"state":"menu","sel":{"outfit":"s01","op":"gold"},"meshes":[]}
-NAMES []
-POKE "no-char"
-DBG2 {"scene":false,"lc":false,"tracked":0,"ready":true,"tex":[],"state":"menu","sel":{"outfit":"s01","op":"gold"},"meshes":[]}
+DBG {"scene":false,"lc":false,"tracked":0,"ready":true,"tex":[],"R":{"n":0,"state":"none","hasLobbyActions":false},"patchedBefore":true,"hasRender":"function"}
