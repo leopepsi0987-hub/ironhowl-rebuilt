@@ -212,19 +212,39 @@ const fmtMB = (b) => (b / 1048576).toFixed(1) + ' MB';
 const CACHE_NAME = 'ih-assets-v1';
 const RESIZED_LOOT = new Set(['scar','awm','m1014','mp40','spas12','ump','m249'].map(w => `models/weapons/${w}.glb`));
 const cacheURL = url => url === 'models/friend-island.glb' ? url + '?v=foliage-1' : RESIZED_LOOT.has(url) ? url + '?v=loot-1k' : url;
+const fileSize = url => (MANIFEST && MANIFEST.files && MANIFEST.files[url]) || 0;
+// A saved copy counts only when it is the whole file: a short or oversized
+// entry (a partial saved under the final key, or a stale file) is dropped so
+// the loader is never handed a truncated buffer.
 async function cacheGet(url) {
-  try { const c = await caches.open(CACHE_NAME); const hit = await c.match(cacheURL(url)); return hit ? await hit.arrayBuffer() : null; }
-  catch (e) { return null; }
+  try {
+    const c = await caches.open(CACHE_NAME); const hit = await c.match(cacheURL(url));
+    if (!hit) return null;
+    const buf = await hit.arrayBuffer();
+    const known = fileSize(url);
+    if (!buf.byteLength || (known && buf.byteLength !== known)) { try { await c.delete(cacheURL(url)); } catch (e) {} return null; }
+    return buf;
+  } catch (e) { return null; }
 }
+async function cacheDel(url) { try { const c = await caches.open(CACHE_NAME); await c.delete(cacheURL(url)); } catch (e) {} }
 async function cachePut(url, buf) {
-  try { const c = await caches.open(CACHE_NAME); await c.put(cacheURL(url), new Response(buf, { headers: { 'content-type': 'application/octet-stream' } })); }
+  try { const c = await caches.open(CACHE_NAME); await c.put(cacheURL(url), new Response(buf, { headers: { 'content-type': 'application/octet-stream', 'x-ih-size': String(buf.byteLength) } })); }
   catch (e) {}
 }
 async function cachedKeys(keys) {
   const out = new Set();
   try {
     const c = await caches.open(CACHE_NAME);
-    for (const k of keys) if (await c.match(cacheURL(DEFS[k].url))) out.add(k);
+    for (const k of keys) {
+      const url = DEFS[k].url;
+      const hit = await c.match(cacheURL(url));
+      if (!hit) continue;
+      const known = fileSize(url);
+      let size = +hit.headers.get('x-ih-size') || 0;
+      if (!size) { try { size = (await hit.arrayBuffer()).byteLength; } catch (e) { size = 0; } }
+      if (!size || (known && size !== known)) { try { await c.delete(cacheURL(url)); } catch (e) {} continue; }
+      out.add(k);
+    }
   } catch (e) {}
   return out;
 }
@@ -284,9 +304,10 @@ async function partPut(url, chunks, got, total, etag, lastMod) {
 async function partDel(url) { try { const c = await caches.open(CACHE_NAME); await c.delete(partURL(url)); } catch (e) {} }
 async function dlBytes(url, onprog, signal) {
   signal?.throwIfAborted();
+  await entryWait(manifest(), signal, signal ? 10000 : 0, 'Reading asset list');
   const hit = await entryWait(cacheGet(url), signal, signal ? 30000 : 0, 'Reading saved asset');
   if (hit) { if (onprog) onprog(hit.byteLength, hit.byteLength); return hit; }
-  const known = (MANIFEST && MANIFEST.files[url]) || 0;
+  const known = fileSize(url);
   const saved = known > 262144 ? await entryWait(partGet(url), signal, signal ? 30000 : 0, 'Reading saved progress') : null;
   const usable = saved && saved.total === known && saved.buf.byteLength > 0 && saved.buf.byteLength < known;
   if (saved && !usable) void partDel(url);
@@ -348,9 +369,15 @@ async function dlBytes(url, onprog, signal) {
         chunks.push(value); got += value.byteLength;
         if (onprog) onprog(got, total);
       }
-      if (exactTotal && got !== exactTotal) throw new Error('Incomplete download ' + url);
+      // A stream can close cleanly after a dropped connection. The decoded byte
+      // count has to match the response's own declared length or the file size
+      // from the manifest; a short body is a failed attempt, never saved under
+      // the final key as a finished download.
+      const expectLen = exactTotal || known;
       const all = base ? [...base, ...chunks] : chunks;
-      const buf = new Uint8Array(got); let off = 0;
+      let len = 0; for (const c of all) len += c.byteLength;
+      if (!len || (expectLen && len !== expectLen)) throw new Error('Incomplete download ' + url + ' (' + len + '/' + (expectLen || '?') + ')');
+      const buf = new Uint8Array(len); let off = 0;
       for (const c of all) { buf.set(c, off); off += c.byteLength; }
       cachePut(url, buf.slice(0));
       partDel(url);
@@ -361,7 +388,7 @@ async function dlBytes(url, onprog, signal) {
       lastErr = e;
       if (!canResume || (hadRange && !chunks.length)) resetPartial();
       else {
-        if (chunks.length) base = base ? [...base, ...chunks] : chunks;
+        if (chunks.length) { base = base ? [...base, ...chunks] : chunks; got = 0; for (const c of base) got += c.byteLength; }
         if (got > 65536 && known && base) {
           // Resume this attempt from memory even if browser storage stops responding.
           // Keeping a partial between visits is optional, not a gate on the retry.
