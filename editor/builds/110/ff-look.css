@@ -1,0 +1,101 @@
+/* Build 109 — Free Fire look theme entry (narrow portrait + short landscape lobby fixes).
+   The Build 100 theme rules live unchanged in ff-look-core.css (a byte copy of
+   editor/builds/100/ff-look.css); this file imports them and adds the Build 107
+   portrait lobby spacing plus the Build 109 short-landscape spacing: the right
+   rail buttons (TOP / FRIENDS / CHAT) are tightened and the launch box is made
+   shorter so the CHAT button never sits under the CASUAL / LAST HOWL mode card.
+   Restyle only: no layout ids or game code paths change. Every label stays
+   English. */
+
+@import url("./ff-look-core.css");
+
+@media (max-width: 600px) {
+  /* brand keeps the top row; the profile card drops to its own line below it */
+  .lgo {
+    font-size: 19px;
+    letter-spacing: 3px;
+    padding: 6px 12px 7px;
+  }
+  .prof {
+    top: calc(max(10px, env(safe-area-inset-top)) + 58px);
+    right: 12px;
+    padding: 5px 9px;
+    gap: 8px;
+  }
+  .prof .avatar { width: 30px; height: 30px; }
+
+  /* bottom stack: mode card + START sit between the gear button and the right edge */
+  .launchbox {
+    left: 74px;
+    right: 12px;
+    width: auto;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    gap: 8px;
+  }
+  #modecard { padding: 7px 10px; gap: 9px; }
+  #modecard img { width: 56px; height: 38px; }
+  #modecard small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #playbtn { padding: 13px 0; letter-spacing: 5px; }
+  #buildtag { margin-top: 0; letter-spacing: 1.5px; }
+
+  /* character name line sits above the launch box, left aligned */
+  .opname {
+    left: 16px;
+    right: auto;
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 144px);
+    transform: none;
+    text-align: left;
+  }
+  .opname b { font-size: 20px; letter-spacing: 4px; }
+  .opname small { letter-spacing: 2px; }
+}
+
+/* Build 109 — short landscape phones (800x360, 844x390, 700x360 and small
+   phones sideways). The right rail is anchored right under the compacted
+   profile chip and its buttons are shorter; the launch box below it is
+   shortened so its top edge always clears the bottom of the CHAT button. */
+@media (max-height: 520px) {
+  /* profile chip back on the top row so the right rail has room under it */
+  .prof {
+    top: max(8px, env(safe-area-inset-top));
+    right: 12px;
+    padding: 4px 8px;
+    gap: 7px;
+  }
+  .prof .avatar { width: 26px; height: 26px; }
+
+  .sidecol.right {
+    top: calc(max(8px, env(safe-area-inset-top)) + 50px);
+    gap: 6px;
+  }
+  .sidecol.right .lbtn {
+    min-width: 108px;
+    padding: 5px 12px 5px 10px;
+    gap: 8px;
+    font-size: 10px;
+    letter-spacing: 1.2px;
+  }
+  .sidecol.right .lbtn .ic { width: 22px; height: 22px; }
+  .sidecol.right .lbtn .ic svg { width: 14px; height: 14px; }
+
+  .launchbox { gap: 6px; }
+  #modecard { padding: 6px 10px; gap: 9px; }
+  #modecard img { width: 46px; height: 32px; }
+  #modecard b { font-size: 9px; letter-spacing: 2px; }
+  #modecard small { font-size: 12px; }
+  #playbtn { padding: 11px 0; font-size: clamp(16px, 2.3vw, 22px); letter-spacing: 5px; }
+  #buildtag { margin-top: 2px; letter-spacing: 1.5px; }
+  .opname { display: none; }
+}
+
+/* Extra-short landscape (e.g. 320px tall): trim a little more so the rail
+   still ends above the mode card. */
+@media (max-height: 340px) {
+  .sidecol.right { gap: 4px; }
+  .sidecol.right .lbtn { padding: 3px 10px 3px 8px; }
+  .sidecol.right .lbtn .ic { width: 20px; height: 20px; }
+  .launchbox { gap: 4px; }
+  #modecard { padding: 4px 9px; }
+  #modecard img { width: 40px; height: 28px; }
+  #playbtn { padding: 8px 0; font-size: 16px; }
+}
