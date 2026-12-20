@@ -56,3 +56,9 @@ Ironhowl's shared work log for Instinct and Pally. Use it to avoid two people ed
 | Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-20 | Pally | OPEN | `editor/builds/107/`, `editor/build-107.html` | Build 100 screenshot fixes for the narrow-portrait lobby: the profile card cut the IRONHOWL brand to "IRONHO", the yellow START button covered GOLD / DEFAULT CHARACTER, and the build tag sat on the character line. New `editor/builds/107/ff-look.css` imports the unchanged Build 100 theme from `editor/builds/107/ff-look-core.css` (byte copy of `editor/builds/100/ff-look.css`) and adds the Build 107 lobby spacing; `editor/builds/107/freefire-look.js` is Build 100's file with `FF_BUILD = 107`; every other snapshot file is a byte copy of `editor/builds/100/`. All text English. No edits to `editor/builds/100`, `89`, `95`, `96`, `97` or `editor/index.html`. | Branch `pally/art-107`; merged to main. |
+
+### Local-only Garage team knock-down motion
+
+| Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-20 | Instinct | OPEN | Local copy only: `editor/garage-team-down-local.html`, `editor/garage-team-down-local/main.js` | Try Build 102's existing fall, downed crawl and get-up on Gold under Garage offline 2v2 rules in the same flat center patch. Keep the 20-second bleed, 3-second revive, teammate radius, interruption rules, bot logic and other modes unchanged. Check blocked inputs, fall, idle, crawl, interrupted revive, completed revive and bleed-out. | Opt-in local check based on Build 102. No numbered preview, merge or promotion. |
