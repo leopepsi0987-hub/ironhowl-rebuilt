@@ -1,0 +1,46 @@
+name: skins-shots
+on:
+  push:
+    branches: [pally/skins-proof]
+    paths: ['.shoot110/**']
+permissions:
+  contents: write
+jobs:
+  shoot:
+    if: github.repository == 'leopepsi0987-hub/ironhowl-rebuilt'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Wait for Build 110 on Pages
+        run: |
+          set -euo pipefail
+          ok=0
+          for i in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' https://leopepsi0987-hub.github.io/ironhowl-rebuilt/editor/build-110.html || true)
+            jcode=$(curl -s -o /dev/null -w '%{http_code}' https://leopepsi0987-hub.github.io/ironhowl-rebuilt/editor/builds/110/skins/s01_scrapwolf_shirt.jpg || true)
+            echo "try $i html=$code jpg=$jcode"
+            if [ "$code" = "200" ] && [ "$jcode" = "200" ]; then ok=1; break; fi
+            sleep 10
+          done
+          if [ "$ok" != "1" ]; then echo "Build 110 not served yet"; exit 1; fi
+          curl -fsS https://leopepsi0987-hub.github.io/ironhowl-rebuilt/editor/build-110.html | grep -c 'skins-wire.js'
+      - name: Install Playwright
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i playwright@1.49.1 --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Shoot
+        run: node .shoot110/shoot.mjs
+      - name: Commit shots
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add shots
+          git commit -m "Build 110 screenshots" || true
+          git push
