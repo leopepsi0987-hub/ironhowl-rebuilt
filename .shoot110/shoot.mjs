@@ -43,9 +43,21 @@ const closeSheet = () => page.evaluate(() => { const s = document.getElementById
 const clickCard = (label) => page.evaluate((l) => { const cards = [...document.querySelectorAll('#sheetbox .cards .card')]; const c = cards.find((x) => (x.textContent || '').toUpperCase().includes(l)); if (!c) return false; c.click(); return true; }, label);
 const dbg = () => page.evaluate(() => (window.__DBG ? window.__DBG.info() : null));
 
+let up = false;
+for (let attempt = 1; attempt <= 4 && !up; attempt++) {
+  try {
+    await page.goto(BASE, { waitUntil: 'domcontentloaded', timeout: 180000 });
+    await page.waitForFunction(() => { const m = document.getElementById('menu'); return m && getComputedStyle(m).display !== 'none'; }, null, { timeout: 90000 });
+    up = true;
+    logs.push('menu up on attempt ' + attempt);
+  } catch (e) {
+    logs.push('attempt ' + attempt + ' failed: ' + String((e && e.message) || e).slice(0, 120));
+    await page.waitForTimeout(15000);
+  }
+}
+
 try {
-  await page.goto(BASE, { waitUntil: 'domcontentloaded', timeout: 180000 });
-  await page.waitForFunction(() => { const m = document.getElementById('menu'); return m && getComputedStyle(m).display !== 'none'; }, null, { timeout: 240000 });
+  if (!up) throw new Error('page never came up');
   await page.waitForFunction(() => window.__IH_SKINS_READY === true, null, { timeout: 90000 }).catch(() => logs.push('skins-ready wait timed out'));
   await page.waitForTimeout(6000);
   logs.push('lobby s01: ' + JSON.stringify(await dbg()));
