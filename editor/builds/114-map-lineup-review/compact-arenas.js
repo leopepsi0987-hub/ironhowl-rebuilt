@@ -226,7 +226,28 @@ export function composeCompact(id){
       cylinder('stone',s*14.5,s*5.6,0,1.35,1.75,1.11,12);
       crystal(s*14.5,s*5.6,1.34,.68,.78,s*.22);
     }
-    // A center drum splits sightlines; openings on both sides still connect.
+    // Stagger full-height exhibit walls around the open sculpture court.
+    // Break the long floor lanes at head height without fencing off the ring.
+    for(const side of [-1,1])for(const [u,v,a,h] of [[6.25,4.75,.20,2.72],[7.30,-5.35,-.22,2.92]]){
+      const x=side*u,z=side*v,cs=Math.cos(a),sn=Math.sin(a),len=4.95;
+      const plate=(tag,xx,zz,w,t,d,y,hit=false)=>box(tag,x+cs*xx+sn*zz,z-sn*xx+cs*zz,w,t,d,y,a,hit);
+      plate('stone',0,0,.91,h,len,0,true);
+      plate('aged',0,0,1.05,.17,len+.09,.015);
+      plate('ivory',0,0,1.06,.18,len+.10,h-.045);
+      for(const face of [-1,1]){
+        plate('ivory',face*.466,0,.05,h-.61,len-.56,.32);
+        for(const k of [-1,1]){
+          plate('bronze',face*.498,k*(len*.5-.33),.054,h-.53,.063,.29);
+          plate('bronze',face*.499,0,.05,.061,len-.60,k>0?h-.24:.28);
+          plate('aged',face*.48,k*(len*.5-.09),.15,h-.24,.16,.16);
+        }
+        plate('violet',face*.501,0,.04,h-1.02,1.19,.49);
+        for(let q=-2;q<=2;q++)plate('metal',face*.529,q*.192,.035,h-1.20,.029,.58);
+        plate('bronze',face*.534,0,.054,.050,1.32,h*.53);
+      }
+      shadow(x,z,2.15,len+1.0,.056,a);
+    }
+    // The center drum and its surrounding openings still connect the floor lanes.
     cylinder('blue',0,0,0,3.07,3.68,1.03,22);
     cylinder('stone',0,0,1.03,2.33,2.82,1.77,18);
     ring('metal',0,0,2.72,2.35,.12,.15,24);
