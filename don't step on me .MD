@@ -39,3 +39,9 @@ Ironhowl's shared work log for Instinct and Pally. Use it to avoid two people ed
 | Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-20 | Instinct | OPEN | Local copy only: `editor/vehicle-audio-local.html`, `editor/vehicle-audio-local/main.js`, `editor/vehicle-audio-local/assets.js`, `editor/vehicle-audio-local/vehicle-audio.js`, `editor/vehicle-audio-local/engine-idle.mp3`, `editor/vehicle-audio-local/ENGINE-AUDIO-CREDITS.md` | Check a small licensed engine loop for the player's active car with speed response, existing sound volume and clean stop. No change to asset download/retry code, steering, art, or shared audio assets. | Local QA. No numbered build, live promotion, or edits to existing reviews. |
+
+### Build 103 review only: New Island driver engine audio
+
+| Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-20 | Instinct | OPEN | `editor/build-103.html`, `editor/builds/103-new-island-engine-audio-review/` | Package the isolated driver engine loop, including its source and CC0 license, from the tested Build 89 prototype. No equipment, firing, steering, download policy or live launcher changes. | `instinct/new-island-engine-audio-preview-103` for independent review only. No merge or promotion. |
