@@ -1,12 +1,8 @@
-warning: [dl] retry 1/3 models/operative-gold-v1.glb Incomplete download models/operative-gold-v1.glb
-warning: [dl] retry 1/3 models/operative-anims.glb Incomplete download models/operative-anims.glb
-warning: [dl] retry 1/3 models/operative-unarmed-extra.glb Incomplete download models/operative-unarmed-extra.glb
-warning: [dl] retry 1/3 models/pets/carrot.glb Incomplete download models/pets/carrot.glb
-lobby: {"ready":true,"title":"Ironhowl — Build 110 · Outfit Skins","buildtag":"Build 110","cards":0,"imgs":[],"wallet":{"skin":[],"op":[],"dance":[],"pet":[],"car":[],"outfit":["s01"]},"sel":{"outfit":"s01"}}
+lobby s01: {"scene":false,"lc":false,"tracked":0,"clothed":null,"tex":[],"maps":[]}
 outfits tab click: true
-shop outfits: {"ready":true,"title":"Ironhowl — Build 110 · Outfit Skins","buildtag":"Build 110","cards":49,"imgs":[1024,128,1024,128,1024,128],"wallet":{"skin":[],"op":[],"dance":[],"pet":[],"car":[],"outfit":["s01"]},"sel":{"outfit":"s01"}}
-after buy s14: {"ready":true,"title":"Ironhowl — Build 110 · Outfit Skins","buildtag":"Build 110","cards":48,"imgs":[1024,128,1024,128,1024,128],"wallet":{"skin":[],"op":[],"dance":[],"pet":[],"car":[],"outfit":["s01","s03"]},"sel":{"outfit":"s01"}}
-backpack outfits tab click: true
-backpack outfits: {"ready":true,"title":"Ironhowl — Build 110 · Outfit Skins","buildtag":"Build 110","cards":2,"imgs":[1024,1024],"wallet":{"skin":[],"op":[],"dance":[],"pet":[],"car":[],"outfit":["s01","s03"]},"sel":{"outfit":"s01"}}
-lobby s14: {"ready":true,"title":"Ironhowl — Build 110 · Outfit Skins","buildtag":"Build 110","cards":2,"imgs":[1024,1024],"wallet":{"skin":[],"op":[],"dance":[],"pet":[],"car":[],"outfit":["s01","s03"]},"sel":{"outfit":"s03","op":"gold","wep":"ak47","pet":"carrot","pack":"pack_std","skin":null,"skins":{},"mode":"ironclash"}}
-lobby s01 again: {"ready":true,"title":"Ironhowl — Build 110 · Outfit Skins","buildtag":"Build 110","cards":2,"imgs":[1024,1024],"wallet":{"skin":[],"op":[],"dance":[],"pet":[],"car":[],"outfit":["s01","s03"]},"sel":{"outfit":"s01","op":"gold","wep":"ak47","pet":"carrot","pack":"pack_std","skin":null,"skins":{},"mode":"ironclash"}}
+cards: 49
+buy s03: true
+equip s03: true
+lobby s03: {"scene":false,"lc":false,"tracked":0,"clothed":null,"tex":[],"maps":[]}
+equip s01: true
+lobby s01 again: {"scene":false,"lc":false,"tracked":0,"clothed":null,"tex":[],"maps":[]}
