@@ -36,7 +36,7 @@ Ironhowl's shared work log for Instinct and Pally. Use it to avoid two people ed
 
 ### Local-only New Island vehicle tests
 
-| Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
+| Date (Algiers) | Owner | State | Files or paths | Why and what changed | Branch / handoff |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-20 | Instinct | CLOSED | Local copy only: `editor/car-steering-local/br-vehicles.js` | Smaller fallback steering turns did not materially improve the tested terrain stop. | Retained for reference only. No changes to existing builds or colliders. |
-| 2026-12-20 | Instinct | OPEN | Local copy only: `editor/car-camera-local.html`, `editor/car-camera-local/main.js` | Restore horizontal look input while driving without affecting steering, collision, entry/exit, or existing pitch controls. | Local QA only. No numbered build, asset, art, download or live changes. |
+| 2026-12-20 | Instinct | CLOSED | Local copy only: `editor/car-camera-local.html`, `editor/car-camera-local/main.js` | Verified horizontal touch look while driving, unchanged vehicle movement and pitch, existing camera wall clamp, and cleanup on exit. | Local New Island patch retained for review. No numbered build, asset, art, download or live changes. |
