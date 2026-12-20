@@ -34,8 +34,9 @@ Ironhowl's shared work log for Instinct and Pally. Use it to avoid two people ed
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-20 | Instinct | CLOSED | Local copy only: `editor/downed-crawl-local.html`, `editor/downed-crawl-local/main.js`, `editor/downed-crawl-local/stock-motion.js` | Verified a slow injured crawl, separate from ordinary prone, through knockdown, held position during the same 3-second revive, and get-up. Flat solo Garage only. | Local patch and test evidence retained. No numbered build, game PR, or live promotion for downed crawl. |
 
-### Local-only New Island car steering
+### Local-only New Island vehicle tests
 
 | Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
 | --- | --- | --- | --- | --- | --- |
-| 2026-12-20 | Instinct | OPEN | Local copy only: `editor/car-steering-local/br-vehicles.js` | Check whether a moving car can keep a smaller steering arc when the requested arc loses wheel support, without relaxing the existing terrain and obstacle checks. | Local A/B only. No mesh, collider, preview, download, art or live changes. |
+| 2026-12-20 | Instinct | CLOSED | Local copy only: `editor/car-steering-local/br-vehicles.js` | Smaller fallback steering turns did not materially improve the tested terrain stop. | Retained for reference only. No changes to existing builds or colliders. |
+| 2026-12-20 | Instinct | OPEN | Local copy only: `editor/car-camera-local.html`, `editor/car-camera-local/main.js` | Restore horizontal look input while driving without affecting steering, collision, entry/exit, or existing pitch controls. | Local QA only. No numbered build, asset, art, download or live changes. |
