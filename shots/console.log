@@ -1,3 +1,10 @@
 skins-wire served has fix: true
-error: Failed to load resource: the server responded with a status of 503 ()
-FAILED: page.waitForFunction: Timeout 240000ms exceeded.
+menu up on attempt 1
+lobby s01: {"scene":true,"lc":true,"tracked":1,"clothed":"s01","tex":["s01_scrapwolf_shirt.jpg:ok","s01_scrapwolf_jeans.jpg:ok","shoes_boots_brown.jpg:ok"],"maps":["IronHowl_Body_Mat=none","IronHowl_Shoes_Mat=shoes_boots_brown.jpg","IronHowl_Jeans_Mat=s01_scrapwolf_jeans.jpg","IronHowl_Shirt_Mat=s01_scrapwolf_shirt.jpg","IronHowl_Hair_Mat=none","IronHowl_Hair_Mat=none"]}
+outfits tab click: true
+cards: 49
+buy s03: true
+equip s03: true
+lobby s03: {"scene":true,"lc":true,"tracked":1,"clothed":"s03","tex":["s01_scrapwolf_shirt.jpg:ok","s01_scrapwolf_jeans.jpg:ok","shoes_boots_brown.jpg:ok","s03_desert_fang_shirt.jpg:ok","s03_desert_fang_jeans.jpg:ok","shoes_boots_tan.jpg:ok"],"maps":["IronHowl_Body_Mat=none","IronHowl_Shoes_Mat=shoes_boots_tan.jpg","IronHowl_Jeans_Mat=s03_desert_fang_jeans.jpg","IronHowl_Shirt_Mat=s03_desert_fang_shirt.jpg","IronHowl_Hair_Mat=none","IronHowl_Hair_Mat=none"]}
+equip s01: true
+lobby s01 again: {"scene":true,"lc":true,"tracked":1,"clothed":"s01","tex":["s01_scrapwolf_shirt.jpg:ok","s01_scrapwolf_jeans.jpg:ok","shoes_boots_brown.jpg:ok","s03_desert_fang_shirt.jpg:ok","s03_desert_fang_jeans.jpg:ok","shoes_boots_tan.jpg:ok"],"maps":["IronHowl_Body_Mat=none","IronHowl_Shoes_Mat=shoes_boots_brown.jpg","IronHowl_Jeans_Mat=s01_scrapwolf_jeans.jpg","IronHowl_Shirt_Mat=s01_scrapwolf_shirt.jpg","IronHowl_Hair_Mat=none","IronHowl_Hair_Mat=none"]}
