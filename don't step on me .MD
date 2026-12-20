@@ -39,3 +39,9 @@ Ironhowl's shared work log for Instinct and Pally. Use it to avoid two people ed
 | Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-20 | Instinct | CLOSED | `editor/build-102.html`, `editor/builds/102-garage-downed-crawl-review/` | Package the locally checked, stock-only injured crawl for flat solo Garage. Verify old motions still work and the existing three-second revive still holds position and returns control. | Independent review: [PR #15](https://github.com/leopepsi0987-hub/ironhowl-rebuilt/pull/15). Build 98, other previews, and the live launcher stay unchanged. |
+
+### Local-only stationary prone rifle reload motion
+
+| Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-20 | Instinct | OPEN | Local copy only: `editor/prone-reload-local.html`, `editor/prone-reload-local/main.js` | Compare the shipped prone reload clip to the stock standing animation that plays while the player collider is prone. Keep ammo, timing, controls, sounds, firing, moving poses, and all shipped assets untouched. First validation on the stationary AK in solo Garage. | Local test against Build 89. No numbered preview, merge or promotion. |
