@@ -33,3 +33,15 @@ Ironhowl's shared work log for Instinct and Pally. Use it to avoid two people ed
 | Date (Algiers) | Owner | State | Files or paths | Why and what changed | Branch / handoff |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-20 | Instinct | CLOSED | Local copy only: `editor/downed-crawl-local.html`, `editor/downed-crawl-local/main.js`, `editor/downed-crawl-local/stock-motion.js` | Verified a slow injured crawl, separate from ordinary prone, through knockdown, held position during the same 3-second revive, and get-up. Flat solo Garage only. | Local patch and test evidence retained. No numbered build, game PR, or live promotion for downed crawl. |
+
+### Local-only Build 89 wall-corner collision
+
+| Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-20 | Instinct | CLOSED | Local copy only: `editor/wall-corner-local.html`, `editor/wall-corner-local/actors.js`, `editor/wall-corner-local/main.js`, `editor/wall-corner-local/world.js`, `editor/wall-corner-local/verdant-collision.js`, `editor/wall-corner-local/swept-radius.js` | Reproduce the stock Garage pillar/corner escape and compare a player-scoped collision correction with the old broader patch. Check open movement, doors, stairs, crouch/prone, and phone-relevant browser workload. No edits to collision models, Pally's branches, steering, firing, or the live launcher. | Local Garage and New Island checks complete. Phone performance and independent review are outstanding. No numbered review or live changes. |
+
+### Build 104 review only: player wall-corner collision
+
+| Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-20 | Instinct | OPEN | `editor/build-104.html`, `editor/builds/104-player-wall-corner-review/` | Package only the verified player wall-corner fix from the isolated Build 89 test. Preserve stock bots and existing collider assets. Include Garage repro, New Island movement measurements and the approximate legacy fallback caveat. No firing, controls, asset downloads, or live launcher edits. | `instinct/player-wall-corner-preview-104` for independent review only. No merge or promotion. |
