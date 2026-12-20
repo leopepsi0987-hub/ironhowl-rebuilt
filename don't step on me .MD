@@ -91,4 +91,4 @@ Ironhowl's shared work log for Instinct and Pally. Use it to avoid two people ed
 
 | Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
 | --- | --- | --- | --- | --- | --- |
-| 2026-12-20 | Instinct | OPEN | `editor/builds/114-map-lineup-review/compact-arenas.js` only | Bed the large cyan crystal by Moonwell's protected spawn into a visible rock footing and contact shadow. Check the same player-height view and unchanged collision. No other map art, layouts, assets or live changes. | [PR #40](https://github.com/leopepsi0987-hub/ironhowl-rebuilt/pull/40) held in draft during the visual correction. |
+| 2026-12-20 | Instinct | OPEN | Build 114 `compact-arenas.js` and `compact-arena-art.js` | Bed every Moonwell crystal cluster into floor rock or existing ledges, and replace the flat blue material with a textured mineral finish. Check the same player-height view and unchanged collision. No other map art, layouts, assets or live changes. | [PR #40](https://github.com/leopepsi0987-hub/ironhowl-rebuilt/pull/40) held in draft during the visual correction. |
