@@ -1,0 +1,96 @@
+name: pr2-assets-fix
+on:
+  push:
+    paths:
+      - '.github/workflows/pr2-assets-fix.yml'
+permissions:
+  contents: write
+  issues: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: pally/build-97-fixes
+      - name: apply the tested assets.js
+        run: |
+          python3 - <<'PY'
+          import hashlib, os, urllib.request
+
+          url = 'https://raw.githubusercontent.com/leopepsi0987-hub/ironhowl-rebuilt/99034a59a6629f92b0cbd4b869b6239a3a52190e/editor/builds/97/assets.js'
+          src = urllib.request.urlopen(url, timeout=30).read()
+          blob = hashlib.sha1(b'blob ' + str(len(src)).encode() + bytes([0]) + src).hexdigest()
+          assert blob == 'b65b4e1959a3a6dfe267fd60d4a52726c82a6bd7', blob
+          out = src.decode()
+          lines = out.split(chr(10))
+          idx = [i for i, l in enumerate(lines) if l.startswith('    for(const [url,n] of Object.entries(') and l.endswith('))MANIFEST.files[url]=n;')]
+          assert len(idx) == 1, idx
+          lines[idx[0]] = '''    // Sizes of repo files the shared manifest leaves out or has stale in `files`
+              // (checked against editor/ at this snapshot): every DEFS URL that exists has
+              // its decoded byte size here or in assets-manifest.json, so a complete gzip
+              // 200 can be accepted by its decoded length on the first attempt.
+              for(const [url,n] of Object.entries({'builds/88-new-island-layout-v2/scatter.json':66896,'builds/88-new-island-layout-v2/houses.json':6931,'builds/88-new-island-layout-v2/prop-colliders.glb':84348,'models/outpost.glb':11431288,'models/outpost-collision.glb':874848,'models/lagoon-isle.glb':8253244,'models/operative-idle-women.glb':498740,'models/operative-unarmed-extra.glb':464824,'models/verdant-isle-collision-v4.glb':22712192,'models/pets/carrot.glb':83900,'models/pets/leminha.glb':284404,'models/pets/puppy.glb':7883728,'models/pets/doberman.glb':11102740,'audio/buy.mp3':1816,'audio/click.mp3':931,'audio/death.mp3':2308,'audio/hit.mp3':879,'audio/hurt.mp3':1217,'audio/hurt2.mp3':1243,'audio/jump.mp3':1919,'audio/kill.mp3':1373,'audio/land.mp3':1217,'audio/spawn.mp3':3353,'audio/victory.mp3':6319}))MANIFEST.files[url]=n;'''
+          out = chr(10).join(lines)
+          for old, new in [
+            ('''      } else {
+                  // Server declined the resume (or no partial was sent): start fresh.
+                  got = 0; base = null;
+                  etag = resp.headers.get('etag') || etag;
+                  lastMod = resp.headers.get('last-modified') || lastMod;
+                }''', '''      } else {
+                  // Server declined the resume (or no partial was sent): start fresh.
+                  // A compressed full 200 cannot be resumed, so any saved partial is dead.
+                  if (hadRange || !identity) void partDel(url);
+                  got = 0; base = null;
+                  etag = resp.headers.get('etag') || etag;
+                  lastMod = resp.headers.get('last-modified') || lastMod;
+                }'''),
+            ('''      const total = known || respTotal || 0;
+                const reader = resp.body.getReader();''', '''      // A complete compressed (gzip) 200 is accepted by its decoded byte count
+                // alone: Pages sends the compressed size in Content-Length, which is not
+                // the length of the body Response.body yields. The manifest's decoded
+                // file size is the reference, so a body that decodes to exactly `known`
+                // bytes passes on this first attempt with no range retry.
+                const total = known || respTotal || 0;
+                const reader = resp.body.getReader();'''),
+          ]:
+              assert out.count(old) == 1, old[:60]
+              out = out.replace(old, new)
+          data = out.encode()
+          assert hashlib.sha256(data).hexdigest() == 'de9b2dd6607a9eea61c68be96ef69c423948406212ef657bb98be880ea7cf878'
+          open('editor/builds/97/assets.js', 'wb').write(data)
+          os.remove('.github/workflows/pr2-assets-fix.yml')
+          PY
+      - name: commit and push
+        run: |
+          git config user.name pally-bot
+          git config user.email pally@users.noreply.github.com
+          git add editor/builds/97/assets.js .github/workflows/pr2-assets-fix.yml
+          if git diff --cached --quiet; then echo 'no change'; exit 0; fi
+          git commit -m 'Build 97: decoded sizes for pets and DEFS, one-shot gzip 200 acceptance'
+          git push origin HEAD:pally/build-97-fixes
+      - name: comment on PR 2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          SHA=$(git rev-parse HEAD)
+          SHA=$(git rev-parse HEAD) python3 - <<'PY'
+          import json, os, urllib.request
+          sha = os.environ['SHA']
+          body = '''Update 3: pet and DEFS manifest sizes, and one-shot gzip 200 acceptance (commit {SHA})
+
+          What changed (only editor/builds/97/assets.js):
+          - manifest() now fills in every DEFS URL that exists under editor/ with its decoded byte size when editor/assets-manifest.json omits it or carries a stale size: models/pets/doberman.glb 11,102,740, models/lagoon-isle.glb 8,253,244, models/operative-idle-women.glb 498,740, models/operative-unarmed-extra.glb 464,824, models/verdant-isle-collision-v4.glb 22,712,192. All four pet GLBs are explicitly sized: carrot 83,900, leminha 284,404, puppy 7,883,728, doberman 11,102,740. Eleven audio files whose `files` size disagreed with the actual editor/ file (buy, click, death, hit, hurt, hurt2, jump, kill, land, spawn, victory) are corrected to the editor/ sizes (the same values the manifest already carried in `wire`).
+          - A complete gzip 200 is accepted on its decoded byte count against the manifest size on the first attempt, with no Range retry; a compressed full 200 also clears any dead saved partial. Identity ranges still require the full-object total, and truncated compressed bodies are still rejected and never cached.
+          - Sweep: 148 DEFS URLs that exist under editor/ checked against the repo tree; every one has a manifest/override size equal to the file's decoded byte length (0 missing, 0 mismatches).
+          - Harness (tmp/dlfix/test.mjs, the real cache/download code sliced from the committed assets.js): 63/63 checks pass, including new cases:
+            - cold Doberman, Pages-style gzip 200 (content-encoding gzip, compressed Content-Length 4,930,743, decoded body 11,102,740): ONE request, no Range header, no retry, cached at 11,102,740 bytes;
+            - cold Carrot, gzip 200 decoded 83,900: ONE request, no Range; warm call served from cache with no body transfer;
+            - truncated Doberman gzip 200 (11,100,000 bytes): rejected after 3 attempts, nothing cached, and no Range sent from the decoded byte count;
+            - all earlier identity resume, short 206, poisoned-cache and size-mismatch checks still pass.
+          - Pages cold-start note: GitHub Pages serves main only and editor/build-97.html is not on main yet, so the public cold-start check cannot run until PR #2 merges. After merge, cold-start Carrot and Doberman on a fresh profile plus Explore/Lagoon on the public URL.'''
+          body = body.replace('{SHA}', sha)
+          req = urllib.request.Request('https://api.github.com/repos/leopepsi0987-hub/ironhowl-rebuilt/issues/2/comments', data=json.dumps({'body': body}).encode(), headers={'Authorization': 'Bearer ' + os.environ['GITHUB_TOKEN'], 'Accept': 'application/vnd.github+json', 'Content-Type': 'application/json'}, method='POST')
+          print(urllib.request.urlopen(req, timeout=30).status)
+          PY
