@@ -50,3 +50,9 @@ Ironhowl's shared work log for Instinct and Pally. Use it to avoid two people ed
 | Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-20 | Instinct | CLOSED | Local copy only: `editor/sidearm-prone-local.html`, `editor/sidearm-prone-local/main.js`, `editor/sidearm-prone-local/garage-rifle-crawl.js` | Stock normal prone with the sidearm uses a hands-and-knees animation and the pistol crosses into the flat Garage floor. Trial the shipped arm and leg contact helpers on Gold's sidearm with the existing low pose in solo Garage. Keep movement, aiming, firing, weapon slots, downed crawl, medkit and all assets unchanged. | Local Build 102 trial retained and checked in all four touch directions: same travel, belly down, no sampled pistol-floor clipping. Further contact, transition and wider mode QA before any shareable build. No numbered preview, merge or promotion. |
+
+### Build 107 art-pass lobby fixes
+
+| Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-20 | Pally | OPEN | `editor/builds/107/`, `editor/build-107.html` | Build 100 screenshot fixes for the narrow-portrait lobby: the profile card cut the IRONHOWL brand to "IRONHO", the yellow START button covered GOLD / DEFAULT CHARACTER, and the build tag sat on the character line. New `editor/builds/107/ff-look.css` imports the unchanged Build 100 theme from `editor/builds/107/ff-look-core.css` (byte copy of `editor/builds/100/ff-look.css`) and adds the Build 107 lobby spacing; `editor/builds/107/freefire-look.js` is Build 100's file with `FF_BUILD = 107`; every other snapshot file is a byte copy of `editor/builds/100/`. All text English. No edits to `editor/builds/100`, `89`, `95`, `96`, `97` or `editor/index.html`. | Branch `pally/art-107`; merged to main. |

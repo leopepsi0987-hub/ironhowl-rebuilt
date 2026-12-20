@@ -1,0 +1,50 @@
+/* Build 107 — Free Fire look theme entry (narrow-screen lobby fixes).
+   The Build 100 theme rules live unchanged in ff-look-core.css (a byte copy of
+   editor/builds/100/ff-look.css); this file imports them and adds the Build 107
+   lobby spacing: the profile card gets its own space below the IRONHOWL brand,
+   and the GOLD / DEFAULT CHARACTER line sits above the mode card and START
+   button instead of under them. Restyle only: no layout ids or game code paths
+   change. Every label stays English. */
+
+@import url("./ff-look-core.css");
+
+@media (max-width: 600px) {
+  /* brand keeps the top row; the profile card drops to its own line below it */
+  .lgo {
+    font-size: 19px;
+    letter-spacing: 3px;
+    padding: 6px 12px 7px;
+  }
+  .prof {
+    top: calc(max(10px, env(safe-area-inset-top)) + 58px);
+    right: 12px;
+    padding: 5px 9px;
+    gap: 8px;
+  }
+  .prof .avatar { width: 30px; height: 30px; }
+
+  /* bottom stack: mode card + START sit between the gear button and the right edge */
+  .launchbox {
+    left: 74px;
+    right: 12px;
+    width: auto;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    gap: 8px;
+  }
+  #modecard { padding: 7px 10px; gap: 9px; }
+  #modecard img { width: 56px; height: 38px; }
+  #modecard small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #playbtn { padding: 13px 0; letter-spacing: 5px; }
+  #buildtag { margin-top: 0; letter-spacing: 1.5px; }
+
+  /* character name line sits above the launch box, left aligned */
+  .opname {
+    left: 16px;
+    right: auto;
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 144px);
+    transform: none;
+    text-align: left;
+  }
+  .opname b { font-size: 20px; letter-spacing: 4px; }
+  .opname small { letter-spacing: 2px; }
+}
