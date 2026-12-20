@@ -33,3 +33,9 @@ Ironhowl's shared work log for Instinct and Pally. Use it to avoid two people ed
 | Date (Algiers) | Owner | State | Files or paths | Why and what changed | Branch / handoff |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-20 | Instinct | CLOSED | Local copy only: `editor/downed-crawl-local.html`, `editor/downed-crawl-local/main.js`, `editor/downed-crawl-local/stock-motion.js` | Verified a slow injured crawl, separate from ordinary prone, through knockdown, held position during the same 3-second revive, and get-up. Flat solo Garage only. | Local patch and test evidence retained. No numbered build, game PR, or live promotion for downed crawl. |
+
+### Local-only Friend Island arrival check
+
+| Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-20 | Instinct | OPEN | Local copy only: `editor/friend-arrival-local.html`, `editor/friend-arrival-local/main.js`, `editor/friend-arrival-local/friend-arrival.js` | Check a dry arrival for the existing Friend Island Hang Out mode. The stock sampler produced offshore starts. Verify actual plaza ground and arrival clearance without touching maps, pets, assets, the launcher used on Pages, or Pally's lobby and download work. | Local Build 89 test only. No numbered preview or game PR. |
