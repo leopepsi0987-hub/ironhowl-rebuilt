@@ -39,3 +39,8 @@ Ironhowl's shared work log for Instinct and Pally. Use it to avoid two people ed
 | Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-20 | Instinct | CLOSED | `editor/build-102.html`, `editor/builds/102-garage-downed-crawl-review/` | Package the locally checked, stock-only injured crawl for flat solo Garage. Verify old motions still work and the existing three-second revive still holds position and returns control. | Independent review: [PR #15](https://github.com/leopepsi0987-hub/ironhowl-rebuilt/pull/15). Build 98, other previews, and the live launcher stay unchanged. |
+### Build 100 art pass
+
+| Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-20 | Pally | CLOSED | `editor/builds/100/`, `editor/build-100.html` | Free Fire look art pass from the five clips: restyle the lobby and mode picker, the shop (item detail pane + yellow BUY), a new Armoury screen (weapon list, stat bars panel, skin row, EQUIP), the HUD and the bottom-bar buttons. New `editor/builds/100/ff-look.css` and `editor/builds/100/freefire-look.js`; `editor/builds/100/main.js` and the other 50 snapshot files are byte copies of `editor/builds/89/` (no gameplay logic changes). All text English. No edits to `editor/builds/89`, `95`, `96`, `97` or `editor/index.html`. | Branch `pally/art-pass-100`; merged to main. |
