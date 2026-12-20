@@ -27,3 +27,9 @@ Ironhowl's shared work log for Instinct and Pally. Use it to avoid two people ed
 | Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-20 | Instinct | OPEN | `editor/build-99.html`, `editor/builds/99-visual-tracer-review/` | Move the visible third-person tracer start from the hidden camera gun to the rendered barrel. Verify it does not change aim, damage, cover or ammo, using existing weapons. Isolated review only, with no changes to existing builds. | Planned `instinct/visual-tracer-preview-99`; separate from the Build 98 animation review and Pally's Build 97. |
+
+### Local-only Breakers Point render profiling
+
+| Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-20 | Instinct | OPEN | Local copy only: `editor/breakers-render-local/br2-structure-clip.js` | Check whether fewer typed-array copy calls can save CPU time in the existing visible-index repack without changing geometry, order, collision or visual detail. | Local A/B only; no numbered build, asset, art, download or live changes. |
