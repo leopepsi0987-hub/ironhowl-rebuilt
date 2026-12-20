@@ -33,3 +33,9 @@ Ironhowl's shared work log for Instinct and Pally. Use it to avoid two people ed
 | Date (Algiers) | Owner | State | Files or paths | Why and what changed | Branch / handoff |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-20 | Instinct | CLOSED | Local copy only: `editor/downed-crawl-local.html`, `editor/downed-crawl-local/main.js`, `editor/downed-crawl-local/stock-motion.js` | Verified a slow injured crawl, separate from ordinary prone, through knockdown, held position during the same 3-second revive, and get-up. Flat solo Garage only. | Local patch and test evidence retained. No numbered build, game PR, or live promotion for downed crawl. |
+
+### Local-only player vehicle audio
+
+| Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-20 | Instinct | OPEN | Local copy only: `editor/vehicle-audio-local.html`, `editor/vehicle-audio-local/main.js`, `editor/vehicle-audio-local/assets.js`, `editor/vehicle-audio-local/vehicle-audio.js`, `editor/vehicle-audio-local/engine-idle.mp3`, `editor/vehicle-audio-local/ENGINE-AUDIO-CREDITS.md` | Check a small licensed engine loop for the player's active car with speed response, existing sound volume and clean stop. No change to asset download/retry code, steering, art, or shared audio assets. | Local QA. No numbered build, live promotion, or edits to existing reviews. |
