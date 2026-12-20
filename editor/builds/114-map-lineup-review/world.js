@@ -24,7 +24,7 @@ let castVerdantStatic = null;
 export const world = {
   scene: null, collision: null, walls: [],   // walls: {mesh, hp, ttl}
   bounds: null, center: new THREE.Vector3(),
-  spawns: { blue: [], red: [] },
+  spawns: { blue: [], red: [] }, openingHeading: null,
   carProps: [],
   zone: { cx: 0, cz: 0, r0: 30, r: 30, target: 30, dps: 0, phase: 0, timer: 0, active: false, mesh: null },
 };
@@ -211,11 +211,12 @@ export function buildWorld(mapId = 'garage', preparedBR = null) {
   world.zone.mesh.visible = false;
   scene.add(world.zone.mesh);
 
+  world.openingHeading=crossroads?.protectedStart?.heading??null;
   if (crossroads) {
     world.center.set(0,0,0);
     const squad=x=>[0,-4,4,8].map(z=>new THREE.Vector3(x,0,z));
     const spawnX=SQUAD_ARENAS[mapId].w/2-6;
-    world.spawns={blue:squad(-spawnX),red:squad(spawnX)};
+    world.spawns=crossroads.protectedStart?.spawns??{blue:squad(-spawnX),red:squad(spawnX)};
     world.zone.cx=world.zone.cz=0;world.zone.r0=Math.hypot(SQUAD_ARENAS[mapId].w,SQUAD_ARENAS[mapId].h)/2*0.92;
   } else if (mapId !== 'waiting') findSpawns(cfg);
   world.carProps = [];

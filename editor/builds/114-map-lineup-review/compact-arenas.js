@@ -317,6 +317,34 @@ export function composeCompact(id){
       }
     }
   }
+  // Sheltered starts: a tall solid screen separates each spawn lane from the
+  // center, with a way out around either end. Both rooms use 180° symmetry.
+  const startX=21.45;
+  for(const side of [-1,1]){
+    const x=side*17.55;
+    if(id==='echoGallery'){
+      box('ivory',x,0,1.45,2.73,9.10);
+      for(const a of [-1,1]){
+        detailBox('aged',x+a*.738,0,.04,.30,9.1,.04);
+        detailBox('bronze',x+a*.745,0,.047,.078,9.1,.36);
+        for(const z of [-3.05,0,3.05]){
+          detailBox('stone',x+a*.735,z,.052,1.68,2.62,.64);
+          detailBox('bronze',x+a*.763,z,.046,.06,2.48,2.30);
+          detailBox('ivory',x+a*.775,z,.082,1.75,.17,.61);
+        }
+      }
+      detailBox('stone',x,0,1.59,.19,9.18,2.69);
+    }else{
+      box('blue',x,0,1.52,2.84,9.10);
+      for(let i=0;i<7;i++){
+        const z=(i-3)*1.24*side;
+        cutRock(i%3?'stone':'blue',x+.52*side,z,.5+.10*Math.cos(i),2.96+.30*Math.sin(i*4),17+i);
+        cutRock(i%2?'blue':'stone',x-.48*side,z,.54+.1*Math.sin(i),2.88+.30*Math.cos(i*4),25+i);
+      }
+      crystal(x,side*2.9,2.96,.41,.50,side*.19);
+      crystal(x,-side*2.8,2.9,.30,.34,-side*.24);
+    }
+  }
   for(const side of [-1,1]){
     invisibleBox(0,side*(h/2+.7),w+3,10,1.4);
     invisibleBox(side*(w/2+.7),0,1.4,10,h+3);
@@ -330,5 +358,9 @@ export function composeCompact(id){
     if(tag==='ao')mesh.renderOrder=2;
     visual.add(mesh);for(const g of geos)g.dispose();
   }
-  return {visual,collision};
+  const lane=side=>[2.15,-2.15].map(z=>new THREE.Vector3(side*startX,0,side*z));
+  const protectedStart={spawns:{blue:lane(-1),red:lane(1)},
+    // Bot headings use +Z as forward; the player camera uses the inverse.
+    heading:{blue:0,red:Math.PI}};
+  return {visual,collision,protectedStart};
 }

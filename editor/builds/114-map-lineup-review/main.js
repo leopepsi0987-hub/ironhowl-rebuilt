@@ -194,6 +194,12 @@ function faceCenter(bot, f) {
   bot.yaw = Math.atan2(world.center.x - f.pos.x, world.center.z - f.pos.z);
   if (f.char) f.char.group.rotation.y = bot.yaw;
 }
+function faceOpening(bot, f) {
+  const heading=world.openingHeading?.[f.team];
+  if(heading===undefined){faceCenter(bot,f);return;}
+  bot.yaw=heading;
+  if(f.char)f.char.group.rotation.y=heading;
+}
 
 function isGarageDuo(){return world.mapId==='garage'&&G.sel.mode==='crossroads2v2';}
 function garagePeek(p){return isGarageDuo()&&G.sel.op===DEFAULT_OP&&p.weapon.id==='ak47';}
@@ -215,8 +221,10 @@ function spawnFighters(deployByAir = false) {
   const bs = spawns.blue;
   p.pos.copy(bs[0]);
   p.mover = new Mover(p.pos, new URLSearchParams(location.search).has('localColliderDebug'));
-  // camera forward is (-sin yaw, -cos yaw), so face the arena center this way
-  p.yaw = Math.atan2(-(world.center.x - p.pos.x), -(world.center.z - p.pos.z));
+  // The camera uses -Z forward, opposite the Bot/operative heading convention.
+  // Only the two authored covered starts override the default center heading.
+  const heading=world.openingHeading?.blue;
+  p.yaw = heading===undefined?Math.atan2(p.pos.x-world.center.x,p.pos.z-world.center.z):heading+Math.PI;
   // third-person body
   p.char = obtainCharacter(G.sel.op);
   world.scene.add(p.char.group);
@@ -264,7 +272,7 @@ function spawnFighters(deployByAir = false) {
   for (let i = 1; i < mode.blue; i++) {
     const mate = makeBotFighter(BOT_NAMES.blue[i - 1] || 'MATE', 'blue', OPERATIVES[Math.floor(Math.random() * OPERATIVES.length)].id, 'm4a1');
     mate.pos.copy(bs[Math.min(i, bs.length - 1)]);if(!world.cfg.arenaSet&&!isGarageDuo())mate.pos.x+=2;
-    const b = new Bot(mate); faceCenter(b, mate); G.fighters.push(mate); G.bots.push(b);
+    const b = new Bot(mate); faceOpening(b, mate); G.fighters.push(mate); G.bots.push(b);
   }
 
   const rs = spawns.red;
@@ -274,7 +282,7 @@ function spawnFighters(deployByAir = false) {
     const op = OPERATIVES[Math.floor(Math.random() * OPERATIVES.length)].id;
     const e = makeBotFighter(BOT_NAMES.red[i] || 'FOE' + i, 'red', op, enemyPool[Math.floor(Math.random() * enemyPool.length)]);
     e.pos.copy(rs[Math.min(i, rs.length - 1)]);if(!world.cfg.arenaSet&&!isGarageDuo())e.pos.x+=i*2-1;
-    const b = new Bot(e); faceCenter(b, e); G.fighters.push(e); G.bots.push(b);
+    const b = new Bot(e); faceOpening(b, e); G.fighters.push(e); G.bots.push(b);
   }
 }
 
