@@ -50,4 +50,4 @@ Ironhowl's shared work log for Instinct and Pally. Use it to avoid two people ed
 
 | Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
 | --- | --- | --- | --- | --- | --- |
-| 2026-12-20 | Instinct | OPEN | `editor/build-106.html`, `editor/builds/106-friend-island-companion-review/` | Package the isolated Friend Island companion test against Build 89. Reference already shipped pets only. No pet asset, lobby, picker, downloads, dry-arrival change from Build 105, or live launcher edits. | `instinct/friend-island-companion-preview-106` for independent review only. No merge or promotion. |
+| 2026-12-20 | Instinct | CLOSED | `editor/build-106.html`, `editor/builds/106-friend-island-companion-review/` | Package the isolated Friend Island companion test against Build 89. Reference already shipped pets only. No pet asset, lobby, picker, downloads, dry-arrival change from Build 105, or live launcher edits. | [Build 106 PR #23](https://github.com/leopepsi0987-hub/ironhowl-rebuilt/pull/23) is ready for independent review. No merge or promotion. |
