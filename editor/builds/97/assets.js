@@ -202,7 +202,7 @@ let MANIFEST = null;
 async function manifest() {
   if (!MANIFEST) {
     try { MANIFEST = await (await fetch('assets-manifest.json')).json(); } catch (e) { MANIFEST = { files: {} }; }
-    for(const [url,n] of Object.entries({"builds/88-new-island-layout-v2/scatter.json":66896,"builds/88-new-island-layout-v2/houses.json":6931,"builds/88-new-island-layout-v2/prop-colliders.glb":84348}))MANIFEST.files[url]=n;
+    for(const [url,n] of Object.entries({"builds/88-new-island-layout-v2/scatter.json":66896,"builds/88-new-island-layout-v2/houses.json":6931,"builds/88-new-island-layout-v2/prop-colliders.glb":84348,"models/outpost.glb":11431288,"models/outpost-collision.glb":874848}))MANIFEST.files[url]=n;
   }
   return MANIFEST;
 }
@@ -345,12 +345,16 @@ async function dlBytes(url, onprog, signal) {
         resetPartial();
         throw new Error('Retrying compressed partial as a full download ' + url);
       }
+      let rangeTotal = 0;
       if (resp.status === 206) {
-        const m = (resp.headers.get('content-range') || '').match(/^bytes\s+(\d+)-\d+\/(\d+)$/);
-        if (!m || +m[1] !== got || (known && +m[2] !== known)) {
+        const m = (resp.headers.get('content-range') || '').match(/^bytes\s+(\d+)-(\d+)\/(\d+)$/);
+        if (!m || +m[1] !== got || (known && +m[3] !== known)) {
           resetPartial();
           throw new Error('Ignoring invalid partial response ' + url);
         }
+        // m[3] is the full size of the file the range was cut from, not the
+        // length of this chunk; a 206 covering only part of the file is not done.
+        rangeTotal = +m[3];
       } else {
         // Server declined the resume (or no partial was sent): start fresh.
         got = 0; base = null;
@@ -360,8 +364,16 @@ async function dlBytes(url, onprog, signal) {
       // Response.body produces decoded bytes; HTTP lengths/offsets are those
       // of the selected representation. Only identity bodies can be resumed.
       const contentLen = +resp.headers.get('content-length') || 0;
-      const exactTotal = identity && contentLen ? (resp.status === 206 ? got + contentLen : contentLen) : 0;
-      const total = exactTotal || known || 0;
+      // The full file size: the manifest is the reference, an identity response
+      // states it too (Content-Length for a 200, the Content-Range total for a
+      // 206). When both are present they have to agree; the response cannot
+      // shrink the file the manifest describes.
+      const respTotal = !identity ? 0 : (resp.status === 206 ? rangeTotal : contentLen);
+      if (known && respTotal && known !== respTotal) {
+        if (resp.status === 206) resetPartial();
+        throw new Error('Size mismatch ' + url + ' (expected ' + known + ', response said ' + respTotal + ')');
+      }
+      const total = known || respTotal || 0;
       const reader = resp.body.getReader();
       for (;;) {
         const { done, value } = await entryWait(reader.read(), signal, signal ? 35000 : 0, 'Receiving download');
@@ -369,14 +381,17 @@ async function dlBytes(url, onprog, signal) {
         chunks.push(value); got += value.byteLength;
         if (onprog) onprog(got, total);
       }
-      // A stream can close cleanly after a dropped connection. The decoded byte
-      // count has to match the response's own declared length or the file size
-      // from the manifest; a short body is a failed attempt, never saved under
-      // the final key as a finished download.
-      const expectLen = exactTotal || known;
+      // A stream can close cleanly after a dropped connection, and a compressed
+      // body carries no length at all. The decoded byte count has to match the
+      // full file size from the manifest or the response's own declared total;
+      // a short body is a failed attempt, never saved under the final key as a
+      // finished download. With no full size to check against, nothing is
+      // cached: an unverified body could be a partial one.
       const all = base ? [...base, ...chunks] : chunks;
       let len = 0; for (const c of all) len += c.byteLength;
-      if (!len || (expectLen && len !== expectLen)) throw new Error('Incomplete download ' + url + ' (' + len + '/' + (expectLen || '?') + ')');
+      if (!total) throw new Error('No full file size for ' + url + ' (' + len + ' bytes) - not cached');
+      if (!len || len !== total) throw new Error('Incomplete download ' + url + ' (' + len + '/' + total + ')');
+      if (known && len !== known) throw new Error('Wrong file size for ' + url + ' (' + len + '/' + known + ') - not cached');
       const buf = new Uint8Array(len); let off = 0;
       for (const c of all) { buf.set(c, off); off += c.byteLength; }
       cachePut(url, buf.slice(0));
