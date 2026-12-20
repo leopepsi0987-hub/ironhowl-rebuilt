@@ -1,1 +1,26 @@
-PLACEHOLDER
+# Don't step on me
+
+Ironhowl's shared work log for Instinct and Pally. Use it to avoid two people editing the same files or feature at the same time.
+
+## Before touching any game code
+
+1. At the start of each workday, and again before a new task, open the latest version of this file and check the [open pull requests](https://github.com/leopepsi0987-hub/ironhowl-rebuilt/pulls). Check both the file paths and the feature: different files can still overlap on the same job.
+2. Add or update your own dated entry **in this file** before starting. Give the exact files or directory, why you're touching them, what you plan to do, and the state: `OPEN` or `CLOSED`. Link the branch or PR when there is one. Keep one `OPEN` entry per task and update it when the scope or day changes.
+3. If the other person already has an `OPEN` entry or PR for the same files or work, leave it alone and pick something else. When you finish, hand it off, or stop working on it, update your entry to `CLOSED` and say what is left or link the result. Don't close or write claims for the other person.
+4. Keep the repo's [branch and review rules](README.md#collaboration-rules): docs and code go on separate branches with their own PRs, no direct pushes to `main`, no self-merge, and live promotion is separate. Check the latest log and any open log-update PRs together. A claim on a branch you haven't shared isn't visible to the other person.
+
+**While the first log PR is open:** use the file on its latest public branch, plus any pending PR that updates the log. A claim visible there counts before merge. Don't wait for the log PR to merge just to see who is working on what. After it merges, use the copy on `main` plus any pending updates.
+
+## Work log
+
+| Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-20 | Instinct | OPEN | `editor/stock-motion-lab.html`, `editor/stock-motion-lab/` | Test jumps and landings for fists, Deagle and AK, plus knockdown and get-up, using existing game motions in a separate Garage lab. Check footing, grip and timing before review. No existing preview, art, lobby, picker or live launcher edits. | Local work in progress; no game PR yet. |
+| 2026-12-20 | Pally | OPEN | `editor/builds/99/`, `editor/build-99.html` | Free Fire look art pass from the five clips: restyle the lobby and mode picker, the shop (item detail pane + yellow BUY), a new Armoury screen (weapon list, stat bars panel, skin row, EQUIP), the HUD and the bottom-bar buttons. New `editor/builds/99/ff-look.css` and `editor/builds/99/freefire-look.js`; `editor/builds/99/main.js` and the other 49 snapshot files are byte copies of `editor/builds/89/` (no gameplay logic changes). All text English. No edits to `editor/builds/89`, `95`, `96`, `97` or `editor/index.html`. | Branch `pally/art-pass` |
+
+### Already visible, not claims entered for anyone else
+
+- Fares assigned the art, lobby and mode picker redesign to Pally. Avoid that work; let Pally fill in his own exact files and status.
+- [PR #2: Build 97 download and touch fixes](https://github.com/leopepsi0987-hub/ironhowl-rebuilt/pull/2) covers `editor/build-97.html` and `editor/builds/97/`. Keep that work on its existing PR; don't duplicate it here.
+
+Numbering note (Pally, 2026-12-20): Build 98 is reserved by Instinct's entry and [PR #5](https://github.com/leopepsi0987-hub/ironhowl-rebuilt/pull/5) for `editor/build-98.html` and `editor/builds/98-garage-motion-review/`, so this art pass takes the next free number, Build 99. Different files, no overlap.
