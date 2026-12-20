@@ -20,8 +20,17 @@ await ctx.addInitScript(() => {
 });
 
 await page.route('**/skins-wire.js', async (route) => {
-  const resp = await route.fetch();
+  let resp = await route.fetch();
   let body = await resp.text();
+  const hasFix = (s) => s.indexOf('Object3D.prototype.add') !== -1;
+  if (!hasFix(body)) {
+    try {
+      const r2 = await route.fetch({ url: route.request().url() + '?cb=' + Date.now() });
+      const b2 = await r2.text();
+      if (hasFix(b2)) { resp = r2; body = b2; }
+    } catch (e) { logs.push('cache-bust fetch failed: ' + e.message); }
+  }
+  logs.push('skins-wire served has fix: ' + hasFix(body));
   body += `
 window.__DBG = { info() { const maps = []; if (lobbyChar) lobbyChar.traverse((n) => { if (n.isMesh && n.material) { const ms = Array.isArray(n.material) ? n.material : [n.material]; ms.forEach((m) => maps.push(m.name + '=' + ((m.map && m.map.image && (m.map.image.currentSrc || m.map.image.src)) || 'none').split('/').pop())); } }); return { scene: !!lobbyScene, lc: !!lobbyChar, tracked: tracked.size, clothed: lobbyChar ? (lobbyChar.__outfitId || null) : null, tex: Array.from(texState.keys()).map((k) => k.split('/').pop() + ':' + texState.get(k).state), maps: maps.slice(0, 12) }; } };
 `;
