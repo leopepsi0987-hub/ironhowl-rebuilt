@@ -21,3 +21,9 @@ Ironhowl's shared work log for Instinct and Pally. Use it to avoid two people ed
 
 - Fares assigned the art, lobby and mode picker redesign to Pally. Avoid that work; let Pally fill in his own exact files and status.
 - [PR #2: Build 97 download and touch fixes](https://github.com/leopepsi0987-hub/ironhowl-rebuilt/pull/2) covers `editor/build-97.html` and `editor/builds/97/`. Keep that work on its existing PR; don't duplicate it here.
+
+### Local-only downed crawl
+
+| Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-20 | Instinct | OPEN | Local copy only: `editor/downed-crawl-local.html`, `editor/downed-crawl-local/main.js`, `editor/downed-crawl-local/stock-motion.js` | Test a slow injured crawl distinct from normal prone, with the existing knockdown and revive timing. Use existing game motion only. | Builds 98 and 99 stay untouched for independent review. No new numbered build, game PR, or live promotion in this pass. |
