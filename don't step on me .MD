@@ -86,3 +86,9 @@ Ironhowl's shared work log for Instinct and Pally. Use it to avoid two people ed
 | Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-20 | Instinct | CLOSED | New `editor/build-113.html`, new `editor/builds/113-garage-1v1-review/` only | In a separate copy of the live Build 89 snapshot, route the existing compact Crossroads 1v1 Test slot to Garage with one opponent and update that slot's label and art reference. Preserve the saved slot id, Fang Duel and 2v2 rotation. No existing snapshot, Pally picker design, other map, or live launcher changes. | Separate [PR #38](https://github.com/leopepsi0987-hub/ironhowl-rebuilt/pull/38) played locally and ready for independent review. No default launcher change. |
+
+### Build 114 map lineup cleanup
+
+| Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-20 | Instinct | OPEN | New `editor/build-114.html`, new `editor/builds/114-map-lineup-review/` only | Retire old maps and the empty Lagoon flying test from the new playable lineup. Keep Garage, the new BR island, the four built PACKFRONT arenas and compact Crossroads Depot. Check selection, old saved choices, URL routing and rotations. No art or picker redesign, existing snapshot, shared asset or live launcher changes. | Planned `instinct/map-lineup-preview-114` for independent review. |
