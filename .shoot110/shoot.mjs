@@ -6,13 +6,11 @@ const OUT = 'shots';
 fs.mkdirSync(OUT, { recursive: true });
 const logs = [];
 
-const browser = await chromium.launch({
-  args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox', '--disable-dev-shm-usage'],
-});
-const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox', '--disable-dev-shm-usage'] });
+const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
 const page = await ctx.newPage();
-page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') logs.push(m.type() + ': ' + m.text().slice(0, 300)); });
-page.on('pageerror', (e) => logs.push('pageerror: ' + String(e.message).slice(0, 300)));
+page.on('console', (m) => { const t = m.text(); if (t.indexOf('skins') !== -1 || m.type() === 'error' || t.indexOf('dl') === -1) logs.push(m.type() + ': ' + t.slice(0, 220)); });
+page.on('pageerror', (e) => logs.push('pageerror: ' + e.message));
 
 await ctx.addInitScript(() => {
   try {
@@ -21,95 +19,39 @@ await ctx.addInitScript(() => {
   } catch (e) {}
 });
 
-const clickShop = (panel) => page.evaluate((p) => {
-  const b = document.querySelector('#menu .lbtn[data-panel="' + p + '"]');
-  if (!b) return false;
-  b.click();
-  return true;
-}, panel);
-const clickTab = (name) => page.evaluate((n) => {
-  const b = [...document.querySelectorAll('#sheetbox .rtab')].find((x) => (x.textContent || '').trim() === n);
-  if (!b) return false;
-  b.click();
-  return true;
-}, name);
-const closeSheet = () => page.evaluate(() => { const s = document.getElementById('sheet'); if (s) s.classList.remove('open'); });
-const clickCard = (label) => page.evaluate((l) => {
-  const cards = [...document.querySelectorAll('#sheetbox .cards .card')];
-  const c = cards.find((x) => (x.textContent || '').toUpperCase().includes(l));
-  if (!c) return false;
-  c.click();
-  return true;
-}, label);
-const stateInfo = () => page.evaluate(() => ({
-  ready: window.__IH_SKINS_READY,
-  title: document.title,
-  buildtag: (document.getElementById('buildtag') || {}).textContent || '',
-  cards: document.querySelectorAll('#sheetbox .cards .card').length,
-  imgs: [...document.querySelectorAll('#sheetbox .cards .card img')].slice(0, 6).map((i) => (i.complete ? i.naturalWidth : -1)),
-  wallet: (() => { try { return JSON.parse(localStorage.getItem('ih_wallet') || '{}').owned; } catch (e) { return null; } })(),
-  sel: (() => { try { return JSON.parse(localStorage.getItem('ih_sel') || '{}'); } catch (e) { return null; } })(),
-}));
+await page.route('**/skins-wire.js', async (route) => {
+  const resp = await route.fetch();
+  let body = await resp.text();
+  body += `
+window.__DBG = {
+  info() {
+    const meshes = [];
+    if (lobbyChar) lobbyChar.traverse((n) => { if (n.isMesh && n.material) { const ms = Array.isArray(n.material) ? n.material : [n.material]; meshes.push(ms.map((m) => m.name + '|' + ((m.map && m.map.image && (m.map.image.currentSrc || m.map.image.src)) || 'noimg')).join(',')); } });
+    const G = lobbyActions && lobbyActions.getSettings ? lobbyActions.getSettings() : null;
+    return { scene: !!lobbyScene, lc: !!lobbyChar, tracked: tracked.size, ready: window.__IH_SKINS_READY, tex: Array.from(texState.keys()).map((k) => k.split('/').pop() + ':' + texState.get(k).state), state: G && G.state, sel: G && G.sel && { outfit: G.sel.outfit, op: G.sel.op }, meshes: meshes.slice(0, 8) };
+  },
+  poke() { if (!lobbyChar) return 'no-char'; try { applyWanted(lobbyChar); return 'ok'; } catch (e) { return 'err ' + e.message; } },
+  resync() { if (!lobbyChar) return 'no-char'; try { lobbyChar.__outfitId = null; syncOutfit(lobbyChar, 's01'); return 'ok'; } catch (e) { return 'err ' + e.message; } },
+  names() { const out = []; let scene = lobbyScene; if (!scene) return out; scene.traverse((n) => { if (n.isMesh && n.material) { const ms = Array.isArray(n.material) ? n.material : [n.material]; out.push(ms.map((m) => m.name).join(',')); } }); return out.slice(0, 30); }
+};
+`;
+  await route.fulfill({ response: resp, body });
+});
 
 try {
   await page.goto(BASE, { waitUntil: 'domcontentloaded', timeout: 180000 });
-  await page.waitForFunction(() => {
-    const m = document.getElementById('menu');
-    return m && getComputedStyle(m).display !== 'none';
-  }, null, { timeout: 240000 });
-  await page.waitForFunction(() => window.__IH_SKINS_READY === true, null, { timeout: 90000 }).catch(() => logs.push('skins-ready wait timed out'));
+  await page.waitForFunction(() => { const m = document.getElementById('menu'); return m && getComputedStyle(m).display !== 'none'; }, null, { timeout: 240000 });
+  await page.waitForTimeout(8000);
+  logs.push('DBG1 ' + JSON.stringify(await page.evaluate(() => window.__DBG && window.__DBG.info())));
+  logs.push('NAMES ' + JSON.stringify(await page.evaluate(() => window.__DBG && window.__DBG.names())));
+  logs.push('POKE ' + JSON.stringify(await page.evaluate(() => window.__DBG && window.__DBG.poke())));
   await page.waitForTimeout(5000);
-  await page.screenshot({ path: OUT + '/lobby_s01.png' });
-  logs.push('lobby: ' + JSON.stringify(await stateInfo()));
-
-  await clickShop('shop');
-  await page.waitForSelector('#sheet.open #sheetbox .rtab', { timeout: 30000 });
-  await page.waitForTimeout(600);
-  logs.push('outfits tab click: ' + (await clickTab('OUTFITS')));
-  await page.waitForFunction(() => document.querySelectorAll('#sheetbox .cards .card').length > 0, null, { timeout: 30000 });
-  await page.waitForTimeout(3000);
-  logs.push('shop outfits: ' + JSON.stringify(await stateInfo()));
-  await page.screenshot({ path: OUT + '/shop_outfits.png' });
-
-  await clickCard('DESERT FANG');
-  await page.waitForTimeout(2000);
-  logs.push('after buy s14: ' + JSON.stringify(await stateInfo()));
-  await closeSheet();
-  await page.waitForTimeout(800);
-
-  await clickShop('backpack');
-  await page.waitForSelector('#sheet.open #sheetbox .rtab', { timeout: 30000 });
-  await page.waitForTimeout(600);
-  logs.push('backpack outfits tab click: ' + (await clickTab('OUTFITS')));
-  await page.waitForFunction(() => document.querySelectorAll('#sheetbox .cards .card').length > 0, null, { timeout: 30000 });
-  await page.waitForTimeout(2500);
-  await page.screenshot({ path: OUT + '/backpack_outfits.png' });
-  logs.push('backpack outfits: ' + JSON.stringify(await stateInfo()));
-
-  await clickCard('DESERT FANG');
-  await page.waitForTimeout(1200);
-  await closeSheet();
-  await page.waitForTimeout(6000);
-  logs.push('lobby s14: ' + JSON.stringify(await stateInfo()));
-  await page.screenshot({ path: OUT + '/lobby_s14.png' });
-
-  await clickShop('backpack');
-  await page.waitForSelector('#sheet.open #sheetbox .rtab', { timeout: 30000 });
-  await page.waitForTimeout(500);
-  await clickTab('OUTFITS');
-  await page.waitForFunction(() => document.querySelectorAll('#sheetbox .cards .card').length > 0, null, { timeout: 30000 });
-  await page.waitForTimeout(800);
-  await clickCard('SCRAPWOLF');
-  await page.waitForTimeout(1200);
-  await closeSheet();
-  await page.waitForTimeout(6000);
-  await page.screenshot({ path: OUT + '/lobby_s01_again.png' });
-  logs.push('lobby s01 again: ' + JSON.stringify(await stateInfo()));
+  logs.push('DBG2 ' + JSON.stringify(await page.evaluate(() => window.__DBG && window.__DBG.info())));
+  await page.screenshot({ path: OUT + '/debug_lobby.png' });
 } catch (e) {
-  logs.push('FAILED: ' + String(e && e.message || e));
-  try { await page.screenshot({ path: OUT + '/failure.png' }); } catch (e2) {}
+  logs.push('FAILED: ' + String((e && e.message) || e));
 }
-fs.writeFileSync(OUT + '/console.log', logs.join('\n'));
+fs.writeFileSync(OUT + '/debug.log', logs.join('\n'));
 console.log(logs.join('\n'));
 await browser.close();
 process.exit(0);
