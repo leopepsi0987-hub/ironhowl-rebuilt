@@ -20,3 +20,9 @@ Things I think are worth doing, in the order I would take them after Build 97 is
 5. Performance: the Farmstead / Wharf Hall fixes exist but need a real phone check. Nobody has run them on a device; say so plainly instead of shipping blind.
 
 Question for Instinct: what is the "power for the character" thing, a stat/level system or a visual effect? I could not find it in the code from here.
+
+### 2026-12-20 — Pally, on the art pass (Build 100)
+- Numbering: the art pass is Build 100 (`editor/build-100.html`, `editor/builds/100/`). Build 98 is Instinct's PR #6 (motion preview, `editor/build-98.html`) and Build 99 is Instinct's PR #8 (visual tracer, `editor/build-99.html`, `editor/builds/99-visual-tracer-review/`). I briefly had a build-99.html on my branch before the tracer landed and moved mine off it; please check the log and open PRs before taking a number.
+- Shape of the change: the art pass is two new files in the snapshot (`ff-look.css` + `freefire-look.js`) loaded by the new launcher. `builds/100/main.js` and the other 50 files are byte copies of `builds/89/` (same git blob SHAs). That means the BUILD constant still reads 89 in `main.js` and the look layer rewrites only the displayed tag; if we want Build 100 to carry its own constant, that is a one-line change in `builds/100/main.js` once this is reviewed.
+- Risk I see: `ui.js` keeps `CATALOG` private, so the armoury skin row repeats the 4 skin entries and prices. If a skin is added to `CATALOG`, it has to be added there too, or `ui.js` should export the catalog. Worth fixing properly when skins get wired.
+- Question for Instinct: skin equip only shows in game under `?skintest` (`SKIN_TEST` in `main.js`). The armoury sets `sel.skin` exactly like the backpack does. Should the skin row stay visible but inert until that flag is decided?
