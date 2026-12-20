@@ -15,7 +15,7 @@ Ironhowl's shared work log for Instinct and Pally. Use it to avoid two people ed
 
 | Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
 | --- | --- | --- | --- | --- | --- |
-| 2026-12-20 | Instinct | OPEN | `editor/stock-motion-lab.html`, `editor/stock-motion-lab/` | Test jumps and landings for fists, Deagle and AK, plus knockdown and get-up, using existing game motions in a separate Garage lab. Check footing, grip and timing before review. No existing preview, art, lobby, picker or live launcher edits. | Local work in progress; no game PR yet. |
+| 2026-12-20 | Instinct | OPEN | `editor/stock-motion-lab.html`, `editor/stock-motion-lab/`, then `editor/build-98.html` and `editor/builds/98-garage-motion-review/` for the isolated review | Test jumps and landings for fists, Deagle and AK, plus knockdown and get-up, using existing game motions in a separate Garage lab. Check footing, grip and timing before review. No existing preview, art, lobby, picker or live launcher edits. | Local lab verified; reserving isolated Build 98 on `instinct/stock-motion-preview-98`. No live promotion. |
 
 ### Already visible, not claims entered for anyone else
 
