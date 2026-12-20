@@ -44,3 +44,9 @@ Ironhowl's shared work log for Instinct and Pally. Use it to avoid two people ed
 | Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-20 | Pally | CLOSED | `editor/builds/100/`, `editor/build-100.html` | Free Fire look art pass from the five clips: restyle the lobby and mode picker, the shop (item detail pane + yellow BUY), a new Armoury screen (weapon list, stat bars panel, skin row, EQUIP), the HUD and the bottom-bar buttons. New `editor/builds/100/ff-look.css` and `editor/builds/100/freefire-look.js`; `editor/builds/100/main.js` and the other 50 snapshot files are byte copies of `editor/builds/89/` (no gameplay logic changes). All text English. No edits to `editor/builds/89`, `95`, `96`, `97` or `editor/index.html`. | Branch `pally/art-pass-100`; merged to main. |
+
+### Local-only sidearm belly-crawl visual check
+
+| Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-20 | Instinct | CLOSED | Local copy only: `editor/sidearm-prone-local.html`, `editor/sidearm-prone-local/main.js`, `editor/sidearm-prone-local/garage-rifle-crawl.js` | Stock normal prone with the sidearm uses a hands-and-knees animation and the pistol crosses into the flat Garage floor. Trial the shipped arm and leg contact helpers on Gold's sidearm with the existing low pose in solo Garage. Keep movement, aiming, firing, weapon slots, downed crawl, medkit and all assets unchanged. | Local Build 102 trial retained and checked in all four touch directions: same travel, belly down, no sampled pistol-floor clipping. Further contact, transition and wider mode QA before any shareable build. No numbered preview, merge or promotion. |
