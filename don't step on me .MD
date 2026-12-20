@@ -32,4 +32,4 @@ Ironhowl's shared work log for Instinct and Pally. Use it to avoid two people ed
 
 | Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
 | --- | --- | --- | --- | --- | --- |
-| 2026-12-20 | Instinct | OPEN | Local copy only: `editor/breakers-render-local/br2-structure-clip.js` | Check whether fewer typed-array copy calls can save CPU time in the existing visible-index repack without changing geometry, order, collision or visual detail. | Local A/B only; no numbered build, asset, art, download or live changes. |
+| 2026-12-20 | Instinct | CLOSED | Local copy only: `editor/breakers-render-local/br2-structure-clip.js` | Grouped adjacent index copies with exactly the same output. Verified stock and candidate frames match in the full map. | Local patch retained; isolated CPU saving was too small to justify a separate build by itself. No numbered build, asset, download or live changes. |
