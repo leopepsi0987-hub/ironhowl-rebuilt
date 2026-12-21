@@ -10,7 +10,7 @@ import { arenaAssets, SQUAD_ARENAS } from './squad-arenas.js';
 // ---- asset registry ----
 export const BAY_DANCE_IDS=['bboy','breakdance_1','breakdance_3','gangnam_style','hip_hop_dancing','robot_hip_hop','thriller'];
 export const WEAPON_IDS = ['ak47','m4a1','scar','mp40','ump','m1014','spas12','awm','kar98k','m249','deagle','knife','axe'];
-const SOUND_IDS = ['rifle','carbine','smg','mg','shotgun','sniper','pistol','deagle','knife','dryfire','reload','pump','kill','death','hurt','hurt2','jump','land','step','step_hard','br_wind','spawn','victory','buy','hit','click','medkit','equip','select'];
+const SOUND_IDS = ['rifle','carbine','smg','mg','shotgun','sniper','pistol','deagle','knife','dryfire','reload','pump','kill','death','hurt','hurt2','jump','land','step','step_hard','br_wind','spawn','victory','buy','hit','click','medkit','equip','select','engine','mag_out','mag_in','bolt_pull','jingle'];
 const CAR_IDS = ['corvette','gtr','monster','truck70'];
 const DEFS = {
   transport: { url:'models/br-transport.glb',kind:'gltf' },
@@ -55,7 +55,7 @@ DEFS.br2_data_scatter.url='builds/88-new-island-layout-v2/scatter.json';
 DEFS.br2_data_placements_padded.url='builds/88-new-island-layout-v2/houses.json';
 export const BR2_KEYS = Object.keys(DEFS).filter(k => k.startsWith('br2_'));
 DEFS.br2_parked = { url: 'builds/88/parked-b85.bin', kind: 'optionalParked' };
-const alternateAudio = {step:'step-soft.ogg',step_hard:'step-hard.ogg',br_wind:'br-wind.ogg'};
+const alternateAudio = {step:'118/step-soft.ogg',step_hard:'118/step-hard.ogg',br_wind:'118/br-wind.ogg',equip:'118/equip.mp3',select:'118/select.mp3',engine:'118/engine-loop.ogg',mag_out:'118/mag-out.ogg',mag_in:'118/mag-in.mp3',bolt_pull:'118/bolt-pull.mp3',jingle:'118/click-thud-bolt.mp3'};
 for (const s of SOUND_IDS) DEFS['snd_' + s] = { url: 'audio/'+(alternateAudio[s]||`${s}.mp3`), kind:'sound', snd:s };
 for (const c of CAR_IDS) DEFS['car_' + c] = { url: `models/cars/${c}.glb`, kind: 'gltf' };
 

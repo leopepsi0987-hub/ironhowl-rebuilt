@@ -232,7 +232,17 @@
   "art/card-new-island-v55.webp": 26944,
   "art/card-new-island-v57.webp": 61390,
   "art/card-4v4-rotation-v58.webp": 59340,
-  "art/card-2v2-rotation-v58.webp": 48412
+  "art/card-2v2-rotation-v58.webp": 48412,
+  "audio/118/step-soft.ogg": 2588,
+  "audio/118/step-hard.ogg": 1876,
+  "audio/118/equip.mp3": 3178,
+  "audio/118/select.mp3": 2551,
+  "audio/118/br-wind.ogg": 14444,
+  "audio/118/engine-loop.ogg": 18406,
+  "audio/118/mag-out.ogg": 5148,
+  "audio/118/mag-in.mp3": 3179,
+  "audio/118/bolt-pull.mp3": 4433,
+  "audio/118/click-thud-bolt.mp3": 8777
  },
  "wire": {
   "builds/88/parked-b85.bin": 992026,
@@ -391,6 +401,16 @@
   "models/bay-dances/thriller.glb": 947679,
   "models/arenas/tex/bay-brick.ktx2": 27218,
   "models/arenas/tex/bay-floor.ktx2": 48949,
-  "models/arenas/tex/bay-steel.ktx2": 35077
+  "models/arenas/tex/bay-steel.ktx2": 35077,
+  "audio/118/step-soft.ogg": 2611,
+  "audio/118/step-hard.ogg": 1876,
+  "audio/118/equip.mp3": 2375,
+  "audio/118/select.mp3": 2029,
+  "audio/118/br-wind.ogg": 14162,
+  "audio/118/engine-loop.ogg": 17481,
+  "audio/118/mag-out.ogg": 4661,
+  "audio/118/mag-in.mp3": 1957,
+  "audio/118/bolt-pull.mp3": 3790,
+  "audio/118/click-thud-bolt.mp3": 7447
  }
 }
