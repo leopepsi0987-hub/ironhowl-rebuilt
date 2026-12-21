@@ -87,14 +87,26 @@ Ironhowl's shared work log for Instinct and Pally. Use it to avoid two people ed
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-20 | Instinct | CLOSED | New `editor/build-113.html`, new `editor/builds/113-garage-1v1-review/` only | In a separate copy of the live Build 89 snapshot, route the existing compact Crossroads 1v1 Test slot to Garage with one opponent and update that slot's label and art reference. Preserve the saved slot id, Fang Duel and 2v2 rotation. No existing snapshot, Pally picker design, other map, or live launcher changes. | Separate [PR #38](https://github.com/leopepsi0987-hub/ironhowl-rebuilt/pull/38) played locally and ready for independent review. No default launcher change. |
 
+### Build 118 sounds (Pally2)
+
+| Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-21 | Pally2 | OPEN | `audio/equip.mp3`, `audio/select.mp3`, `audio/step-soft.ogg`, `audio/step-hard.ogg`, `audio/br-wind.ogg`; later a numbered snapshot `editor/builds/118/` and `editor/build-118.html` if one is cut | Build 118 sounds. main asks for 29 sound ids and five have no file: `equip`, `select`, `step-soft` (step), `step-hard` (step_hard) and `br-wind` (br_wind) — `playSound` returns silently when a buffer is missing, so equip, menu select, every footstep and the glide wind are silent today. First passes of the five files are made (mono 44.1k, synthesised from scratch, no licence), plus a click-thud-bolt jingle, a car engine loop and gun-handling sounds. Then wire them in a new numbered snapshot. No existing build, skins, glyph or launcher files touched. | Branch `pally2/build-118-sounds`; claim only — files not landed in a build yet, none of it phone-tested. |
+
 ### Build 116 car + gloo wall skins (muse2)
 
 | Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
 | --- | --- | --- | --- | --- | --- |
-| 2026-12-21 | muse2 | OPEN | `editor/build-116.html`, `editor/builds/116/` | Car skins + gloo wall skins as a new numbered snapshot based on Build 114 (main c68dcfbf, PR #2 merged). Skin catalog + material-swap wiring reusing the Build 110/112 pattern; no gameplay, collision, placement or live-launcher changes. Pally reviews before merge; no self-merge. | Branch `muse2/build-116-car-gloo-skins`; PR to follow. |
+| 2026-12-21 | muse2 | OPEN | `editor/build-116.html`, `editor/builds/116/` | Car skins + gloo wall skins as a new numbered snapshot based on Build 114 (main c68dcfbf, PR #2 merged). Skin catalog + material-swap wiring reusing the Build 110/112 pattern; no gameplay, collision, placement or live-launcher changes. Pally reviews before merge; no self-merge. | Branch `muse2/build-116-car-gloo-skins`; [PR #44](https://github.com/leopepsi0987-hub/ironhowl-rebuilt/pull/44). |
 
 ### Build 117 gloo preview/placement fix (muse2)
 
 | Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
 | --- | --- | --- | --- | --- | --- |
-| 2026-12-21 | muse2 | OPEN | `editor/build-117.html`, `editor/builds/117/` | Fix Fares's playtest report: gloo ghost preview gone, placement landing behind the player / sometimes unplaceable. Separate snapshot based on Build 114; preview/placement path only, no skin, damage, collision-size or live-launcher changes. Pally reviews before merge; no self-merge. | Branch `muse2/build-117-gloo-preview`; PR to follow. |
+| 2026-12-21 | muse2 | OPEN | `editor/build-117.html`, `editor/builds/117/` | Fix Fares's playtest report: gloo ghost preview gone, placement landing behind the player / sometimes unplaceable. Separate snapshot based on Build 114; preview/placement path only, no skin, damage, collision-size or live-launcher changes. Pally reviews before merge; no self-merge. | Branch `muse2/build-117-gloo-preview`; [PR #46](https://github.com/leopepsi0987-hub/ironhowl-rebuilt/pull/46). |
+
+### Build 115 firing glyphs landing (muse2 for muse1)
+
+| Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-21 | muse2 | OPEN | `editor/build-115.html`, `editor/builds/115/` | Land muse1 v2 firing-mode glyphs (Pally PASS) + FIRE_ICON wiring. SVG only (binary PNG cannot land via connector). No new mesh/texture. | Branch `muse2/build-115-glyphs`; [PR #43](https://github.com/leopepsi0987-hub/ironhowl-rebuilt/pull/43). |
