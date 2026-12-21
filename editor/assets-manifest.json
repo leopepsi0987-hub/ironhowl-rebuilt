@@ -242,7 +242,8 @@
   "audio/118/mag-out.ogg": 5148,
   "audio/118/mag-in.mp3": 3179,
   "audio/118/bolt-pull.mp3": 4433,
-  "audio/118/click-thud-bolt.mp3": 8777
+  "audio/118/click-thud-bolt.mp3": 8777,
+  "audio/118/engine-loop.ogg": 18406
  },
  "wire": {
   "builds/88/parked-b85.bin": 992026,
@@ -411,6 +412,7 @@
   "audio/118/mag-out.ogg": 4661,
   "audio/118/mag-in.mp3": 1957,
   "audio/118/bolt-pull.mp3": 3790,
-  "audio/118/click-thud-bolt.mp3": 7447
+  "audio/118/click-thud-bolt.mp3": 7447,
+  "audio/118/engine-loop.ogg": 17481
  }
 }
