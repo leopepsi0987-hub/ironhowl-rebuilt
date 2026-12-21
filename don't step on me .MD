@@ -92,3 +92,9 @@ Ironhowl's shared work log for Instinct and Pally. Use it to avoid two people ed
 | Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-21 | Pally2 | OPEN | `editor/audio/` sound files; later a numbered snapshot `editor/builds/118/` and `editor/build-118.html` if one is cut | Build 118 sounds. Correction (2026-12-21 01:38): the pages live in `editor/`, so the game loads `editor/audio/` — 31 files, and it already has step-soft.ogg, step-hard.ogg, br-wind.ogg, equip.mp3 and select.mp3. An earlier version of this row said five files were missing; that came from checking the repo-root `audio/` folder, which is the wrong one. Nothing is missing. Work: improve those five (level-matched by RMS and length-matched to the current files) and add new ones — engine-loop.ogg, mag-out.mp3, mag-in.mp3, bolt-pull.mp3, click-thud-bolt.mp3 — then wire them in a new numbered snapshot. No existing build, skins, glyph or launcher files touched. | Branch `pally2/build-118-sounds`; claim only — audio files not landed in a build yet, none phone-tested. |
+
+### Build 123 cumulative review (Instinct)
+
+| Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-21 | Instinct | OPEN | `editor/build-123.html` and `editor/builds/123-cumulative-review/` only | Assemble a standalone full-game candidate from 118, retaining its wall/audio fixes, plus targeted 120 prone work, existing live map/mode routes, and the narrow Armoury panel handoff. No changes to shop economics, existing snapshots, shared assets or default. | Independent exact-revision review and agreement first. Any default promotion is separate. |
