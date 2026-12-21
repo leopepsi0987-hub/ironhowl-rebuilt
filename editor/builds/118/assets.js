@@ -569,7 +569,7 @@ const decodingSfx = new Set();
 function decodeSfx(key, buf) {
   if (!buf || buffers[key] || decodingSfx.has(key)) return;
   decodingSfx.add(key);
-  ctx.decodeAudioData(buf.slice(0), ab => { buffers[key] = ab; decodingSfx.delete(key); }, () => decodingSfx.delete(key));
+  ctx.decodeAudioData(buf.slice(0), ab => { buffers[key] = ab; decodingSfx.delete(key); if (key === 'engine' && engineWanted) engineEnsure(); }, () => decodingSfx.delete(key));
 }
 export function audioUnlock() {
   if (!ctx) {
@@ -586,7 +586,7 @@ export function audioUnlock() {
 }
 const audioTest = new URLSearchParams(location.search).has('test');
 let sfxVol = 1;
-export function setSfxVolume(v) { sfxVol = Math.max(0, Math.min(1, v)); }
+export function setSfxVolume(v) { sfxVol = Math.max(0, Math.min(1, v)); if (engineGain) engineGain.gain.value = engineVol * sfxVol; }
 // Original Ironhowl weather sound: faded loop of filtered stochastic noise.
 // No weather MP3 existed in the original: this restores its Web Audio recipe.
 let rainBuffer=null,rainAudio=null,rainTarget=-1;
@@ -625,6 +625,25 @@ export function playSound(name, vol = 1, rate = 1) {
   const g = ctx.createGain(); g.gain.value = vol * sfxVol;
   src.connect(g).connect(ctx.destination);
   src.start();
+}
+let engineNode = null, engineGain = null, engineWanted = false, engineVol = .3;
+function engineEnsure() {
+  if (!engineWanted || !ctx || !buffers.engine || engineNode) return;
+  engineNode = ctx.createBufferSource(); engineNode.buffer = buffers.engine; engineNode.loop = true;
+  engineGain = ctx.createGain(); engineGain.gain.value = engineVol * sfxVol;
+  engineNode.connect(engineGain).connect(ctx.destination); engineNode.start();
+}
+export function engineLoop(on, vol) {
+  engineWanted = !!on;
+  if (typeof vol === 'number') engineVol = vol;
+  if (on) {
+    engineEnsure();
+    if (engineGain) engineGain.gain.setTargetAtTime(engineVol * sfxVol, ctx.currentTime, .08);
+  } else if (engineNode) {
+    const n = engineNode, g = engineGain; engineNode = null; engineGain = null;
+    if (g) g.gain.setTargetAtTime(0, ctx.currentTime, .06);
+    setTimeout(() => { try { n.stop(); n.disconnect(); } catch (e) {} try { g.disconnect(); } catch (e) {} }, 350);
+  }
 }
 let windNode = null, windGain = null;
 export function glideWind(intensity = 0) {

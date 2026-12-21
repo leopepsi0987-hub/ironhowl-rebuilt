@@ -27,14 +27,17 @@ export class Weapon {
   startReload(sound = playSound) {
     if (this.reloading > 0 || this.def.mag === 0 || this.ammo >= this.def.mag || this.reserve <= 0) return false;
     this.reloading = this.def.reload;
-    sound('reload', 0.5);
+    this._magIn = false;
+    sound('mag_out', 0.55);
     return true;
   }
   update(dt) {
     this.cd -= dt;
     if (this.reloading > 0) {
+      const total = this.def.reload;
       this.reloading -= dt;
-      if (this.reloading <= 0) { const take = Math.min(this.def.mag - this.ammo, this.reserve); this.ammo += take; this.reserve -= take; }
+      if (!this._magIn && total > 0 && this.reloading <= total * 0.25) { this._magIn = true; playSound('mag_in', 0.5); }
+      if (this.reloading <= 0) { this._magIn = false; const take = Math.min(this.def.mag - this.ammo, this.reserve); this.ammo += take; this.reserve -= take; }
     }
     this.recoil = Math.max(0, this.recoil - dt * 3.2);
   }
@@ -47,6 +50,7 @@ export class Weapon {
     }
     else this.cd = this.def.cycle;
     this.recoil = Math.min(1, this.recoil + 0.16 * this.def.recoil);
+    if (this.def.mode === 'bolt') setTimeout(() => sound('bolt_pull', 0.5), 380);
     if (this.def.mag > 0 && this.ammo === 0) setTimeout(() => sound('dryfire', 0.4), 60);
   }
   startBurst() { if (this.def.mode === 'burst') this.burstLeft = this.def.shots; }

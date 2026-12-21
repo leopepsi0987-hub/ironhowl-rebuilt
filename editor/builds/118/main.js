@@ -5,7 +5,7 @@ import { BAY_DANCE_ICONS, bayDanceIcon } from "./bay-dance-icons.js";
 // Ironhowl Rebuilt — main game orchestration.
 import * as THREE from 'three';
 import { buildParkedVisual, showParkedVisual, disposeParkedVisual } from './br-parked-visuals.js';
-import { BAY_DANCE_IDS, loadAll, loadLobby, forceLoaded, glideWind, ensureKeys, ensureWithPrompt, dlDone, isLoaded, matchList, A, audioUnlock, playSound, musicStart, musicStop, musicSet, WEAPON_IDS , setSfxVolume, friendRainAudio } from './assets.js';
+import { BAY_DANCE_IDS, loadAll, loadLobby, forceLoaded, glideWind, ensureKeys, ensureWithPrompt, dlDone, isLoaded, matchList, A, audioUnlock, playSound, musicStart, musicStop, musicSet, WEAPON_IDS , setSfxVolume, friendRainAudio, engineLoop } from './assets.js';
 import { makeItems, throwNade, updateItems, useMedkit, cycleNade, NADE_INFO, NADE_KINDS } from './items.js';
 import { buildWorld, cullFriendScenery, cullVerdantScenery, updateLocalColliderDebug, world, deployWall, previewWall, clearWallPreview, clearWalls, damageWall, updateWalls, zoneStart, zoneReset, updateZone, inZone, groundAt, rayHit, brSpawnPoints, placeCars, spawnClear, losClear } from './world.js';
 import { makeCharacter, obtainCharacter, releaseCharacter, playAnim, playDance, unarmedGroundGait, Mover } from './actors.js';
@@ -183,7 +183,7 @@ function setViewModel(wepId) {
   camera.add(viewModel);
 }
 
-const BUILD = 117;
+const BUILD = 118;
 for (const id of ['buildtag', 'hudbuild']) {
   const tag = document.getElementById(id);
   if (tag) tag.textContent = 'Build ' + BUILD + (BR_NO_BOTS ? (id === 'hudbuild' ? '\n0 bots' : ' · No-bot BR test') : '');
@@ -747,7 +747,7 @@ function finishDeath(victim, killer, head) {
   victim.char?.actions.combat_hurt?.stop();
   victim.char?.actions.self_bandage?.stop();
   victim.alive = false; victim.downed = false; victim.beingRevived = 0;
-  if (victim.isPlayer) {resetTouchModes();drivenCar=null;brCarBtn.hidden=true;}
+  if (victim.isPlayer) {resetTouchModes();drivenCar=null;engineLoop(false);brCarBtn.hidden=true;}
   ui.killfeed(killer.name, killer.team, victim.name, victim.team, head);
   if (killer.isPlayer) { playSound('kill', 0.6); G.playerKills = (G.playerKills || 0) + 1;
     if (G.squad && (curMode().arenaSet || world.cfg.arenaSet)) { G.squad.cash += SQUAD_ECON.killReward; ui.toast('+$' + SQUAD_ECON.killReward, 900); } }
@@ -1370,7 +1370,7 @@ function* scanIndoorLoot(n) {
 const brCars=[];let drivenCar=null;
 const brCarBtn=document.getElementById('brcar');
 brCarBtn.onclick=()=>{input.vehiclePressed=true;};
-function clearBRCars(){for(const c of brCars){disposeParkedVisual(c);c.mesh.removeFromParent();}brCars.length=0;drivenCar=null;brCarBtn.hidden=true;}
+function clearBRCars(){for(const c of brCars){disposeParkedVisual(c);c.mesh.removeFromParent();}brCars.length=0;drivenCar=null;engineLoop(false);brCarBtn.hidden=true;}
 function spawnBRCars(){
   const models=['car_gtr','car_truck70'].filter(k=>A.gltf[k]?.scene);if(!models.length)return;
   for(const p of brSpawnPoints(30)){
@@ -1398,11 +1398,11 @@ function manageBRCars(p) {
         const dx=side.x*sign,dz=side.z*sign;
         const dest=c.mesh.position.clone().addScaledVector(side,sign*2.1);const y=groundAt(dest.x,dest.z,dest.y+2,5);
         if(y!=null&&!rayHit(o,new THREE.Vector3(dx,0,dz),2.1)&&spawnClear(dest.x,y,dest.z)){
-          p.mover.pos.copy(dest).y=y;p.mover.vel.set(0,0,0);p.pos.copy(p.mover.pos);p.char.group.visible=true;c.speed=0;showParkedVisual(c,true);drivenCar=null;break;
+          p.mover.pos.copy(dest).y=y;p.mover.vel.set(0,0,0);p.pos.copy(p.mover.pos);p.char.group.visible=true;c.speed=0;showParkedVisual(c,true);drivenCar=null;engineLoop(false);break;
         }
       }
       if(drivenCar)ui.toast('NO ROOM TO EXIT',800);
-    } else if(nearby){showParkedVisual(nearby,false);drivenCar=nearby;p.mover.vel.set(0,0,0);input.fire=false;input.ads=false;resetTouchModes();}
+    } else if(nearby){showParkedVisual(nearby,false);drivenCar=nearby;p.mover.vel.set(0,0,0);input.fire=false;input.ads=false;resetTouchModes();engineLoop(true, .3);}
   }
   input.vehiclePressed=false;brCarBtn.hidden=!(nearby||drivenCar);
   brCarBtn.textContent=drivenCar?'EXIT':'DRIVE';
@@ -2117,7 +2117,7 @@ function frame(dt, doRender, rawDt) {
         if (p.ammoPool) G.items.walls--;
         p.wallCd = RULES.wallCooldown;
         p.wallMode = false;
-        playSound('buy', 0.4);
+        playSound('jingle', 0.5);
       }
       if (!p.wallMode) clearWallPreview();
       if (IS_TOUCH) ui.touchModes(input.autoRun, p.wallMode, validWall);
@@ -2125,7 +2125,7 @@ function frame(dt, doRender, rawDt) {
       if (input.wallPressed && wallReady && p.wallCd <= 0 && deployWall(p.pos, p.yaw)) {
         if (p.ammoPool) G.items.walls--;
         p.wallCd = RULES.wallCooldown;
-        playSound('buy', 0.4);
+        playSound('jingle', 0.5);
       }
       if (input.nadeCyclePressed && !curMode().hangout) ui.toast(NADE_INFO[cycleNade(G)].name + ' SELECTED', 900);
       const nadeAiming = input.nadeHeld && G.state === 'live' && !curMode().hangout && p.alive && G.items && G.items.nades[G.items.sel] > 0;
