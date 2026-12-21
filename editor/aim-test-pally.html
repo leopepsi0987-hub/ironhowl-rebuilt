@@ -143,7 +143,7 @@ async function boot(){
   const [body,anim,ak]=await Promise.all([
     loadGLB(BASE+'operative-gold-v1.glb'),
     loadGLB(BASE+'operative-anims.glb'),
-    loadGLB(BASE+'ak47.glb'),
+    loadGLB(BASE+'weapons/ak47.glb'),
   ]);
   clips=anim.animations.map(stripDrift);
 
