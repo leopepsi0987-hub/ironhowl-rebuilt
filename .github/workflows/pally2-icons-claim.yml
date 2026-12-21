@@ -1,16 +1,16 @@
 name: pally2-icons-claim
 on:
-  workflow_dispatch:
+  push:
+    branches: [ pally2/icons-webp-claim ]
 permissions:
   contents: write
 jobs:
   claim:
     runs-on: ubuntu-latest
+    if: ${{ !contains(github.event.head_commit.message, 'Remove temp claim workflow') }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: pally2/icons-webp-claim
-      - name: Append claim row
+      - name: Append claim row and update
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -28,10 +28,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add "don't step on me .MD"
-          git commit -m "Log claim: Pally2 icons PNG to WebP sweep" || echo "nothing to commit"
-          git push
-      - name: Remove temp workflow
-        run: |
+          if git diff --cached --quiet; then echo "claim row already present"; else git commit -m "Log claim: Pally2 icons PNG to WebP sweep"; fi
           git rm -f .github/workflows/pally2-icons-claim.yml
-          git commit -m "Remove temp claim workflow" || true
+          git commit -m "Remove temp claim workflow"
           git push
