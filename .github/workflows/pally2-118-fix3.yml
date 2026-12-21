@@ -1,0 +1,25 @@
+name: pally2-118-fix3
+on:
+  push:
+    paths:
+      - '.github/workflows/pally2-118-fix3.yml'
+permissions:
+  contents: write
+jobs:
+  wire:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: pally2/build-118-v2
+          fetch-depth: 0
+      - name: Apply gzip check v3
+        run: python3 .github/scripts/pally2-118-fix3.py
+      - name: Commit
+        run: |
+          git config user.name "pally2-wire-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "no changes"; exit 0; fi
+          git commit -m "Build 118: gzip-proof byte check — loadAll awaits the manifest, dlBytes only enforces the manifest's exact size"
+          git push
