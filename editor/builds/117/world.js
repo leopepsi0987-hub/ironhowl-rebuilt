@@ -507,14 +507,32 @@ function wallPoint(pos, yaw, forwardDist = WALL_FORWARD) {
     if (support === null) { unsupported = true; continue; }
     low = Math.min(low, support); high = Math.max(high, support);
   }
-  if (unsupported || high - low > .65) {
-    // A rejected preview still marks the attempted position, at floor height.
-    // This is never inserted in world.walls, has no collider and cannot be placed.
-    return { px, pz, gy: center ?? floor, blocked: true };
+  // Tolerance stays at 114's .48 (deliberate): .65 let the Echo lower ramp
+  // accept a wall at downhill floor height with the ramp cutting through it.
+  // Uneven ground refuses instead, and the red ghost marks the attempt.
+  if (unsupported || high - low > .48) {
+    // Rejected ghost sits at the player's floor height (on the surface the
+    // player stands on), never buried under a ramp. Never inserted in
+    // world.walls, has no collider and cannot be placed.
+    return { px, pz, gy: floor, blocked: true };
   }
-  const hit = rayHit(wallOrigin.set(pos.x, floor + .75, pos.z), wallDir.set(fx, 0, fz), forwardDist + .8);
-  const blocked = hit && hit.distance < forwardDist - .2 ? hit : null; // low ground lip at the wall foot is not a blocker
-  return { px, pz, gy: low, blocked: !!blocked };
+  // Base height = support at the wall centre (ramp surface mid-footprint),
+  // not the downhill low contact. Fall back to low if centre probe missed.
+  const gy = center !== null && center >= low && center <= high ? center : low;
+  // Occupancy: ray from the player to every foot contact, not just centre.
+  // A single centre ray let the closer fallback land inside the solid marble
+  // spawn screen; any contact whose path is cut short by geometry blocks.
+  let blocked = false;
+  for (const [x, z] of WALL_CONTACTS) {
+    const tx = px + WALL_SCALE * (fz*x + fx*z), tz = pz + WALL_SCALE * (-fx*x + fz*z);
+    const dx = tx - pos.x, dz = tz - pos.z, dist = Math.hypot(dx, dz);
+    if (dist < .01) continue;
+    const hit = rayHit(wallOrigin.set(pos.x, Math.max(floor, gy) + .75, pos.z),
+      wallDir.set(dx / dist, 0, dz / dist), dist + .8);
+    // Low ground lip at the wall foot is not a blocker (last .25m ignored).
+    if (hit && hit.distance < dist - .25) { blocked = true; break; }
+  }
+  return { px, pz, gy, blocked };
 }
 function setWallPose(mesh, yaw, point) {
   mesh.scale.setScalar(WALL_SCALE);
@@ -550,8 +568,11 @@ export function previewWall(pos, yaw) {
   wallGhost.visible = true;
   wallGhost.material.color.setHex(valid ? 0x62bbff : 0xff282d);
   wallGhost.material.opacity = valid ? .49 : .60;
-  wallGhost.material.depthTest = true;
-  wallGhost.renderOrder = 8;
+  // Restore 114 semantics: valid ghost depth-tested in-world; invalid (red)
+  // ghost depthTest=false + renderOrder 8 so the refusal stays visible
+  // through ramps/geometry instead of hiding under them.
+  wallGhost.material.depthTest = valid;
+  wallGhost.renderOrder = valid ? 0 : 8;
   setWallPose(wallGhost, yaw, point);
   return valid;
 }

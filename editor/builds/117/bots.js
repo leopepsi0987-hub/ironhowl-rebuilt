@@ -103,7 +103,9 @@ export class Bot {
 
       // defensive wall when hurt
       if (this.wallCd <= 0 && f.hp < 90 && Math.random() < dt * T.wallChance) {
-        if (deployWall(f.pos, this.yaw)) this.wallCd = 18;
+        // Bot yaw is atan2(dx,dz) (operative heading), opposite the player
+        // camera yaw deployWall expects — +PI puts the wall in front.
+        if (deployWall(f.pos, this.yaw + Math.PI)) this.wallCd = 18;
       }
     } else {
       // wander toward zone center
