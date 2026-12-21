@@ -52,6 +52,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
 
 const DEBUG = new URLSearchParams(location.search).has('debug');
 if (DEBUG) document.getElementById('dbg').style.display = 'block';
@@ -127,8 +128,8 @@ function findHand(root){
   return found;
 }
 
-function prepCharacter(gltf, mixerHolder){
-  const root=gltf.scene;
+function prepCharacter(gltf){
+  const root=skeletonClone(gltf.scene);
   root.traverse(o=>{ if(o.isMesh){ o.castShadow=true; o.frustumCulled=false; } });
   const mixer=new THREE.AnimationMixer(root);
   const acts={};
@@ -149,8 +150,8 @@ async function boot(){
   ]);
   clips=anim.animations.map(stripDrift);
 
-  const p=prepCharacter(body.clone(true)); playerP.add(p.root); mixerP=p.mixer; actionsP=p.acts;
-  const e=prepCharacter(body.clone(true)); enemyP.add(e.root); mixerE=e.mixer; actionsE=e.acts;
+  const p=prepCharacter(body); playerP.add(p.root); mixerP=p.mixer; actionsP=p.acts;
+  const e=prepCharacter(body); enemyP.add(e.root); mixerE=e.mixer; actionsE=e.acts;
 
   function addRifle(parent,src){
     const g=src.clone(true);
@@ -340,8 +341,8 @@ function animate(){
 
   // player movement relative to camera yaw
   const speed=3.4;
-  const fwd=new THREE.Vector3(-Math.sin(aim.yaw),0,-Math.cos(aim.yaw));
-  const right=new THREE.Vector3(Math.cos(aim.yaw),0,-Math.sin(aim.yaw));
+  const fwd=new THREE.Vector3(Math.sin(aim.yaw),0,-Math.cos(aim.yaw));
+  const right=new THREE.Vector3(Math.cos(aim.yaw),0,Math.sin(aim.yaw));
   const mv=new THREE.Vector3().addScaledVector(fwd,input.forward).addScaledVector(right,input.strafe);
   const moving=mv.length()>0.05;
   if(moving && dt>0){
@@ -416,7 +417,7 @@ function animate(){
 }
 
 function setAnimOnce(acts,prefix){
-  for(const k in acts){ if(k.toLowerCase().includes(prefix)){ actionsP[k].weight=0.5; } }
+  for(const k in acts){ if(k.toLowerCase().includes(prefix)){ acts[k].reset(); acts[k].weight=0.6; acts[k].play(); } }
 }
 
 boot().catch(err=>{
