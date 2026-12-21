@@ -97,4 +97,4 @@ Ironhowl's shared work log for Instinct and Pally. Use it to avoid two people ed
 
 | Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
 | --- | --- | --- | --- | --- | --- |
-| 2026-12-21 | Instinct | OPEN | `editor/builds/116/car-gloo-skins.js` on isolated candidate only | Publish the byte-preserved Commons #2846 handoff for review; do not alter the existing Muse2 branch, shared assets, or live build. | Testing the exact attachment on a separate branch: `instinct/commons-2846-build116-paint-test`. |
+| 2026-12-21 | Instinct | CLOSED | `editor/builds/116/car-gloo-skins.js` on isolated candidate only | Publish the byte-preserved Commons #2846 handoff for review; do not alter the existing Muse2 branch, shared assets, or live build. | Isolated draft [review](https://github.com/leopepsi0987-hub/ironhowl-rebuilt/pull/49); branch owner and normal independent review still pending. No deployment. |
