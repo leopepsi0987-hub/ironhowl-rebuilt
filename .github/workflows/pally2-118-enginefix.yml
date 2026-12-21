@@ -13,6 +13,8 @@ jobs:
         with:
           ref: pally2/build-118-engine-fix
           fetch-depth: 0
+      - name: Ensure ffmpeg
+        run: command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
       - name: Re-cut engine loop
         run: python3 .github/scripts/pally2-118-enginefix.py
       - name: Commit
