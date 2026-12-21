@@ -1,0 +1,246 @@
+<!doctype html><html><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>IronHowl Aim Test — muse2</title><style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#0b0e14;font-family:system-ui;color:#fff;touch-action:none;-webkit-user-select:none;user-select:none}
+#c{position:fixed;inset:0}.hud{position:fixed;z-index:5}
+#cross{left:50%;top:50%;transform:translate(-50%,-50%);font-size:26px;text-shadow:0 0 4px #000;pointer-events:none}
+#cross.lock{color:#ffd24a}
+#top{top:10px;left:50%;transform:translateX(-50%);display:flex;gap:6px}
+button{background:rgba(10,14,22,.75);color:#fff;border:1px solid #ffffff55;border-radius:10px;padding:9px 13px;font-size:14px}
+button.on{background:#c9971c;color:#111;font-weight:700}
+#pause{top:10px;right:10px}#hp{top:12px;left:12px;background:rgba(0,0,0,.5);padding:8px 11px;border-radius:9px}
+#joy{left:26px;bottom:26px;width:118px;height:118px;border:2px solid #ffffff44;border-radius:50%}
+#knob{position:absolute;left:39px;top:39px;width:40px;height:40px;background:#ffffff55;border-radius:50%}
+.btn{width:66px;height:66px;border-radius:50%;font-size:13px}
+#fire{right:26px;bottom:30px;width:84px;height:84px;background:rgba(190,40,40,.65)}
+#ads{right:126px;bottom:26px}#jump{right:34px;bottom:132px}
+#msg{left:50%;bottom:14px;transform:translateX(-50%);background:rgba(0,0,0,.55);padding:6px 12px;border-radius:8px;font-size:13px;white-space:nowrap}
+#rotate{display:none;inset:0;background:#0b0e14;z-index:20;align-items:center;justify-content:center;font-size:22px;text-align:center;padding:30px}
+@media(orientation:portrait){#rotate{display:flex}}
+#paused{display:none;inset:0;background:rgba(0,0,0,.65);z-index:15;align-items:center;justify-content:center;flex-direction:column;gap:14px}
+</style></head><body>
+<div id=c></div><div id=rotate>Rotate to landscape 📱↔️</div>
+<div class=hud id=cross>+</div>
+<div class=hud id=hp>HP 100 · Enemy 100</div>
+<div class=hud id=top>
+<button data-m=attack>⚔ Attack</button><button data-m=stand class=on>🧍 Stand</button><button data-m=move>🚶 Move</button>
+</div>
+<button class=hud id=pause>⏸</button>
+<div class=hud id=joy><div id=knob></div></div>
+<button class="hud btn" id=fire>FIRE</button><button class="hud btn" id=ads>ADS</button><button class="hud btn" id=jump>JUMP</button>
+<div class=hud id=msg>loading player…</div>
+<div class=hud id=paused><h2>Paused</h2><button id=resume>Resume</button></div>
+<script type=importmap>{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type=module>
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+import {KTX2Loader} from 'three/addons/loaders/KTX2Loader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+const BASE=location.pathname.includes('/editor/')?'models/':'https://leopepsi0987-hub.github.io/ironhowl-rebuilt/editor/models/';
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x87b5d6);scene.fog=new THREE.Fog(0x87b5d6,40,90);
+const cam=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,200);
+const ren=new THREE.WebGLRenderer({antialias:true});ren.setSize(innerWidth,innerHeight);ren.setPixelRatio(Math.min(devicePixelRatio,2));
+document.getElementById('c').appendChild(ren.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff,0x445533,1.6));
+const sun=new THREE.DirectionalLight(0xffffff,2);sun.position.set(10,18,6);scene.add(sun);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(70,70),new THREE.MeshStandardMaterial({color:0x6d8f57}));
+ground.rotation.x=-Math.PI/2;scene.add(ground);
+const walls=[];
+for(const [x,z,w,d,h] of [[-6,-12,6,.6,2.2],[7,-18,.6,8,2.2],[0,-26,10,.6,1.2],[-11,-22,4,4,3],[12,-8,3,3,1.6]]){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color:0x9a8f7d}));
+ m.position.set(x,h/2,z);scene.add(m);walls.push(m);}
+for(let i=0;i<14;i++){const t=new THREE.Mesh(new THREE.CylinderGeometry(.18,.25,2.6),new THREE.MeshStandardMaterial({color:0x6b4a2a}));
+ t.position.set(-16+Math.random()*32,1.3,-30+Math.random()*26);scene.add(t);
+ const s=new THREE.Mesh(new THREE.SphereGeometry(1.5),new THREE.MeshStandardMaterial({color:0x3f7031}));
+ s.position.copy(t.position);s.position.y=3.4;scene.add(s);}
+
+const loader=new GLTFLoader();loader.setMeshoptDecoder(MeshoptDecoder);
+// operative-gold-v1.glb REQUIRES KHR_texture_basisu (KTX2) — without this the load dies
+const ktx2=new KTX2Loader().setTranscoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/basis/').detectSupport(ren);
+loader.setKTX2Loader(ktx2);
+const load=(u,label)=>new Promise((res,rej)=>{
+ let tries=0;
+ const go=()=>loader.load(BASE+u,res,
+  e=>{if(e.total)msg(`loading ${label} ${Math.round(e.loaded/e.total*100)}%`);},
+  err=>{if(++tries<3){msg(`retry ${label} (${tries}/2)…`);setTimeout(go,1200*tries);}else rej(err);});
+ go();});
+let clips={},player=null,enemy=null;
+function makeChar(gltf,tint){
+ const obj=SkeletonUtils.clone(gltf.scene);
+ obj.traverse(o=>{if(o.isMesh){o.frustumCulled=false;if(tint&&o.material){o.material=o.material.clone();o.material.color?.multiply(new THREE.Color(tint));}}});
+ const g=new THREE.Group();g.add(obj);
+ const mixer=new THREE.AnimationMixer(obj),actions={};
+ for(const [n,c] of Object.entries(clips))actions[n]=mixer.clipAction(c);
+ return {g,obj,mixer,actions,cur:null,
+  play(n){if(this.cur===n||!actions[n])return;const a=actions[n];a.reset().fadeIn(.15).play();
+   if(this.cur&&actions[this.cur])actions[this.cur].fadeOut(.15);this.cur=n;}};
+}
+async function boot(){
+ try{
+  const body=await load('operative-gold-v1.glb','player');
+  const anims=await load('operative-anims.glb','animations');
+  for(const g of [anims])for(const c of g.animations){
+   // strip root drift on locomotion clips
+   for(const tr of c.tracks){if(tr.name==='Hips.position'){const v=tr.values,n=tr.times.length;
+     for(let a=0;a<3;a++){const d=v[(n-1)*3+a]-v[a];for(let i=0;i<n;i++)v[i*3+a]-=d*(i/(n-1));}}}
+   clips[c.name]=c;}
+  player=makeChar(body);enemy=makeChar(body,0xff8866);
+  player.g.position.set(0,0,4);enemy.g.position.set(0,0,-14);
+  scene.add(player.g,enemy.g);
+  window.__aimReady=true;msg('ready ✓ muse2 aim: torso magnet + drag-up lift · drag right side to aim');
+ }catch(e){window.__aimError=String(e&&e.message||e);msg('load failed: '+window.__aimError);console.error(e);}
+}
+const $=id=>document.getElementById(id),msg=t=>$('msg').textContent=t;
+boot();
+
+// ---- state / controls (touch + WASD/mouse) ----
+let yaw=0,pitch=0,vy=0,py=0,paused=false,mode='stand',ads=false,firing=false;
+let php=100,ehp=100,fireT=0,enemyT=0,moveT=0;
+const keys={},joy={x:0,y:0};
+addEventListener('keydown',e=>keys[e.code]=1);addEventListener('keyup',e=>keys[e.code]=0);
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight);});
+document.querySelectorAll('#top button').forEach(b=>b.onclick=()=>{mode=b.dataset.m;
+ document.querySelectorAll('#top button').forEach(x=>x.classList.toggle('on',x===b));});
+$('pause').onclick=()=>{paused=true;$('paused').style.display='flex';};
+$('resume').onclick=()=>{paused=false;$('paused').style.display='none';};
+const hold=(id,on,off)=>{const el=$(id);el.addEventListener('pointerdown',e=>{e.preventDefault();on();});
+ el.addEventListener('pointerup',off);el.addEventListener('pointercancel',off);el.addEventListener('pointerleave',off);};
+hold('fire',()=>firing=true,()=>firing=false);
+hold('ads',()=>ads=true,()=>ads=false);
+hold('jump',()=>{if(py===0)vy=5.2;},()=>{});
+// joystick
+let joyId=null;const joyEl=$('joy');
+joyEl.addEventListener('pointerdown',e=>{joyId=e.pointerId;joyEl.setPointerCapture(joyId);});
+joyEl.addEventListener('pointermove',e=>{if(e.pointerId!==joyId)return;const r=joyEl.getBoundingClientRect();
+ let dx=(e.clientX-r.left-59)/45,dy=(e.clientY-r.top-59)/45;const l=Math.hypot(dx,dy);
+ if(l>1){dx/=l;dy/=l;}joy.x=dx;joy.y=dy;$('knob').style.transform=`translate(${dx*36}px,${dy*36}px)`;});
+const joyEnd=()=>{joyId=null;joy.x=joy.y=0;$('knob').style.transform='';};
+joyEl.addEventListener('pointerup',joyEnd);joyEl.addEventListener('pointercancel',joyEnd);
+// aim drag: right half, not on buttons
+let aimId=null,lx=0,ly=0,dxAcc=0,dyAcc=0;
+addEventListener('pointerdown',e=>{if(e.clientX>innerWidth*.38&&e.target===ren.domElement){aimId=e.pointerId;lx=e.clientX;ly=e.clientY;}});
+addEventListener('pointermove',e=>{if(e.pointerId!==aimId)return;dxAcc+=e.clientX-lx;dyAcc+=e.clientY-ly;lx=e.clientX;ly=e.clientY;});
+addEventListener('pointerup',e=>{if(e.pointerId===aimId)aimId=null;});
+
+// ---- muse2 aiming: torso magnetism, acquire/release hysteresis, friction,
+// drag-up lift stored separately (headshots earned, no auto head lock),
+// occlusion-gated (never pulls through walls) ----
+let locked=false,lift=0;
+const ACQ=.105,REL=.19;
+function stepAim(dt){
+ const sens=ads?.00155:.0028;
+ if(!firing)lift=0;
+ let err=9,ty=0,tp=0,visible=false;
+ if(enemy){
+  const chest=enemy.g.position.clone();chest.y+=1.25;
+  const origin=cam.position.clone();
+  const dir=chest.clone().sub(origin),dist=dir.length();dir.normalize();
+  const ray=new THREE.Raycaster(origin,dir,0,dist-.4);
+  visible=ray.intersectObjects(walls).length===0;
+  ty=Math.atan2(chest.x-origin.x,-(chest.z-origin.z));
+  tp=Math.atan2(chest.y-origin.y,Math.hypot(chest.x-origin.x,chest.z-origin.z));
+  const dy=Math.atan2(Math.sin(ty-yaw),Math.cos(ty-yaw));
+  err=Math.hypot(dy,tp+lift-pitch);
+  if(!visible)locked=false;
+  else if(!locked&&err<ACQ)locked=true;
+  else if(locked&&err>REL)locked=false;
+ }
+ const fr=locked?.7:1;
+ yaw+=dxAcc*sens*fr;
+ if(firing&&locked){lift=THREE.MathUtils.clamp(lift-dyAcc*sens,-.4,.65);pitch-=dyAcc*sens;}
+ else pitch-=dyAcc*sens*fr;
+ dxAcc=dyAcc=0;
+ if(locked&&enemy){
+  const k=1-Math.exp(-15*dt);
+  yaw+=Math.atan2(Math.sin(ty-yaw),Math.cos(ty-yaw))*k;
+  pitch+=(tp+lift-pitch)*k;
+ }
+ pitch=THREE.MathUtils.clamp(pitch,-1.1,1.1);
+ $('cross').classList.toggle('lock',locked);
+}
+const tracers=[];
+function tracer(a,b,color){
+ const g=new THREE.BufferGeometry().setFromPoints([a,b]);
+ const l=new THREE.Line(g,new THREE.LineBasicMaterial({color}));scene.add(l);
+ tracers.push({l,t:.07});
+}
+function shoot(from,dir,who){
+ const ray=new THREE.Raycaster(from,dir,0,80);
+ const wallHit=ray.intersectObjects(walls)[0];
+ let end=from.clone().add(dir.clone().multiplyScalar(wallHit?wallHit.distance:60));
+ const target=who==='player'?enemy:player;
+ if(target){
+  const chest=target.g.position.clone();chest.y+=1.25;
+  const head=target.g.position.clone();head.y+=1.68;
+  const hitS=(c,r)=>{const oc=from.clone().sub(c),b=oc.dot(dir),d=b*b-(oc.lengthSq()-r*r);
+   if(d<0)return 1e9;const t=-b-Math.sqrt(d);return t>0?t:1e9;};
+  const th=hitS(head,.24),tb=hitS(chest,.42),t=Math.min(th,tb);
+  if(t<(wallHit?wallHit.distance:80)){
+   end=from.clone().add(dir.clone().multiplyScalar(t));
+   if(who==='player'){ehp-=th<tb?100:25;msg(th<tb?'HEADSHOT 💥':'hit');if(ehp<=0){ehp=100;msg('enemy down — respawned');}}
+   else php=Math.max(20,php-4); // non-lethal: feel only, floor 20
+  }
+ }
+ tracer(from,end,who==='player'?0xffd24a:0xff5544);
+}
+const clock=new THREE.Clock();
+function loop(){
+ requestAnimationFrame(loop);
+ const dt=Math.min(clock.getDelta(),.05);
+ if(paused){ren.render(scene,cam);return;}
+ stepAim(dt);
+ // movement camera-relative
+ let mx=joy.x+(keys.KeyD?1:0)-(keys.KeyA?1:0),mz=-joy.y+(keys.KeyW?1:0)-(keys.KeyS?1:0);
+ const ml=Math.hypot(mx,mz);if(ml>1){mx/=ml;mz/=ml;}
+ const sp=ads?2.2:5;
+ if(player){
+  const sin=Math.sin(yaw),cos=Math.cos(yaw);
+  player.g.position.x+=(mx*cos+mz*sin)*sp*dt;
+  player.g.position.z+=(-mx*sin+mz*cos)*sp*dt;
+  player.g.position.x=THREE.MathUtils.clamp(player.g.position.x,-20,20);
+  player.g.position.z=THREE.MathUtils.clamp(player.g.position.z,-32,10);
+  vy-=14*dt;py=Math.max(0,py+vy*dt);if(py===0)vy=0;
+  player.g.position.y=py;
+  player.g.rotation.y=yaw+Math.PI;
+  player.play(py>0?'rifle_jump':firing?'firing_rifle':ml>.15?(mz<-.3?'run_backwards':'rifle_run'):'rifle_aiming_idle');
+  player.mixer.update(dt);
+ }
+ // enemy behaviour
+ if(enemy&&player){
+  enemy.g.rotation.y=Math.atan2(player.g.position.x-enemy.g.position.x,player.g.position.z-enemy.g.position.z);
+  if(mode==='move'){
+   moveT+=dt;enemy.g.position.x=Math.sin(moveT*.55)*7;enemy.g.position.z=-14+Math.cos(moveT*.37)*3;
+   enemy.play('rifle_run');
+  }else if(mode==='attack'){
+   enemy.play('firing_rifle');enemyT-=dt;
+   if(enemyT<=0){enemyT=.28;
+    const from=enemy.g.position.clone();from.y+=1.45;
+    const to=player.g.position.clone();to.y+=1.25;
+    to.x+=(Math.random()-.5)*1.1;to.y+=(Math.random()-.5)*.7;
+    shoot(from,to.sub(from).normalize(),'enemy');}
+  }else enemy.play('rifle_aiming_idle');
+  enemy.mixer.update(dt);
+ }
+ // player fire
+ fireT-=dt;
+ if(firing&&fireT<=0&&player){fireT=.11;
+  const dir=new THREE.Vector3(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));
+  dir.x+=(Math.random()-.5)*.012;dir.y+=(Math.random()-.5)*.012;dir.normalize();
+  shoot(cam.position.clone(),dir,'player');}
+ php=Math.min(100,php+dt*3);
+ $('hp').textContent=`HP ${Math.round(php)} · Enemy ${Math.max(0,Math.round(ehp))}${locked?' · 🎯 locked':''}`;
+ for(let i=tracers.length-1;i>=0;i--){tracers[i].t-=dt;
+  if(tracers[i].t<=0){scene.remove(tracers[i].l);tracers.splice(i,1);}}
+ // third-person camera
+ const back=ads?1.6:3.4,side=ads?.55:.85;
+ const p=player?player.g.position:new THREE.Vector3(0,0,4);
+ cam.position.set(p.x-Math.sin(yaw)*back+Math.cos(yaw)*side,p.y+1.75+Math.sin(pitch)*1.2,p.z+Math.cos(yaw)*back+Math.sin(yaw)*side);
+ cam.rotation.order='YXZ';cam.rotation.y=-yaw+Math.PI;cam.rotation.x=pitch;
+ // fix: look along aim dir
+ const look=cam.position.clone().add(new THREE.Vector3(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)).multiplyScalar(10));
+ cam.lookAt(look);
+ cam.fov=ads?42:62;cam.updateProjectionMatrix();
+ ren.render(scene,cam);
+}
+loop();
+</script></body></html>
