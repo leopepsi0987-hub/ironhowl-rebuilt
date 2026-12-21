@@ -150,7 +150,9 @@
   #btnWall svg, #btnRun svg, #btnAds svg, #btnJump svg, #btnCrouch svg, #btnProne svg, #btnReload svg{ width:24px; height:24px; }
   #btnMenu svg, #btnSettings svg{ width:20px; height:20px; }
   #btnSettings{ left:1.5%; top:27%; width:40px; height:40px; }
-  #btnFire svg{ width:30px; height:30px; }
+  #btnFire{ flex-direction:column; gap:1px; }
+  #btnFire .cecap{ display:block; font-size:9px; letter-spacing:1px; line-height:1; }
+  #btnFire svg{ width:36px; height:36px; }
   #btnWall[aria-pressed=true]{ background:#44351ed9; border-color:#ffca6b; }
   #btnNade svg, #btnMedkit svg{ width:24px; height:24px; }
   .tbtn .ceico-img{ width:27px; height:27px; object-fit:cover; border-radius:50%; mix-blend-mode:screen; pointer-events:none; }

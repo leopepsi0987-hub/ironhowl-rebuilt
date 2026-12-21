@@ -133,6 +133,17 @@ FIRE_MODE_ICON.pump = FIRE_MODE_ICON.single;
 const FIRE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5c1.7 2.1 2.6 3.9 2.6 6.1v6.6a2.6 2.6 0 0 1-5.2 0V8.6c0-2.2.9-4 2.6-6.1z"/><path d="M9.4 18.8h5.2"/></svg>';
 const PLACE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v9"/><path d="M7.5 9.5L12 14l4.5-4.5"/><path d="M5 19h14"/></svg>';
 
+// Touch Fire control shows the firing-mode glyph itself (the ammo HUD is
+// hidden on touch, body.touch-controls #ammo). Wall mode keeps PLACE,
+// melee/no-mode falls back to the flame icon.
+function renderFireButton(wall, fireMode) {
+  const bf = $('btnFire'); if (!bf) return;
+  const glyph = !wall && FIRE_MODE_ICON[fireMode];
+  bf.innerHTML = (wall ? PLACE_ICON : glyph || FIRE_ICON) +
+    '<span class="cecap">' + (wall ? 'PLACE' : 'FIRE') + '</span>';
+  bf.setAttribute('aria-label', wall ? 'Place wall' : glyph ? `Fire, ${fireMode} mode` : 'Fire');
+}
+
 // ---- squad buy-phase shop ----
 let shopBtnEl = null;
 function squadRange(id) { const d = DAMAGE[id]; return d ? Math.round(20 + (d.rangeStat / 100) * 180) : 0; }
@@ -175,8 +186,8 @@ export const ui = {
     if ($('btnWall').getAttribute('aria-pressed') !== pressed) {
       $('btnWall').setAttribute('aria-pressed', pressed);
       layer.classList.toggle('wall-mode', !!wall);
-      const bf = $('btnFire');
-      bf.innerHTML = (wall ? PLACE_ICON : FIRE_ICON) + '<span class="cecap">' + (wall ? 'PLACE' : 'FIRE') + '</span>';
+      this._wallMode = !!wall;
+      renderFireButton(this._wallMode, this._fireMode);
     }
     layer.classList.toggle('wall-invalid', !!wall && !valid);
     if (wall) {
@@ -525,6 +536,10 @@ export const ui = {
     $('healthbar').firstElementChild.style.width = Math.max(0, hp / maxHp * 100) + '%';
     $('healthnum').textContent = Math.max(0, Math.ceil(hp)) + '/' + maxHp;
     const glyph = FIRE_MODE_ICON[fireMode] || ''; // inline gold SVG, no <img>/filter
+    if (fireMode !== this._fireMode) { // touch: glyph lives on btnFire, ammo HUD hidden
+      this._fireMode = fireMode;
+      renderFireButton(!!this._wallMode, fireMode);
+    }
     const ammoHtml = `${mag === 0 ? '—' : ammo}<small>${wname} ${glyph}</small>`; // cached write (review F3)
     if (ammoHtml !== this._ammoHtml) { $('ammo').innerHTML = ammoHtml; this._ammoHtml = ammoHtml; }
     $('wallcd').style.display = wallCd === null ? 'none' : 'block';
