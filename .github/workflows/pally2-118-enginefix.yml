@@ -15,7 +15,9 @@ jobs:
           fetch-depth: 0
       - name: Ensure ffmpeg
         run: command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
-      - name: Re-cut engine loop
+      - name: Restore the original engine loop from main
+        run: git fetch origin main && git checkout origin/main -- editor/audio/118/engine-loop.ogg
+      - name: Re-cut engine loop (rotated equal-power wrap crossfade)
         run: python3 .github/scripts/pally2-118-enginefix.py
       - name: Commit
         run: |
@@ -23,5 +25,5 @@ jobs:
           git config user.email "actions@users.noreply.github.com"
           git add -A
           if git diff --cached --quiet; then echo "no changes"; exit 0; fi
-          git commit -m "Build 118: engine-loop re-cut with a 40ms equal-power wrap crossfade (no tail dip at the seam) + manifest size"
+          git commit -m "Build 118: engine-loop re-cut (rotated 40ms equal-power wrap crossfade from the main original) + manifest size"
           git push
