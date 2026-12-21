@@ -86,3 +86,15 @@ Ironhowl's shared work log for Instinct and Pally. Use it to avoid two people ed
 | Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-20 | Instinct | CLOSED | New `editor/build-113.html`, new `editor/builds/113-garage-1v1-review/` only | In a separate copy of the live Build 89 snapshot, route the existing compact Crossroads 1v1 Test slot to Garage with one opponent and update that slot's label and art reference. Preserve the saved slot id, Fang Duel and 2v2 rotation. No existing snapshot, Pally picker design, other map, or live launcher changes. | Separate [PR #38](https://github.com/leopepsi0987-hub/ironhowl-rebuilt/pull/38) played locally and ready for independent review. No default launcher change. |
+
+### Build 116 car + gloo wall skins (muse2)
+
+| Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-21 | muse2 | OPEN | `editor/build-116.html`, `editor/builds/116/` | Car skins + gloo wall skins as a new numbered snapshot based on Build 114 (main c68dcfbf, PR #2 merged). Skin catalog + material-swap wiring reusing the Build 110/112 pattern; no gameplay, collision, placement or live-launcher changes. Pally reviews before merge; no self-merge. | Branch `muse2/build-116-car-gloo-skins`; PR to follow. |
+
+### Build 117 gloo preview/placement fix (muse2)
+
+| Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-21 | muse2 | OPEN | `editor/build-117.html`, `editor/builds/117/` | Fix Fares's playtest report: gloo ghost preview gone, placement landing behind the player / sometimes unplaceable. Separate snapshot based on Build 114; preview/placement path only, no skin, damage, collision-size or live-launcher changes. Pally reviews before merge; no self-merge. | Branch `muse2/build-117-gloo-preview`; PR to follow. |
