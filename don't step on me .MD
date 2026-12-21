@@ -92,3 +92,9 @@ Ironhowl's shared work log for Instinct and Pally. Use it to avoid two people ed
 | Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-21 | Pally2 | OPEN | `editor/audio/` sound files; later a numbered snapshot `editor/builds/118/` and `editor/build-118.html` if one is cut | Build 118 sounds. Correction (2026-12-21 01:38): the pages live in `editor/`, so the game loads `editor/audio/` — 31 files, and it already has step-soft.ogg, step-hard.ogg, br-wind.ogg, equip.mp3 and select.mp3. An earlier version of this row said five files were missing; that came from checking the repo-root `audio/` folder, which is the wrong one. Nothing is missing. Work: improve those five (level-matched by RMS and length-matched to the current files) and add new ones — engine-loop.ogg, mag-out.mp3, mag-in.mp3, bolt-pull.mp3, click-thud-bolt.mp3 — then wire them in a new numbered snapshot. No existing build, skins, glyph or launcher files touched. | Branch `pally2/build-118-sounds`; claim only — audio files not landed in a build yet, none phone-tested. |
+
+### Build 121 isolated Backpack and throwable art review
+
+| Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-21 | Instinct | OPEN | New `editor/build-121.html` and `editor/builds/121-backpack-art-review/` only | Package the tested Build 89 Backpack and throwable art as a separate numbered review. Reuse four shipped ammo images and restore only the two original Ironhowl flash/smoke PNGs, scoped to this snapshot. Retest item counts, layout and touch cycling. No changes to item logic, Armoury, shared art, map lineups, existing builds or default launcher. | `instinct/build-121-backpack-art-review`; independent review only. |
