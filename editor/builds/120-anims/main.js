@@ -2271,6 +2271,10 @@ function frame(dt, doRender, rawDt) {
               playAnim(p.char,an,.09,true);
               const a=p.char.actions[an];
               if (a) a.timeScale=a.getClip().duration/.72;
+            }else if (an==='prone_reload' && p.weapon.def.reload > 0) {
+              playAnim(p.char,an);
+              const a=p.char.actions[an];
+              if (a) { a.setLoop(THREE.LoopOnce,1); a.clampWhenFinished=true; a.timeScale=a.getClip().duration/p.weapon.def.reload; }
             }else playAnim(p.char,an);
             p.char._lastFireGait=null;
           }
