@@ -92,3 +92,9 @@ Ironhowl's shared work log for Instinct and Pally. Use it to avoid two people ed
 | Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-21 | Pally2 | OPEN | `editor/audio/` sound files; later a numbered snapshot `editor/builds/118/` and `editor/build-118.html` if one is cut | Build 118 sounds. Correction (2026-12-21 01:38): the pages live in `editor/`, so the game loads `editor/audio/` — 31 files, and it already has step-soft.ogg, step-hard.ogg, br-wind.ogg, equip.mp3 and select.mp3. An earlier version of this row said five files were missing; that came from checking the repo-root `audio/` folder, which is the wrong one. Nothing is missing. Work: improve those five (level-matched by RMS and length-matched to the current files) and add new ones — engine-loop.ogg, mag-out.mp3, mag-in.mp3, bolt-pull.mp3, click-thud-bolt.mp3 — then wire them in a new numbered snapshot. No existing build, skins, glyph or launcher files touched. | Branch `pally2/build-118-sounds`; claim only — audio files not landed in a build yet, none phone-tested. |
+
+### Build 122 isolated standing reload review
+
+| Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-21 | Instinct | CLOSED | New `editor/build-122.html` and `editor/builds/122-standing-reload-review/` only | Package the tested Gold/AK standing hip reload bridge from Build 89 in a standalone review, restricted to the solo Garage route. Retest the numbered entry and both movement transitions. No new assets, weapon logic, prone/crouch/medkit motion, existing snapshots or default launcher edits. | `instinct/build-122-standing-reload-review`; independent review: [draft PR #61](https://github.com/leopepsi0987-hub/ironhowl-rebuilt/pull/61). Local numbered check complete; no merge or deployment. |
