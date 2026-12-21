@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor" role="img" aria-label="IronHowl fire mode: auto">
+  <line x1="18" y1="58" x2="62" y2="58" stroke="currentColor" stroke-width="13" stroke-linecap="round"/>
+  <path d="M78.0 40.8 L111.4 37.0 L138.7 38.7 L170.0 58.0 L138.7 77.3 L111.4 79.0 L78.0 75.2 Z"/><rect x="92.7" y="37.0" width="5.9" height="42.0" fill="black" fill-opacity="0.35"/>
+  <path d="M178.0 40.8 L200.5 37.0 L218.9 38.7 L240.0 58.0 L218.9 77.3 L200.5 79.0 L178.0 75.2 Z"/><rect x="187.9" y="37.0" width="5.9" height="42.0" fill="black" fill-opacity="0.35"/>
+  <line x1="18" y1="128" x2="48" y2="128" stroke="currentColor" stroke-width="13" stroke-linecap="round"/>
+  <path d="M62.0 110.8 L95.4 107.0 L122.7 108.7 L154.0 128.0 L122.7 147.3 L95.4 149.0 L62.0 145.2 Z"/><rect x="76.7" y="107.0" width="5.9" height="42.0" fill="black" fill-opacity="0.35"/>
+  <path d="M162.0 110.8 L190.3 107.0 L213.5 108.7 L240.0 128.0 L213.5 147.3 L190.3 149.0 L162.0 145.2 Z"/><rect x="174.5" y="107.0" width="5.9" height="42.0" fill="black" fill-opacity="0.35"/>
+  <line x1="18" y1="198" x2="62" y2="198" stroke="currentColor" stroke-width="13" stroke-linecap="round"/>
+  <path d="M78.0 180.8 L111.4 177.0 L138.7 178.7 L170.0 198.0 L138.7 217.3 L111.4 219.0 L78.0 215.2 Z"/><rect x="92.7" y="177.0" width="5.9" height="42.0" fill="black" fill-opacity="0.35"/>
+  <path d="M178.0 180.8 L200.5 177.0 L218.9 178.7 L240.0 198.0 L218.9 217.3 L200.5 219.0 L178.0 215.2 Z"/><rect x="187.9" y="177.0" width="5.9" height="42.0" fill="black" fill-opacity="0.35"/>
+</svg>
