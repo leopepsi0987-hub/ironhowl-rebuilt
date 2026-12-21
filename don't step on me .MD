@@ -92,3 +92,9 @@ Ironhowl's shared work log for Instinct and Pally. Use it to avoid two people ed
 | Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-21 | Pally2 | OPEN | `editor/audio/` sound files; later a numbered snapshot `editor/builds/118/` and `editor/build-118.html` if one is cut | Build 118 sounds. Correction (2026-12-21 01:38): the pages live in `editor/`, so the game loads `editor/audio/` — 31 files, and it already has step-soft.ogg, step-hard.ogg, br-wind.ogg, equip.mp3 and select.mp3. An earlier version of this row said five files were missing; that came from checking the repo-root `audio/` folder, which is the wrong one. Nothing is missing. Work: improve those five (level-matched by RMS and length-matched to the current files) and add new ones — engine-loop.ogg, mag-out.mp3, mag-in.mp3, bolt-pull.mp3, click-thud-bolt.mp3 — then wire them in a new numbered snapshot. No existing build, skins, glyph or launcher files touched. | Branch `pally2/build-118-sounds`; claim only — audio files not landed in a build yet, none phone-tested. |
+
+### Isolated same-character outfit equip QA
+
+| Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-21 | Instinct | OPEN | Private scratch shop candidate only: local launcher, catalog, lobby equip module and shop UI; no tracked gameplay files | Check equip and stock restore for cosmetic variants on one unchanged character rig, in a private lobby only. Do not change prices, ownership, existing outfit work, shop design, snapshots or default. | Private local QA only. No numbered build, gameplay branch or deployment. |
