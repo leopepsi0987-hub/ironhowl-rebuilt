@@ -43,18 +43,69 @@ function skinTexture(skin) {
 export function selectedSkin(kind) {
   try { const sel = JSON.parse(localStorage.getItem('ih_sel') || '{}'); return kind === 'car' ? sel.carskin : sel.glooskin; } catch (e) { return null; }
 }
-const KEEP = /glass|window|tire|tyre|wheel|rim|light|lamp|chrome|mirror|interior|seat|grille|exhaust/i;
+// Paint allowlist, proven against the real GLBs (Dec 21, PR #44 reviews by
+// Instinct/pally2/Muse1). Default is KEEP: unnamed/generic slots never paint.
+// Per model, node AND material slot must both match (nodePaint alone used to
+// bypass slot checks and repaint trim/badges/engine/plate/glass):
+//  corvette: material CM_CarPaint_Max1 only (19 prims). Parent names contain
+//    "CarPaint" for every prim in the group, so node name must not paint.
+//  gtr: parent *_carpaint AND material Material.001 (4 prims; Material.002
+//    is carbon/chrome/rims, Material.006 underside, Material.007 plate).
+//  truck70: parent body/hood/frontdoors/passdoors/backdoor_low* AND material
+//    Material/Material2 (5 prims; those atlases are shared with glass/dash/
+//    suspension/interior, so material alone must not paint).
+//  monster: material DrawCall_1Shape only (1 prim, body shell; node is
+//    DrawCall_1Shape_24_0 — match the material, not the node. DrawCall_3Shape
+//    is chassis/cage, DrawCall{,_2,_4,_5}Shape are wheels).
+// Glass/tyres/rims/lights/chrome/interior/plate/badge/emblem/trim keep stock.
+const KEEP_MAT = /glass|window|tire|tyre|wheel|rim|light|lamp|chrome|mirror|interior|seat|grille|exhaust|plate|badge|emblem|trim/i;
+function isPaintSlot(o, m) {
+  if (!m || KEEP_MAT.test(m.name || '')) return false;
+  const parent = o.parent?.name || '';
+  if (/carpaint/i.test(m.name || '')) return true;                    // corvette
+  if (m.name === 'DrawCall_1Shape') return true;                      // monster body
+  if (/(^|_)carpaint$/i.test(parent) && m.name === 'Material.001') return true; // gtr
+  if (/^(body|hood|frontdoors|passdoors|backdoor)_low/i.test(parent) &&
+      (m.name === 'Material' || m.name === 'Material2')) return true; // truck70
+  return false;
+}
+// Painted clones are cached per (stock material, skin) and stock materials
+// are remembered per mesh, so re-applying/switching skins leaks no clones
+// and applyCarSkin(root, null) restores stock.
+const paintCache = new WeakMap();
+function paintedClone(stock, skin, tex) {
+  let bySkin = paintCache.get(stock);
+  if (!bySkin) { bySkin = new Map(); paintCache.set(stock, bySkin); }
+  if (bySkin.has(skin.id)) return bySkin.get(skin.id);
+  const n = stock.clone(); n.map = tex;
+  if (n.color) n.color.set('#ffffff');
+  if (n.emissive) n.emissive.set('#000000'); // truck70 body atlas is emissive-white
+  n.transparent = false; n.opacity = 1; n.needsUpdate = true;
+  bySkin.set(skin.id, n); return n;
+}
 export function applyCarSkin(root, skinId) {
-  const skin = CAR_SKINS.find(s => s.id === skinId); if (!root || !skin) return false;
-  const tex = skinTexture(skin); let painted = 0;
+  if (!root) return false;
+  const skin = CAR_SKINS.find(s => s.id === skinId) || null;
+  const tex = skin ? skinTexture(skin) : null; let painted = 0;
   root.traverse(o => {
-    if (!o.isMesh || KEEP.test(o.name + ' ' + (o.parent?.name || ''))) return;
-    const paint = m => { if (!m || KEEP.test(m.name || '')) return m; const n = m.clone(); n.map = tex; if (n.color) n.color.set('#ffffff'); n.needsUpdate = true; painted++; return n; };
-    o.material = Array.isArray(o.material) ? o.material.map(paint) : paint(o.material);
+    if (!o.isMesh) return;
+    o.userData.ihStockMaterial ??= o.material;
+    const stock = o.userData.ihStockMaterial;
+    const paint = m => {
+      if (!skin || !isPaintSlot(o, m)) return m;
+      painted++; return paintedClone(m, skin, tex);
+    };
+    o.material = Array.isArray(stock) ? stock.map(paint) : paint(stock);
   });
   return painted > 0;
 }
+// One shared material per gloo skin (not per wall): damage stages are cached
+// per base material in gloo-damage.js, and setGlooDamage swaps only the
+// damaged wall's mesh material, so same-skin walls stay independent.
+const glooMatCache = new Map();
 export function glooSkinMaterial(skinId) {
   const skin = GLOO_SKINS.find(s => s.id === skinId); if (!skin) return null;
-  return new THREE.MeshBasicMaterial({ map: skinTexture(skin), color: 0xffffff, side: THREE.DoubleSide });
+  if (!glooMatCache.has(skin.id))
+    glooMatCache.set(skin.id, new THREE.MeshBasicMaterial({ map: skinTexture(skin), color: 0xffffff, side: THREE.DoubleSide }));
+  return glooMatCache.get(skin.id);
 }
