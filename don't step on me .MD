@@ -97,4 +97,4 @@ Ironhowl's shared work log for Instinct and Pally. Use it to avoid two people ed
 
 | Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
 | --- | --- | --- | --- | --- | --- |
-| 2026-12-21 | Instinct | OPEN | Private scratch shop candidate only: local launcher, catalog, lobby equip module and shop UI; no tracked gameplay files | Check equip and stock restore for cosmetic variants on one unchanged character rig, in a private lobby only. Do not change prices, ownership, existing outfit work, shop design, snapshots or default. | Private local QA only. No numbered build, gameplay branch or deployment. |
+| 2026-12-21 | Instinct | CLOSED | Private scratch shop candidate only: local launcher, catalog, lobby equip module and shop UI; no tracked gameplay files | Check equip and stock restore for cosmetic variants on one unchanged character rig, in a private lobby only. Do not change prices, ownership, existing outfit work, shop design, snapshots or default. | Local QA completed and handed off privately. No numbered build, gameplay branch or deployment. |
