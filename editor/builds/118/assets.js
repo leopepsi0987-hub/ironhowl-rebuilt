@@ -302,11 +302,10 @@ async function dlBytes(url, onprog, signal) {
         etag = resp.headers.get('etag') || etag;
         lastMod = resp.headers.get('last-modified') || lastMod;
       }
-      const _enc = resp.headers.get('content-encoding');
-      const _cl = +resp.headers.get('content-length') || 0;
-      // gzip/br responses report the compressed length while fetch hands us the
-      // decoded body: trust the manifest's exact size, never the header, then.
-      const total = known || (_enc ? 0 : (resp.status === 206 ? got + _cl : _cl)) || 0;
+      // A proxy can gzip the response, so content-length may be the compressed
+      // size while fetch hands us the decoded body (and the encoding header can
+      // be stripped). The only trustworthy total is the manifest's exact size.
+      const total = known || 0;
       const reader = resp.body.getReader();
       for (;;) {
         const { done, value } = await entryWait(reader.read(), signal, signal ? 35000 : 0, 'Receiving download');
@@ -555,6 +554,7 @@ const LITE_KEYS = ['garage', 'garagecol', 'wall', 'anims', 'animsx', DEFAULT_OP,
   'snd_rifle', 'snd_carbine', 'snd_pistol', 'snd_kill', 'snd_death', 'snd_hurt', 'snd_hurt2', 'snd_step', 'snd_jump', 'snd_land', 'snd_spawn', 'snd_dryfire', 'snd_reload', 'snd_hit', 'snd_click'];
 export async function loadAll(onProgress, renderer, sequential = false, lite = false) {
   R = renderer || R;
+  await manifest();
   const keys = lite ? LITE_KEYS : Object.keys(DEFS);
   let done = 0;
   const tick = (label) => { done++; onProgress(done / keys.length, label); };
