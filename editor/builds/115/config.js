@@ -164,9 +164,9 @@ export const PACKS = [
 
 // Game modes from the original. blue/red = team sizes this build can field.
 export const MODES = [
-  { id: 'test',      hiddenFromPicker:true, name: 'TEST',     map: 'GARAGE',          desc: 'Solo garage sandbox. Textures, collision and controls.', card: 'builds/114-map-lineup-review/garage-card.webp', playable: true, blue: 1, red: 0, mapKey: 'garage' },
+  { id: 'test',      hiddenFromPicker:true, name: 'TEST',     map: 'GARAGE',          desc: 'Solo garage sandbox. Textures, collision and controls.', card: 'art/card-2v2-rotation-v58.webp', playable: true, blue: 1, red: 0, mapKey: 'garage' },
   {id:'ironclash',name:'PACKFRONT',map:'ARENA ROTATION',desc:'One 4v4 mode. Four arenas rotate as you play.',card:'art/card-4v4-rotation-v58.webp',playable:true,blue:4,red:4,arenaSet:true,mapKey:'crossroads'},
   {id:'crossroads2v2',name:'2V2',map:'ARENA ROTATION',desc:'Garage, Crossroads Depot, Echo Gallery and Moonwell. Two rounds per arena.',card:'art/card-2v2-rotation-v58.webp',playable:true,blue:2,red:2,arenaSet:true,mapKey:'garage'},
   { id: 'lasthowl',  name: 'LAST HOWL', map: 'NEW ISLAND',    desc: 'Thirty fighters drop in. Loot, outrun the storm, be the last one standing.', card: 'art/card-new-island-v57.webp', playable: true, br: true, blue: 1, red: 29, mapKey: 'br2' },
-  {id:'crossroads1v1',name:'1V1 TEST',map:'ARENA ROTATION',desc:'One opponent. Garage, Crossroads Depot, Echo Gallery and Moonwell rotate each match.',card:'builds/114-map-lineup-review/garage-card.webp',playable:true,blue:1,red:1,mapKey:'garage'},
+  {id:'crossroads1v1',name:'1V1 TEST',map:'ARENA ROTATION',desc:'One opponent. Garage, Crossroads Depot, Echo Gallery and Moonwell rotate each match.',card:'art/card-2v2-rotation-v58.webp',playable:true,blue:1,red:1,mapKey:'garage'},
 ];

@@ -120,9 +120,16 @@ function tabs(box, names, current, onPick) {
 }
 
 // Build 115 (muse1 v2 glyphs, Pally PASS): firing-mode glyph per weapon mode.
-// SVG landed (same geometry as PNG, currentColor tint); PNGs stay in the room zip
-// because the GitHub connector push is UTF-8 only. pump reuses single, melee none.
-export const FIRE_MODE_ICON = { single:'builds/115/icons/fire-single.svg', pump:'builds/115/icons/fire-single.svg', burst:'builds/115/icons/fire-burst.svg', auto:'builds/115/icons/fire-auto.svg', bolt:'builds/115/icons/fire-bolt.svg' };
+// Glyphs inlined (muse1 v2 geometry): currentColor via <img> renders black,
+// so HUD uses inline SVG hard-filled gold; icons/*.svg kept in sync, also gold.
+export const FIRE_MODE_ICON = {
+  single: '<svg viewBox="0 0 256 256" width="32" height="32" fill="#e8c15a" role="img" aria-label="fire mode single" style="vertical-align:-9px"><path d="M20.0 83.7 L98.4 74.0 L162.6 78.3 L236.0 128.0 L162.6 177.7 L98.4 182.0 L20.0 172.3 Z"/><rect x="54.6" y="74.0" width="15.1" height="108.0" fill="black" fill-opacity="0.35"/></svg>',
+  burst: '<svg viewBox="0 0 256 256" width="32" height="32" fill="#e8c15a" role="img" aria-label="fire mode burst" style="vertical-align:-9px"><path d="M96.0 40.7 L142.5 36.0 L180.5 38.1 L224.0 62.0 L180.5 85.9 L142.5 88.0 L96.0 83.3 Z"/><rect x="116.5" y="36.0" width="7.3" height="52.0" fill="black" fill-opacity="0.35"/>\n  <path d="M40.0 106.7 L86.5 102.0 L124.5 104.1 L168.0 128.0 L124.5 151.9 L86.5 154.0 L40.0 149.3 Z"/><rect x="60.5" y="102.0" width="7.3" height="52.0" fill="black" fill-opacity="0.35"/>\n  <path d="M96.0 172.7 L142.5 168.0 L180.5 170.1 L224.0 194.0 L180.5 217.9 L142.5 220.0 L96.0 215.3 Z"/><rect x="116.5" y="168.0" width="7.3" height="52.0" fill="black" fill-opacity="0.35"/></svg>',
+  auto: '<svg viewBox="0 0 256 256" width="32" height="32" fill="#e8c15a" role="img" aria-label="fire mode auto" style="vertical-align:-9px"><line x1="18" y1="58" x2="62" y2="58" stroke="#e8c15a" stroke-width="13" stroke-linecap="round"/>\n  <path d="M78.0 40.8 L111.4 37.0 L138.7 38.7 L170.0 58.0 L138.7 77.3 L111.4 79.0 L78.0 75.2 Z"/><rect x="92.7" y="37.0" width="5.9" height="42.0" fill="black" fill-opacity="0.35"/>\n  <path d="M178.0 40.8 L200.5 37.0 L218.9 38.7 L240.0 58.0 L218.9 77.3 L200.5 79.0 L178.0 75.2 Z"/><rect x="187.9" y="37.0" width="5.9" height="42.0" fill="black" fill-opacity="0.35"/>\n  <line x1="18" y1="128" x2="48" y2="128" stroke="#e8c15a" stroke-width="13" stroke-linecap="round"/>\n  <path d="M62.0 110.8 L95.4 107.0 L122.7 108.7 L154.0 128.0 L122.7 147.3 L95.4 149.0 L62.0 145.2 Z"/><rect x="76.7" y="107.0" width="5.9" height="42.0" fill="black" fill-opacity="0.35"/>\n  <path d="M162.0 110.8 L190.3 107.0 L213.5 108.7 L240.0 128.0 L213.5 147.3 L190.3 149.0 L162.0 145.2 Z"/><rect x="174.5" y="107.0" width="5.9" height="42.0" fill="black" fill-opacity="0.35"/>\n  <line x1="18" y1="198" x2="62" y2="198" stroke="#e8c15a" stroke-width="13" stroke-linecap="round"/>\n  <path d="M78.0 180.8 L111.4 177.0 L138.7 178.7 L170.0 198.0 L138.7 217.3 L111.4 219.0 L78.0 215.2 Z"/><rect x="92.7" y="177.0" width="5.9" height="42.0" fill="black" fill-opacity="0.35"/>\n  <path d="M178.0 180.8 L200.5 177.0 L218.9 178.7 L240.0 198.0 L218.9 217.3 L200.5 219.0 L178.0 215.2 Z"/><rect x="187.9" y="177.0" width="5.9" height="42.0" fill="black" fill-opacity="0.35"/></svg>',
+  bolt: '<svg viewBox="0 0 256 256" width="32" height="32" fill="#e8c15a" role="img" aria-label="fire mode bolt" style="vertical-align:-9px"><circle cx="118" cy="128" r="83.5" fill="none" stroke="#e8c15a" stroke-width="17"/>\n  <line x1="118" y1="14" x2="118" y2="52" stroke="#e8c15a" stroke-width="15" stroke-linecap="round"/>\n  <line x1="118" y1="204" x2="118" y2="242" stroke="#e8c15a" stroke-width="15" stroke-linecap="round"/>\n  <line x1="4" y1="128" x2="34" y2="128" stroke="#e8c15a" stroke-width="15" stroke-linecap="round"/>\n  <path d="M58.0 105.9 L102.3 101.0 L138.5 103.2 L180.0 128.0 L138.5 152.8 L102.3 155.0 L58.0 150.1 Z"/><rect x="77.5" y="101.0" width="7.6" height="54.0" fill="black" fill-opacity="0.35"/>\n  <line x1="196" y1="196" x2="224" y2="224" stroke="#e8c15a" stroke-width="16" stroke-linecap="round"/>\n  <circle cx="230" cy="230" r="17"/></svg>',
+  pump: null, // filled below (same glyph as single)
+};
+FIRE_MODE_ICON.pump = FIRE_MODE_ICON.single;
 const FIRE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5c1.7 2.1 2.6 3.9 2.6 6.1v6.6a2.6 2.6 0 0 1-5.2 0V8.6c0-2.2.9-4 2.6-6.1z"/><path d="M9.4 18.8h5.2"/></svg>';
 const PLACE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v9"/><path d="M7.5 9.5L12 14l4.5-4.5"/><path d="M5 19h14"/></svg>';
 
@@ -517,7 +524,7 @@ export const ui = {
   hud(hp, maxHp, ammo, mag, wname, wallCd, scoreB, scoreR, timeLeft, fireMode) {
     $('healthbar').firstElementChild.style.width = Math.max(0, hp / maxHp * 100) + '%';
     $('healthnum').textContent = Math.max(0, Math.ceil(hp)) + '/' + maxHp;
-    const glyph = FIRE_MODE_ICON[fireMode] ? `<img src="${FIRE_MODE_ICON[fireMode]}" alt="${fireMode}" width="32" height="32" style="vertical-align:-9px;filter:sepia(1) saturate(4) hue-rotate(2deg)">` : '';
+    const glyph = FIRE_MODE_ICON[fireMode] || ''; // inline gold SVG, no <img>/filter
     const ammoHtml = `${mag === 0 ? '—' : ammo}<small>${wname} ${glyph}</small>`; // cached write (review F3)
     if (ammoHtml !== this._ammoHtml) { $('ammo').innerHTML = ammoHtml; this._ammoHtml = ammoHtml; }
     $('wallcd').style.display = wallCd === null ? 'none' : 'block';
