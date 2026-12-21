@@ -637,15 +637,15 @@ function packRows() {
     const w = p.slots[slot]; if (!w) continue;
     rows.push({img: w.id === 'fists' ? null : wimg(w.id), name: w.def.name + (slot === p.activeSlot ? ' · IN HAND' : ''), count: cnt(w), drop: w.id === 'fists' ? null : 'gun:' + slot, canDrop: w.id !== 'fists'});
   }
-  rows.push({ img:'art/icons/medkit.png', round:1, name:'MEDKIT', count:'x'+it.kits, drop: p.ammoPool ? 'kit' : null, canDrop: !!p.ammoPool && it.kits>0 });
-  if (p.ammoPool) rows.push({img:'art/icons/wall.png',round:1,name:'GLOO WALL',count:'x'+it.walls,drop:'wall',canDrop:it.walls>0});
-  for (const k of NADE_KINDS) rows.push({ img: 'art/icons/nade.png', round: 1, name: NADE_INFO[k].name, count: 'x' + it.nades[k], drop: 'nade:' + k, canDrop: it.nades[k] > 0 });
+  rows.push({ img:'art/icons/medkit.webp', round:1, name:'MEDKIT', count:'x'+it.kits, drop: p.ammoPool ? 'kit' : null, canDrop: !!p.ammoPool && it.kits>0 });
+  if (p.ammoPool) rows.push({img:'art/icons/wall.webp',round:1,name:'GLOO WALL',count:'x'+it.walls,drop:'wall',canDrop:it.walls>0});
+  for (const k of NADE_KINDS) rows.push({ img: 'art/icons/nade.webp', round: 1, name: NADE_INFO[k].name, count: 'x' + it.nades[k], drop: 'nade:' + k, canDrop: it.nades[k] > 0 });
   const w = p.weapon;
   if (p.ammoPool) {
     for (const [type, n] of Object.entries(p.ammoPool)) {
-      if (n > 0 || Object.values(p.slots || {}).some(x => x?.ammoType === type)) rows.push({ img: 'art/icons/reload.png', round: 1, name: AMMO[type].label, count: 'x' + n, drop: 'ammo:' + type, canDrop: n > 0 });
+      if (n > 0 || Object.values(p.slots || {}).some(x => x?.ammoType === type)) rows.push({ img: 'art/icons/reload.webp', round: 1, name: AMMO[type].label, count: 'x' + n, drop: 'ammo:' + type, canDrop: n > 0 });
     }
-  } else if (w?.ammoType && Number.isFinite(w.reserve)) rows.push({ img: 'art/icons/reload.png', round: 1, name: w.def.name + ' AMMO', count: 'x' + w.reserve, drop: 'ammo', canDrop: w.reserve > 0 });
+  } else if (w?.ammoType && Number.isFinite(w.reserve)) rows.push({ img: 'art/icons/reload.webp', round: 1, name: w.def.name + ' AMMO', count: 'x' + w.reserve, drop: 'ammo', canDrop: w.reserve > 0 });
   return rows;
 }
 function dropMax(sel) {
@@ -1190,7 +1190,7 @@ function lootAmount(p,e) {
   return G.items[e.kind==='wall'?'walls':'kits']||0;
 }
 function lootLabel(e) {return e.kind==='gun'?WEAPONS[e.id].name:e.kind==='ammo'?AMMO[e.id].label:e.kind==='nade'?NADE_INFO[e.id].name:e.kind==='wall'?'GLOO WALL':'MEDKIT';}
-function lootIcon(e) {return e.kind==='gun'?`art/weapons/${e.id}.webp`:e.kind==='ammo'?`art/ammo/${e.id}.png`:`art/icons/${e.kind==='wall'?'wall':e.kind==='kit'?'medkit':'nade'}.png`;}
+function lootIcon(e) {return e.kind==='gun'?`art/weapons/${e.id}.webp`:e.kind==='ammo'?`art/ammo/${e.id}.png`:`art/icons/${e.kind==='wall'?'wall':e.kind==='kit'?'medkit':'nade'}.webp`;}
 function takeNearby(p,c,e,slot=null) {
   if (p.pos.distanceTo(c.pos)>3.2 || !p.alive || G.state!=='live' || !c.entries.includes(e) || e.count<=0) return false;
   if (e.kind==='gun') {
