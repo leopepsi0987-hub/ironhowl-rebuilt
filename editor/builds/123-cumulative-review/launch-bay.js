@@ -132,8 +132,8 @@ export function makeLaunchBay() {
   }
   wallPrint(-1,11,2.85,3.8,2.85,'art/card-new-island-v57.webp','NEW ISLAND','LAST HOWL / DROP ZONE');
   wallPrint(1,17,2.85,3.8,2.85,'art/characters/character-gold.jpg','GOLD','IRONHOWL / OPERATIVE FILE');
-  wallPrint(-1,18.5,3.55,2.25,.84,'art/icons/wolf.webp','IRONHOWL','LAUNCH BAY 01',true);
-  wallPrint(1,10.4,3.55,2.25,.84,'art/icons/wolf.webp','IRONHOWL','LAUNCH BAY 01',true);
+  wallPrint(-1,18.5,3.55,2.25,.84,'art/icons/wolf.png','IRONHOWL','LAUNCH BAY 01',true);
+  wallPrint(1,10.4,3.55,2.25,.84,'art/icons/wolf.png','IRONHOWL','LAUNCH BAY 01',true);
 
   // Canvas pixel updates are keyed by the real progress label / countdown.
   const cv=document.createElement('canvas');cv.width=768;cv.height=352;

@@ -294,7 +294,7 @@ export const ui = {
       </button>`;
     };
     const utilCard = (kind, icon, name, stat, count, max, price) => `<button class="sqcard" data-kind="${kind}">
-      <img src="art/icons/${icon}.webp" alt="">
+      <img src="art/icons/${icon}.png" alt="">
       <div class="sqname">${name}</div>
       <div class="sqstats">${stat} · ${count}/${max}</div>
       <div class="sqprice">${count >= max ? 'MAX' : '$' + price}</div>
@@ -458,7 +458,7 @@ export const ui = {
       if (!items.length) { box.insertAdjacentHTML('beforeend', '<p style="color:#9ca3af;font-size:13px">You own everything here. Nice.</p>'); return; }
       cardGrid(box, items.map(it => ({
         img: it.img, title: it.name, sub: it.sub,
-        tag: `<span class="buyprice"><img class="coinic" src="art/icons/coin.webp" alt=""> ${it.price}</span>`,
+        tag: `<span class="buyprice"><img class="coinic" src="art/icons/coin.png" alt=""> ${it.price}</span>`,
         onPick: () => buyItem(kind, it, sel, actions, () => this.openPanel('shop', sel, actions, sec)),
       })));
     };
@@ -466,7 +466,7 @@ export const ui = {
     if (key === 'backpack' || key === 'shop') {
       const secs = sections[key];
       const sec = section && secs.includes(section) ? section : secs[0];
-      const coinsHtml = `<img class="coinic" src="art/icons/coin.webp" alt=""> ${wallet.coins} COINS`;
+      const coinsHtml = `<img class="coinic" src="art/icons/coin.png" alt=""> ${wallet.coins} COINS`;
       invSheet(key === 'backpack' ? 'BACKPACK — YOUR STUFF' : 'SHOP — SPEND COINS', coinsHtml, secs, sec,
         (n) => this.openPanel(key, sel, actions, n), (box) => {
         if (sec === 'DANCES' && !actions.dances.length && actions.ensureDances) {
