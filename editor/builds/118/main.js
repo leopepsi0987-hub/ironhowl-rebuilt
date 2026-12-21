@@ -2475,7 +2475,7 @@ function frame(dt, doRender, rawDt) {
 // Use the viewer position so spectating keeps the same audible ranges.
 function playBotSound(fighter, name, volume, rate) {
   if (G.state !== 'live' || G.paused || !G.fighters.includes(fighter)) return;
-  const step=name==='step'; const quiet = step || name === 'reload' || name === 'dryfire' || name === 'hurt';
+  const step=name==='step'; const quiet = step || name === 'reload' || name === 'dryfire' || name === 'hurt' || name === 'mag_out' || name === 'mag_in' || name === 'bolt_pull';
   const near = step ? 4 : quiet ? 5 : 10, far = step ? 17 : quiet ? 24 : 90;
   const d2 = fighter.pos.distanceToSquared(camera.position);
   if (d2 >= far * far) return;

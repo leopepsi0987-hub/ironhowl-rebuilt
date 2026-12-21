@@ -302,7 +302,11 @@ async function dlBytes(url, onprog, signal) {
         etag = resp.headers.get('etag') || etag;
         lastMod = resp.headers.get('last-modified') || lastMod;
       }
-      const total = (resp.status === 206 ? got + (+resp.headers.get('content-length') || 0) : +resp.headers.get('content-length')) || known || 0;
+      const _enc = resp.headers.get('content-encoding');
+      const _cl = +resp.headers.get('content-length') || 0;
+      // gzip/br responses report the compressed length while fetch hands us the
+      // decoded body: trust the manifest's exact size, never the header, then.
+      const total = known || (_enc ? 0 : (resp.status === 206 ? got + _cl : _cl)) || 0;
       const reader = resp.body.getReader();
       for (;;) {
         const { done, value } = await entryWait(reader.read(), signal, signal ? 35000 : 0, 'Receiving download');

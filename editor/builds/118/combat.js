@@ -28,6 +28,7 @@ export class Weapon {
     if (this.reloading > 0 || this.def.mag === 0 || this.ammo >= this.def.mag || this.reserve <= 0) return false;
     this.reloading = this.def.reload;
     this._magIn = false;
+    this._sound = sound;
     sound('mag_out', 0.55);
     return true;
   }
@@ -36,7 +37,7 @@ export class Weapon {
     if (this.reloading > 0) {
       const total = this.def.reload;
       this.reloading -= dt;
-      if (!this._magIn && total > 0 && this.reloading <= total * 0.25) { this._magIn = true; playSound('mag_in', 0.5); }
+      if (!this._magIn && total > 0 && this.reloading <= total * 0.25) { this._magIn = true; (this._sound || playSound)('mag_in', 0.5); }
       if (this.reloading <= 0) { this._magIn = false; const take = Math.min(this.def.mag - this.ammo, this.reserve); this.ammo += take; this.reserve -= take; }
     }
     this.recoil = Math.max(0, this.recoil - dt * 3.2);
