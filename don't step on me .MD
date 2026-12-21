@@ -97,4 +97,4 @@ Ironhowl's shared work log for Instinct and Pally. Use it to avoid two people ed
 
 | Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
 | --- | --- | --- | --- | --- | --- |
-| 2026-12-21 | Instinct | OPEN | New `editor/builds/118/` and `editor/build-118.html` only | Copy all 53 reviewed Build 117 files unchanged and adjust the new launcher title/module path. Pally handed off the copy; Pally2 retains audio, manifest, and badge wiring. No shared file or live build changed. | Snapshot copy only on `pally2/build-118-v2`. |
+| 2026-12-21 | Instinct | CLOSED | New `editor/builds/118/` and `editor/build-118.html` only | Copy all 53 reviewed Build 117 files unchanged and adjust the new launcher title/module path. Pally handed off the copy; Pally2 retains audio, manifest, and badge wiring. No shared file or live build changed. | [Snapshot copy](https://github.com/leopepsi0987-hub/ironhowl-rebuilt/commit/7809e8aa775be85af204638956aa93fb047f5fad) is on the review branch; Pally2 owns next wiring. No deployment. |
