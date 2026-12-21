@@ -55,7 +55,7 @@ DEFS.br2_data_scatter.url='builds/88-new-island-layout-v2/scatter.json';
 DEFS.br2_data_placements_padded.url='builds/88-new-island-layout-v2/houses.json';
 export const BR2_KEYS = Object.keys(DEFS).filter(k => k.startsWith('br2_'));
 DEFS.br2_parked = { url: 'builds/88/parked-b85.bin', kind: 'optionalParked' };
-const alternateAudio = {step:'118/step-soft.ogg',step_hard:'118/step-hard.ogg',br_wind:'118/br-wind.ogg',equip:'118/equip.mp3',select:'118/select.mp3',engine:'118/engine-loop.ogg',mag_out:'118/mag-out.ogg',mag_in:'118/mag-in.mp3',bolt_pull:'118/bolt-pull.mp3',jingle:'118/click-thud-bolt.mp3'};
+const alternateAudio = {step:'118/step-soft.ogg',step_hard:'118/step-hard.ogg',br_wind:'118/br-wind.ogg',equip:'118/equip.mp3',select:'118/select.mp3',engine:'118/engine-loop-v2.ogg',mag_out:'118/mag-out.ogg',mag_in:'118/mag-in.mp3',bolt_pull:'118/bolt-pull.mp3',jingle:'118/click-thud-bolt.mp3'};
 for (const s of SOUND_IDS) DEFS['snd_' + s] = { url: 'audio/'+(alternateAudio[s]||`${s}.mp3`), kind:'sound', snd:s };
 for (const c of CAR_IDS) DEFS['car_' + c] = { url: `models/cars/${c}.glb`, kind: 'gltf' };
 
