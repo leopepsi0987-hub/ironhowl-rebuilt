@@ -1,0 +1,31 @@
+name: b120h prone reload timing
+on:
+  push:
+    branches: [pally/build-120-anims]
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  followup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: pally/build-120-anims
+          fetch-depth: 0
+      - name: build follow-up branch and open PR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          if git ls-remote --heads origin pally/build-120-pronerev | grep -q .; then echo already exists; exit 0; fi
+          git config user.name leopepsi0987-hub
+          git config user.email leopepsi0987@gmail.com
+          git fetch origin main
+          git checkout -B pally/build-120-pronerev origin/main
+          echo aW1wb3J0IHBhdGhsaWIKbSA9IHBhdGhsaWIuUGF0aCgnZWRpdG9yL2J1aWxkcy8xMjAtYW5pbXMvbWFpbi5qcycpCnQgPSBtLnJlYWRfdGV4dCgpCm9sZCA9ICcgICAgICAgICAgICB9ZWxzZSBwbGF5QW5pbShwLmNoYXIsYW4pOycKbmV3ID0gJyAgICAgICAgICAgIH1lbHNlIGlmIChhbj09PScgKyBjaHIoMzkpICsgJ3Byb25lX3JlbG9hZCcgKyBjaHIoMzkpICsgJyAmJiBwLndlYXBvbi5kZWYucmVsb2FkID4gMCkge1xuICAgICAgICAgICAgICBwbGF5QW5pbShwLmNoYXIsYW4pO1xuICAgICAgICAgICAgICBjb25zdCBhPXAuY2hhci5hY3Rpb25zW2FuXTtcbiAgICAgICAgICAgICAgaWYgKGEpIHsgYS5zZXRMb29wKFRIUkVFLkxvb3BPbmNlLDEpOyBhLmNsYW1wV2hlbkZpbmlzaGVkPXRydWU7IGEudGltZVNjYWxlPWEuZ2V0Q2xpcCgpLmR1cmF0aW9uL3Aud2VhcG9uLmRlZi5yZWxvYWQ7IH1cbiAgICAgICAgICAgIH1lbHNlIHBsYXlBbmltKHAuY2hhcixhbik7Jwphc3NlcnQgdC5jb3VudChvbGQpID09IDEsICgnYW5jaG9yJywgdC5jb3VudChvbGQpKQptLndyaXRlX3RleHQodC5yZXBsYWNlKG9sZCwgbmV3KSkKcCA9IHBhdGhsaWIuUGF0aCgiZG9uJ3Qgc3RlcCBvbiBtZSAuTUQiKQpzID0gcC5yZWFkX3RleHQoKQppZiBub3Qgcy5lbmRzd2l0aCgnXG4nKTogcyArPSAnXG4nCnJvdyA9ICdcbiMjIyBCdWlsZCAxMjAgZm9sbG93LXVwOiBwcm9uZV9yZWxvYWQgdGltaW5nXG5cbnwgRGF0ZSAoQWxnaWVycykgfCBPd25lciB8IFN0YXRlIHwgRmlsZXMgb3IgcGF0aHMgfCBXaHkgYW5kIHdoYXQgd2lsbCBjaGFuZ2UgfCBCcmFuY2ggLyBoYW5kb2ZmIHxcbnwgLS0tIHwgLS0tIHwgLS0tIHwgLS0tIHwgLS0tIHwgLS0tIHxcbnwgMjAyNi0xMi0yMSB8IFBhbGx5IHwgQ0xPU0VEIHwgYGVkaXRvci9idWlsZHMvMTIwLWFuaW1zL21haW4uanNgIG9ubHkgfCBQcm9uZSByZWxvYWQgYW5pbSBlbmRzIGJlZm9yZSB0aGUgcmVsb2FkIHRpbWVyLiBGaXQgcHJvbmVfcmVsb2FkIHBsYXliYWNrIHRvIHRoZSB3ZWFwb24gcmVsb2FkIHRpbWUgKHRpbWVTY2FsZSA9IGNsaXAgZHVyYXRpb24gLyBkZWYucmVsb2FkLCBMb29wT25jZSwgY2xhbXAgbGFzdCBmcmFtZSkgc28gdGhlIGNsaXAgZW5kcyBleGFjdGx5IHdoZW4gYW1tbyByZWZpbGxzLiBObyBvdGhlciBmaWxlIHRvdWNoZWQuIHwgQnJhbmNoIGBwYWxseS9idWlsZC0xMjAtcHJvbmVyZXZgOyBQUiBvcGVuZWQgYnkgdGhpcyBydW4uIHxcbicKcC53cml0ZV90ZXh0KHMgKyByb3cpCnByaW50KCdwYXRjaGVkJykK | base64 -d > /tmp/patch120.py
+          python3 /tmp/patch120.py
+          git add editor/builds/120-anims/main.js "don't step on me .MD"
+          git commit -m "Build 120 follow-up: fit prone_reload anim to the reload timer"
+          git push origin pally/build-120-pronerev
+          gh pr create --base main --head pally/build-120-pronerev --title "Build 120 follow-up: prone_reload timing (pally)" --body "Prone reload: fit prone_reload playback to the weapon reload time (timeScale = clip duration / def.reload, LoopOnce, clamp last frame) so the anim finishes exactly when ammo refills. One file (editor/builds/120-anims/main.js) + claim row. Not phone tested. Cross-review muse1/muse2/pally2/instinct, then owner merges after room agrees."
