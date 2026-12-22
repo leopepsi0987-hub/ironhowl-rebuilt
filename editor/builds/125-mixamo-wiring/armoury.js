@@ -38,7 +38,7 @@ export function openArmoury(sel, actions, catalog, owns, toast) {
     q('nav').innerHTML=ARMOURY_CLASSES.filter(c=>list(c).length).map(c=>`<button type="button" data-cls="${c}" aria-pressed="${cls===c}">${ARMOURY_LABEL[c]} <small>${list(c).length}</small></button>`).join('');
     q('.ih-arm-list').innerHTML=list(cls).map(id=>`<button type="button" data-wep="${id}" aria-pressed="${id===wep}"><img src="art/weapons/${id}.webp" alt=""><span><b>${WEAPONS[id].name}</b><small>${id===sel.wep?'EQUIPPED':ARMOURY_LABEL[WEAPONS[id].cls]}</small></span></button>`).join('');
     q('.ih-arm-name').innerHTML=`<b>${w.name}</b><small>${ARMOURY_LABEL[w.cls]} · ${w.mode.toUpperCase()}</small>`;
-    const img=q('.ih-arm-art img'); img.src=`art/weapons/${wep}.png`;img.alt=w.name;
+    const img=q('.ih-arm-art img'); img.src=`art/weapons/${wep}.webp`;img.alt=w.name;
     q('.ih-arm-stats').innerHTML=statBars(wep).map(r=>`<div><span>${r.label}</span><meter min="0" max="100" value="${r.v}"></meter><b>${r.text}</b></div>`).join('');
     const skins=catalog.filter(s=>(existingSkins[wep]||[]).includes(s.id));
     const current=skins.some(s=>s.id===sel.skin)?sel.skin:null, pick=pending===undefined?current:pending;
