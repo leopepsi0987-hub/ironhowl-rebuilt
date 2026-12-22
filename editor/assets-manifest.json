@@ -243,7 +243,15 @@
   "audio/118/mag-in.mp3": 3179,
   "audio/118/bolt-pull.mp3": 4433,
   "audio/118/click-thud-bolt.mp3": 8777,
-  "audio/118/engine-loop.ogg": 18406
+  "audio/118/engine-loop.ogg": 18406,
+  "models/mixamo/mixamo-1.glb": 259112,
+  "models/mixamo/mixamo-2.glb": 255984,
+  "models/mixamo/mixamo-3.glb": 247868,
+  "models/mixamo/mixamo-4.glb": 241532,
+  "models/mixamo/mixamo-5.glb": 246240,
+  "models/mixamo/mixamo-6.glb": 228952,
+  "models/mixamo/mixamo-7.glb": 240508,
+  "models/mixamo/mixamo-8.glb": 200256
  },
  "wire": {
   "builds/88/parked-b85.bin": 992026,
@@ -413,6 +421,14 @@
   "audio/118/mag-in.mp3": 1957,
   "audio/118/bolt-pull.mp3": 3790,
   "audio/118/click-thud-bolt.mp3": 7447,
-  "audio/118/engine-loop.ogg": 17481
+  "audio/118/engine-loop.ogg": 17481,
+  "models/mixamo/mixamo-1.glb": 55086,
+  "models/mixamo/mixamo-2.glb": 52458,
+  "models/mixamo/mixamo-3.glb": 45540,
+  "models/mixamo/mixamo-4.glb": 39389,
+  "models/mixamo/mixamo-5.glb": 48258,
+  "models/mixamo/mixamo-6.glb": 38347,
+  "models/mixamo/mixamo-7.glb": 43338,
+  "models/mixamo/mixamo-8.glb": 33303
  }
 }

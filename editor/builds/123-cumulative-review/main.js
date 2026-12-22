@@ -806,6 +806,16 @@ function updateDowned(dt) {
       continue;
     }
     if (d._proneT > 0) d._proneT -= dt; // knockdown clip clamps on its last frame; no prone reuse
+    // after the knockdown one-shot clamps on its last frame, loop the Mixamo
+    // hands-and-knees crawl as the downed pose (drift-stripped, stays in place)
+    if (d.char && A.clips.mx_down_crawl && d.char.current !== 'mx_down_crawl') {
+      const kc = A.clips.mx_knockdown ? 'mx_knockdown' : 'knockdown';
+      const ka = d.char.actions[kc];
+      if (d.char.current === kc && ka && ka.time >= ka.getClip().duration - 0.02) {
+        playAnim(d.char, 'mx_down_crawl', 0.25);
+        const ca = d.char.actions.mx_down_crawl; if (ca) ca.timeScale = MX_SPEED.mx_down_crawl || 1;
+      }
+    }
     let rev = null, best = REVIVE_RANGE;
     for (const f of G.fighters) {
       if (f === d || f.team !== d.team || !f.alive || f.downed) continue;
@@ -2283,7 +2293,7 @@ function frame(dt, doRender, rawDt) {
         else if (!un && p.weapon.melee && p.mover.grounded && hSpeed <= 1 && !p.mover.crouched) an = (p.weapon.id==='axe' && A.clips.mx_axe_idle) ? 'mx_axe_idle' : 'melee_idle';
         else if (!p.mover.grounded) {
           if (p.mover.vel.y < -8 && !un) an = 'freefall';
-          else if (un) an = A.clips.mx_jump_unarmed ? 'mx_jump_unarmed' : 'jump_unarmed';
+          else if (un) an = (p.mover.vel.y < -1 && A.clips.mx_fall_unarmed) ? 'mx_fall_unarmed' : (A.clips.mx_jump_unarmed ? 'mx_jump_unarmed' : 'jump_unarmed');
           else if (pistol) an = (hSpeed > 2.5 && input.move.y > 0.2 && A.clips.mx_pistol_jump_run) ? 'mx_pistol_jump_run' : (A.clips.mx_pistol_jump ? 'mx_pistol_jump' : 'pistol_jump');
           else an = (hSpeed > 2.5 && input.move.y > 0.2 && A.clips.mx_jump_forward) ? 'mx_jump_forward' : (A.clips.mx_rifle_jump ? 'mx_rifle_jump' : 'rifle_jump');
         }

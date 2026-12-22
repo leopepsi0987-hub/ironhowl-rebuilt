@@ -86,7 +86,7 @@ export function matchList(sel, mapKey) {
   const explore = mapKey === 'lagoon';
   const EXPLORE_SOUNDS = ['jump', 'land', 'step', 'step_hard', 'spawn', 'click', 'select'];
   const l = explore ? [] : ['wall','gloo_tex','nade','ak47','m4a1','deagle'];
-  l.push(...MIXAMO_KEYS);
+  if (!explore) l.push(...MIXAMO_KEYS);
   if (jumpGlb && mapKey==='br2') l.push('operative_jumps');
   if (mapKey === 'br2') l.push(...BR2_KEYS, 'transport', 'car_gtr', 'car_truck70', 'br2_parked', ...WEAPON_IDS.filter(id => !l.includes(id)), ...Object.values(AMMO).map(a => a.key));
   else if (Object.hasOwn(SQUAD_ARENAS,mapKey)) l.push(...arenaAssets(mapKey));
