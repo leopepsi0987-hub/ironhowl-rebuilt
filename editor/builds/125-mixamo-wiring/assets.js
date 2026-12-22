@@ -136,12 +136,15 @@ function bumpAniso(root) {
     }
   });
 }
-function stripHipsDrift(clip) {
+function stripHipsDrift(clip, horizontalOnly = false) {
   for (const tr of clip.tracks) {
     if (!tr.name.endsWith('.position') || tr.name.split('.')[0] !== 'Hips') continue;
     const times = tr.times, v = tr.values, n = times.length, T = times[n - 1] - times[0];
     if (T <= 0) continue;
-    for (let a = 0; a < 3; a++) {
+    // horizontalOnly leaves the Z (height) track alone so falls, landings,
+    // knockdown and get-up keep their vertical drop/rise on the rig.
+    const axes = horizontalOnly ? 2 : 3;
+    for (let a = 0; a < axes; a++) {
       const drift = v[(n - 1) * 3 + a] - v[a];
       if (Math.abs(drift) < 20) continue;   // rig centimeters: only real travel, not sway
       for (let i = 0; i < n; i++) v[i * 3 + a] -= drift * (times[i] - times[0]) / T;
@@ -168,10 +171,12 @@ function refreshClips() {
     A.clips[clip.name] = clip;
   }
   // Mixamo clips (mx_*): retargeted from the 44 FBX clips on the gold rig.
-  // Their baked root travel is stripped (net drift, same as LOCO above) so the
-  // avatar stays on its physics capsule in every state.
+  // Horizontal root travel is stripped so the avatar stays on its physics
+  // capsule, but Z (height) is kept on every clip except the downed crawl:
+  // stripping Z lifted the fallen body back to standing height (mx_knockdown
+  // hips drop 93.3->16.5cm) and flattened landings and get-up.
   for (const k of MIXAMO_KEYS) for (const clip of A.gltf[k]?.animations || []) {
-    stripHipsDrift(clip);
+    stripHipsDrift(clip, clip.name !== 'mx_down_crawl');
     A.clips[clip.name] = clip;
   }
   // Distinct knockdown: the first fall of the recovered death_back clip, held

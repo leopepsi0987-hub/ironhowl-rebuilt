@@ -829,7 +829,16 @@ function updateDowned(dt) {
         d.downed = false; d.beingRevived = 0; d.hp = REVIVE_HP;
         playSound('equip', 0.6);
         ui.killfeed(rev.name, rev.team, d.name + ' · REVIVED', d.team, false);
-        if (d.char) { const gc = A.clips.mx_get_up ? 'mx_get_up' : 'revive'; playAnim(d.char, gc, 0.2, true); const ga=d.char.actions[gc]; if(ga) ga.timeScale = MX_SPEED[gc] || 1; d._getUpT = gc === 'mx_get_up' ? 0.95 : 0; }
+        if (d.char) {
+          const gc = A.clips.mx_get_up ? 'mx_get_up' : 'revive';
+          playAnim(d.char, gc, 0.2, true);
+          const ga = d.char.actions[gc], gts = MX_SPEED[gc] || 1;
+          if (ga) ga.timeScale = gts;
+          // guard follows the clip's real length at its play speed (mx_get_up is
+          // 2.70s at 1.5x = 1.80s); 0.95s snapped the body to idle mid-rise
+          const gClip = (ga && typeof ga.getClip === 'function' && ga.getClip()) || A.clips[gc];
+          d._getUpT = gc === 'mx_get_up' && gClip && gClip.duration > 0 ? gClip.duration / gts : 0;
+        }
         if (d.isPlayer) ui.banner('BACK UP', rev.name + ' picked you up', 1800);
       }
     } else d.beingRevived = 0;

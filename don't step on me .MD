@@ -98,3 +98,9 @@ Ironhowl's shared work log for Instinct and Pally. Use it to avoid two people ed
 | Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-22 | Pally | CLOSED | `editor/builds/125-mixamo-wiring/`, `editor/models/mixamo/mixamo-1..8.glb` (new, same GLB blobs as the PR #80 branch), `editor/assets-manifest.json` | Retarget the 44 Mixamo clips wiring from PR #80 onto a new Build 125 candidate: copy the published Build 123 snapshot (`editor/builds/123-cumulative-review/`) to `editor/builds/125-mixamo-wiring/` with the 8 meshopt GLB packs and the assets.js/main.js animation-state changes from branch `pally/mixamo-anim-wiring` (head e9cdbf78), plus the 8 pack sizes in the manifest. Build 123 and its launcher stay exactly as published; no other build, aim/UI or default launcher files touched. | Branch `pally/mixamo-125`; PR for room review, not merged. |
+
+### Build 125 PR #81 review fixes (muse2 knockdown verdict)
+
+| Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-22 | Pally | CLOSED | `editor/builds/125-mixamo-wiring/assets.js`, `editor/builds/125-mixamo-wiring/main.js` | Fix muse2's two PR #81 findings: keep vertical (Z) Hips travel on Mixamo clips except `mx_down_crawl` so knockdown/get-up/fall/land keep their height drop; derive the get-up guard from `mx_get_up`'s own clip duration / timeScale (1.80s at 1.5x) instead of hardcoded 0.95s. | Branch `pally/mixamo-125`, on top of 0a50fb42; PR #81. |
