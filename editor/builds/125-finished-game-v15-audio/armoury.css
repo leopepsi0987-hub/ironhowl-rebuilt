@@ -1,0 +1,38 @@
+/* Scoped Armoury styling: leave the stock lobby, HUD and other sheets alone. */
+#sheetbox:has(> .ih-arm){width:min(1050px,94vw);max-height:94vh;padding:0;background:#101925;overflow:auto;}
+.ih-arm{--rule:#31475d;--panel:#152231;--tone:#a1daf2;display:grid;grid-template-rows:auto minmax(0,1fr);color:#edf6ff;height:min(640px,91vh);}
+.ih-arm button{color:inherit;cursor:pointer;background:var(--panel);border:1px solid var(--rule);border-radius:5px;touch-action:manipulation;}
+.ih-arm button:focus-visible{outline:2px solid var(--tone);outline-offset:-2px;}
+.ih-arm button[aria-pressed="true"]{border-color:var(--tone);background:#244258;}
+.ih-arm button:disabled{cursor:default;opacity:.72;}
+.ih-arm header{display:flex;justify-content:space-between;align-items:center;padding:8px 14px;border-bottom:1px solid var(--rule);}
+.ih-arm header b{font-size:19px;letter-spacing:.13em;}
+.ih-arm small{font-size:10px;color:#a8bdd0;}
+.ih-arm header small,.ih-arm-name small{display:block;letter-spacing:.08em;}
+.ih-arm header button{min-width:44px;min-height:36px;font-size:19px;}
+.ih-arm-body{min-height:0;display:grid;grid-template-columns:110px 185px minmax(0,1fr);}
+.ih-arm nav,.ih-arm-list{display:flex;flex-direction:column;gap:5px;padding:8px;overflow:auto;border-right:1px solid var(--rule);min-width:0;}
+.ih-arm nav button{text-align:left;padding:7px;min-height:36px;font-size:11px;font-weight:bold;}
+.ih-arm nav small{float:right;}
+.ih-arm-list button{display:grid;grid-template-columns:56px minmax(0,1fr);gap:5px;align-items:center;text-align:left;padding:5px;min-height:42px;font-size:11px;}
+.ih-arm-list img{width:56px;height:26px;object-fit:contain;}
+.ih-arm-list small{display:block;font-size:8px;}
+.ih-arm section{padding:8px 13px;display:grid;grid-template-rows:auto minmax(42px,1fr) auto auto auto;gap:7px;min-width:0;min-height:0;overflow:auto;}
+.ih-arm-name b{font-size:18px;letter-spacing:.07em;}
+.ih-arm-art{display:grid;place-items:center;min-height:0;}
+.ih-arm-art img{width:min(100%,370px);height:100%;min-height:0;object-fit:contain;}
+.ih-arm-skins{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;}
+.ih-arm-skins button{min-height:39px;font-size:9px;padding:3px 2px;overflow-wrap:anywhere;}
+.ih-arm-skins small{display:block;font-size:8px;}
+.ih-arm-skins img{width:100%;height:27px;object-fit:contain;display:block;}
+.ih-arm-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 10px;}
+.ih-arm-stats div{display:grid;grid-template-columns:63px minmax(0,1fr) 35px;align-items:center;gap:5px;font-size:9px;}
+.ih-arm-stats meter{width:100%;height:7px;accent-color:var(--tone);}
+.ih-arm-stats b{text-align:right;}
+.ih-arm footer{display:flex;align-items:center;justify-content:space-between;gap:7px;font-size:9px;color:#a8bdd0;}
+.ih-arm footer button{background:#186a8b;border-color:#6cc2e6;color:white;min-height:37px;min-width:95px;font-weight:bold;}
+@media(max-width:680px){.ih-arm-body{grid-template-columns:84px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.ih-arm nav{grid-row:1/3}.ih-arm-list{display:flex;flex-direction:row;border-bottom:1px solid var(--rule);border-right:0;padding:4px}.ih-arm-list button{min-width:117px}.ih-arm section{padding:6px;gap:4px}.ih-arm-stats div{grid-template-columns:52px minmax(0,1fr) 27px;font-size:8px}}
+#sheet.open:has(.ih-arm){display:grid;place-items:center;background:rgba(5,9,14,.90);}
+#sheetbox:has(> .ih-arm){height:min(640px,91vh);border:1px solid #31475d;border-radius:10px;}
+.ih-arm{height:100%;}
+@media(max-height:450px){.ih-arm nav{gap:3px;padding:6px}.ih-arm nav button{min-height:31px;padding:4px 6px}}
