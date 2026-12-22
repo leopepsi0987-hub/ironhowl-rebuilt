@@ -1011,10 +1011,10 @@ addDecal(textCanvas('FROSTLINE', 'FROZEN FRONTIER DIVISION'), 3.3, 0.825, -8.33,
 addDecal(textCanvas('FROSTLINE', 'FROZEN FRONTIER DIVISION'), 3.5, 0.875, 8.35, 4.7, -8.96);
 const backHaz = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 0.26), chevMat(9, 1));
 backHaz.position.set(8.35, 4.05, -8.96); scene.add(backHaz);
-addDecal(floorEmblemCanvas(), 3.9, 3.9, 0, 0.024, 5.4, -Math.PI / 2, 0, { opacity: 0.86 });
+addDecal(floorEmblemCanvas(), 4.6, 4.6, 0, 0.024, 6.6, -Math.PI / 2, 0, { opacity: 0.86 });
 
 // ---------- character podium (centre) ----------
-const PX = 0, PZ = 0.8;
+const PX = 0, PZ = 3.0;
 lathe([[0, 0], [1.92, 0], [1.92, 0.1], [1.82, 0.2], [1.5, 0.255], [0.7, 0.27], [0, 0.27]], 48, PX, 0, PZ, M_STEEL_D);
 torus(1.88, 0.05, 6, 56, PX, 0.13, PZ, M_STEEL_L);
 torus(1.71, 0.03, 6, 56, PX, 0.235, PZ, M_CYAN);
@@ -1035,7 +1035,7 @@ podiumTop.rotation.x = -Math.PI / 2; podiumTop.position.set(PX, 0.273, PZ); scen
 glowPlane(6.8, PX, PZ, 0x2f9be0, 0.22);
 
 // ---------- pet pad (beside podium) ----------
-const PetX = 2.28, PetZ = 2.2;
+const PetX = 2.28, PetZ = 4.7;
 lathe([[0, 0], [0.64, 0], [0.64, 0.045], [0.55, 0.08], [0, 0.08]], 32, PetX, 0, PetZ, M_STEEL_D);
 torus(0.585, 0.024, 5, 36, PetX, 0.075, PetZ, M_CYAN);
 const pawTop = new THREE.Mesh(new THREE.CircleGeometry(0.5, 32), new THREE.MeshStandardMaterial({
@@ -1248,11 +1248,11 @@ for (const [mat, arr] of buckets) {
   // ---------- camera rig: the standalone framing ----------
   // fov 48 (68 on portrait), eye level 1.92 m, aimed slightly past the podium so
   // the hangar opening sits behind the character.
-  const camTarget = new THREE.Vector3(0, 1.92, -0.7);
+  const camTarget = new THREE.Vector3(0, 1.92, 0.9);
   // 12.1 is the standalone preview's distance; a menu also has an operative
   // standing on the podium, so the same rig sits a little closer and keeps the
   // turntable, rack and opening in frame. Portrait still pulls back for width.
-  const LOBBY_CAM_RADIUS = 10.4;
+  const LOBBY_CAM_RADIUS = 9.8;
   const state = { t: 0, fov: 0 };
   const proj = new THREE.Vector3();
 
