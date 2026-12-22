@@ -1,0 +1,39 @@
+name: fix 125 knockdown
+on:
+  push:
+    paths:
+      - .github/workflows/fix-125-knockdown.yml
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: pally/mixamo-125
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: patch, check and commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PATCH_B64: "H4sIAE3EKmsC/+VXbVPbOBD+nl+xDTONcyTOC6XXknIdCnTaaRmYg5vSckwQtpzocGyPpbwd8N/vWckO4aWF6czdl+MDdiR5tfton2dXapSluaFMmGGszhuk57pSydPU0GY56B/g6dX8Wr0SyohymXk806A0DhuUyGmDYnEu4/pGhfCX4UtroGUN2DHN1vxcirBv5Mx4MgnSUCWDzdrYRM1XsMyrEqzSfpCOE+PBthtUEcafbVLHWbfW5tqXM2W8qHppd77eIDnLZGBkSB0aCRMMSSV0yftfNyiCxZAuk+uqM5n501wZ6VzRcCuLRSC9Mpx6g+77V1mhTp2E1tJo/y+9QdrkKqM0iec0THP1d5oYEdNx6yuFuYoMZmhPzcQopSBWme7RhZQZfaOhVIOhgTn8Yc1FkgYXYTpNGjSQpjnO4K6IYxLwOMY/n7ZzMY3t15qiMabWmmKmtHMgg5N+BZ73I0avWq1G4yQwCpbt/AdsvcP+eOxFnS4BQJTm5AVpog2ZnNLIOuibXAQX2q2wqHvPTO4nYiR9mYT6i7I5kKVasfVana6uqFygsxinwRly0j7FYW1SjTfGImxjVDKWPWu12FSNJCcEvravDZq4XxMRj/knR2Jn/FgmA860o3LkJKEmdU7xz/1sn/YW/h7Rm01q393TRhtLQwI22j083tAaHquriBV4VXDiTwKvsXTO+3zsm3xSWv4fQW217oIRSzGBA2YokeOeS/I62fhJxGkiSac2s3XD5jXyVjdKWwsS2LR3PHB8gT2V00TmRgWgV5inWStXWjJ1eK9cIf1vUBAzC8Id395SlzZw6N/NB/5sOSVY4moyVCbNW+djFYe61emuN0eWz82pyuF9a6EFNauEyCGrHvZZW0wWOhElrCG8LE7TzCWbDX1ZI8gbzfq/1DcgsUbkgAFyFuXpyEb64gW9f3dcLCyiH8BgCQFsHVmwzsUFvrMKDPgnMqaFWGDcSxC6VShoPdIMkkaf97f3SZynE+QyTgmWnT0xEfAD34q53VIZTdlwrlWgKRCZHseSZVbieOa8ykj/NhMumAh7H4+39vb7n3a/HtaXJzkSnt/yB7GJTi5O3/oiURBvMEEzEU5OS+I8JGXuNLd8C8iJZRvT5hTY8g+evi7p/S9i/uFG+78HuYP0R2g6UwWkDTofm2USwdaFzGxFcVBb5OQs4EG2zMzBPgEXig1na1EcYCgGZpjmlUxAmdB5Gs6RJ6CmSdkhS8eiMllAFoR01oYcP3OPXq/5a83fOi/99WBUt2yNYmGM5P1LWi+R+L/LhwYtUsBpJaLgAPoWldqT0+WnqM/55cjv3pbozwOufejW0ZmoxDYPhcQNxiIHgmkcp1NN8BjjfYxbKMJxbmNHH8WyfAj9k1ZBBgHnctkMsUiHfjAUOdApZNCuKGL1b8y+tai4HzUoYi2XEzWRtR6hAZpvAezCEnqRoEFtv9tAPo9lvVfaFZtugS9smdQng+C0Bxe8gahj1l84iv33jvuHB7u7O7yGj6/To9Dn3f/IuPKwj8U5lR69xZav1+EYZPnaMdfFWn042kVDSD8Z95KBxxC4vxfXj/to4EOjH4x+yQJH8QBi+HJ5FYh3O0GYwRxbTUOtIDiukJMwTksQAelMssjfxK70bYtd/9e25k86/voMe3b8V22NA2bkoVmJsJLFO1mRgD6oEM6NVNjkunsfhm3O1U2Oh54/JzPPJDiMwLC/m+JDLvuqGq+5mfTqtuMpWcnJtLTBI9nCluwO5Yu/YMxv1Mah3xls2ZPh5Frs8XTGF8wt+M654bITXC+mbnHaMX4NbVMs1AiVYVpxb4urUTUEGgZKJvkSQVAtf2+nWtFWj7Dyh5clvhPBirZN5NQ2kX+iwcClhFYBEt5xhZs65lRWVlboHcdFCIsOfqeVVx1iBsgpRYobJm801rK71IWhyoQqMAjiinZQ1snbigdK5uhkr2gfxSbH85ALPp7vVQwb0HG+bUGo6ctwbkvAdIg0myrcWECSZMBr3+Uiwd0MFQUL0iiiK+zQbDbpkf9Y1W13XzY73Wa3i8ED1LE5ntuf9w93d/By9mTJPms8vrg40jMb3YwsPCCdmaYlfpFytW7DtamLBtX7VicuTGUfcOcWWFbts1vV6YxbhAX6LZdILa7VLa6py51wUaO5FkNOZQ4Zc13JrYLC/cvZgipncJ1P9btVhTyrAqUqoOMAs5F+XI0hbyHSD5pgFcK/OcSzjA+hVSAHEIEs90ipreJtsd6Ozl90ewVi+LDC2YjUrf0wG2s2tdFWanfhd2xYvrDTKhPqoUt6htPDlen9x2MY7x9sHW1/6O9/wsQ/hGLXM+YQAAA="
+        run: |
+          set -euo pipefail
+          echo "$PATCH_B64" | base64 -d | gzip -d > /tmp/fix125.py
+          python3 /tmp/fix125.py
+          node --input-type=module --check < editor/builds/125-mixamo-wiring/assets.js
+          node --input-type=module --check < editor/builds/125-mixamo-wiring/main.js
+          git config user.name "Pally"
+          git config user.email "pally@users.noreply.github.com"
+          git rm -q .github/workflows/fix-125-knockdown.yml
+          git add editor/builds/125-mixamo-wiring/assets.js editor/builds/125-mixamo-wiring/main.js "don't step on me .MD"
+          git status --short
+          git commit -m "PR #81 review fixes: keep Z height on Mixamo knockdown/get-up/fall, derive get-up guard from clip duration"
+          git push origin HEAD:pally/mixamo-125
+          NEW=$(git rev-parse HEAD)
+          echo "PUSHED_COMMIT=$NEW"
+          gh pr comment 81 --repo leopepsi0987-hub/ironhowl-rebuilt --body "PR #81 review fixes for muse2's knockdown verdict are in: new head $NEW. Bug 1: stripHipsDrift now strips only horizontal X/Y drift on mx_* clips and keeps Z height on knockdown/get-up/fall/land (mx_down_crawl keeps full stripping), so the fallen hips stay at 16.5cm instead of being lifted back to standing height. Bug 2: the _getUpT guard now derives from mx_get_up's own clip duration / timeScale (2.70s / 1.5 = 1.80s) instead of 0.95s. node --input-type=module --check clean on both JS files; still not browser/phone tested and not merged." || echo "PR comment failed (commit already pushed)"
