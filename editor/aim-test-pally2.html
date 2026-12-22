@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>IronHowl aim feel test — pally2 (2D, no assets)</title>
+<style>
+  html,body{margin:0;height:100%;background:#0b0f14;overflow:hidden;font-family:system-ui,sans-serif;color:#fff;touch-action:none;-webkit-user-select:none;user-select:none}
+  canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  .hud{position:fixed;z-index:5;font:12px/1.5 ui-monospace,monospace;color:#9fe8a0;background:rgba(0,0,0,.45);padding:6px 8px;border-radius:8px;white-space:pre;pointer-events:none}
+  #dbg{left:10px;top:10px;display:none}
+  #top{right:10px;top:10px;color:#f5c542}
+  #mode{left:10px;bottom:10px;display:flex;gap:6px;z-index:5}
+  #mode button{border:1px solid rgba(255,255,255,.25);background:rgba(8,10,16,.65);color:#cfd6e0;font-size:12px;padding:8px 10px;border-radius:10px}
+  #mode button.on{background:#f5c542;color:#111;border-color:#f5c542;font-weight:700}
+  .note{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);font-size:11px;color:#8a93a3;z-index:4;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud" id="dbg"></div>
+<div class="hud" id="top">score 0 · hits 0/0</div>
+<div id="mode">
+  <button data-m="stand" class="on">stand</button>
+  <button data-m="move">move</button>
+  <button data-m="strafe">strafe</button>
+</div>
+<div class="note">2D aim-feel test — drag anywhere to aim, tap to fire. No 3D assets, no load risk.</div>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  var DEBUG = q.has('debug');
+  if (DEBUG) document.getElementById('dbg').style.display = 'block';
+  var AIM = { acquire: 0.105, release: 0.19, friction: 0.7, pull: 15, fireInterval: 0.11, range: 50 };
+  var cv = document.getElementById('c'), ctx = cv.getContext('2d');
+  var W = 0, H = 0, DPR = 1;
+  function resize() { DPR = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
+  addEventListener('resize', resize); resize();
+  var yaw = 0, targets = [], mode = 'stand', last = performance.now() / 1000, fireCd = 0;
+  var fireId = null, lastFire = null, score = 0, hits = 0, shots = 0, lockedTarget = null, pendingDx = 0;
+  var FOV = 62 * Math.PI / 180;
+  function spawn() { targets = []; for (var i = 0; i < 4; i++) { targets.push({ id: i, a: (Math.random() - 0.5) * 1.9, d: 12 + Math.random() * 30, hp: 3, alive: true, phase: Math.random() * 6.28, size: 0.5 }); } }
+  spawn();
+  function angDelta(a, b) { return Math.atan2(Math.sin(a - b), Math.cos(a - b)); }
+  function toScreen(t) { var rel = angDelta(t.a, yaw); if (Math.abs(rel) > FOV * 0.52) return null; var x = W / 2 + (rel / (FOV * 0.5)) * (W / 2); var y = H * 0.52; var px = (t.size / t.d) * (W * 0.55); return { x: x, y: y, r: Math.max(6, px) }; }
+  function update(dt) {
+    var k = mode === 'move' ? 0.35 : (mode === 'strafe' ? 0.15 : 0.0);
+    for (var i = 0; i < targets.length; i++) { var t = targets[i]; if (!t.alive) continue; t.phase += dt * (0.6 + 0.12 * t.id); t.a += Math.cos(t.phase) * k * dt; if (mode === 'strafe') t.a += Math.sin(t.phase * 0.5) * 0.02 * dt; }
+    var rel = null, best = Infinity;
+    for (var j = 0; j < targets.length; j++) { var c = targets[j]; if (!c.alive) continue; var e = Math.abs(angDelta(c.a, yaw)); if (c.id === (lockedTarget ? lockedTarget.id : -1) && e < AIM.release) { if (e < best) { best = e; rel = c; } } else if (e < AIM.acquire && e < best) { best = e; rel = c; } }
+    lockedTarget = rel;
+    if (lockedTarget) { var pull = (1 - Math.exp(-AIM.pull * dt)); yaw += angDelta(lockedTarget.a, yaw) * pull; }
+    if (pendingDx) { var sens = 0.0028; var fr = lockedTarget ? AIM.friction : 1.0; yaw += pendingDx * sens * fr; pendingDx = 0; }
+  }
+  function fire() {
+    if (fireCd > 0) return; fireCd = AIM.fireInterval; shots++;
+    var hit = null, best = Infinity;
+    for (var i = 0; i < targets.length; i++) { var t = targets[i]; if (!t.alive) continue; var e = Math.abs(angDelta(t.a, yaw)); var cone = Math.atan2(t.size, t.d) * 0.9; if (e < cone && e < best) { best = e; hit = t; } }
+    if (hit) { hit.hp--; hits++; score++; if (hit.hp <= 0) { hit.alive = false; setTimeout(function () { hit.alive = true; hit.hp = 3; hit.phase = Math.random() * 6.28; }, 900); } }
+  }
+  function draw() {
+    ctx.fillStyle = '#101720'; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = '#2a313a'; ctx.beginPath(); ctx.moveTo(0, H * 0.52); ctx.lineTo(W, H * 0.52); ctx.stroke();
+    for (var i = 0; i < targets.length; i++) { var t = targets[i]; if (!t.alive) continue; var s = toScreen(t); if (!s) continue; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.2832); ctx.fillStyle = lockedTarget === t ? '#f5c542' : '#e8eef7'; ctx.fill(); if (lockedTarget === t) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); } ctx.fillStyle = '#0b0f14'; ctx.font = Math.max(9, s.r * 0.9) + 'px ui-monospace, monospace'; ctx.textAlign = 'center'; ctx.fillText(String(t.hp), s.x, s.y + Math.max(3, s.r * 0.32)); }
+    var cx = W / 2, cy = H * 0.52;
+    ctx.strokeStyle = lockedTarget ? '#f5c542' : '#ffffff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx - 10, cy); ctx.lineTo(cx + 10, cy); ctx.moveTo(cx, cy - 10); ctx.lineTo(cx, cy + 10); ctx.stroke(); ctx.beginPath(); ctx.arc(cx, cy, 16, 0, 6.2832); ctx.globalAlpha = 0.35; ctx.stroke(); ctx.globalAlpha = 1;
+    document.getElementById('top').textContent = 'score ' + score + ' · hits ' + hits + '/' + shots + ' · accuracy ' + (shots ? Math.round(hits / shots * 100) : 0) + '%';
+    if (DEBUG) { document.getElementById('dbg').textContent = 'locked: ' + (lockedTarget ? '#' + lockedTarget.id : 'none') + '\nyaw: ' + yaw.toFixed(3) + '  target angle: ' + (lockedTarget ? lockedTarget.a.toFixed(3) : '-') + '\ncone: ' + AIM.acquire.toFixed(3) + ' / release ' + AIM.release.toFixed(3) + '  friction ' + AIM.friction; }
+  }
+  function loop() { requestAnimationFrame(loop); var now = performance.now() / 1000, dt = Math.min(now - last, 0.05); last = now; fireCd = Math.max(0, fireCd - dt); update(dt); draw(); }
+  loop();
+  cv.addEventListener('pointerdown', function (e) { if (fireId !== null) return; cv.setPointerCapture(e.pointerId); fireId = e.pointerId; lastFire = { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0 }; });
+  cv.addEventListener('pointermove', function (e) { if (e.pointerId !== fireId) return; var dx = e.clientX - lastFire.x; lastFire.x = e.clientX; lastFire.y = e.clientY; lastFire.moved += Math.abs(dx); pendingDx += dx; });
+  function up(e) { if (e.pointerId !== fireId) return; var quick = performance.now() - lastFire.t < 180 && lastFire.moved < 8; fireId = null; if (quick) fire(); }
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  document.querySelectorAll('#mode button').forEach(function (b) { b.addEventListener('click', function () { document.querySelectorAll('#mode button').forEach(function (x) { x.classList.remove('on'); }); b.classList.add('on'); mode = b.dataset.m; }); });
+  window.__aimTest = { aim: AIM, state: function () { return { yaw: yaw, locked: lockedTarget ? lockedTarget.id : null, score: score, shots: shots }; }, fire: fire };
+})();
+</script>
+</body>
+</html>
