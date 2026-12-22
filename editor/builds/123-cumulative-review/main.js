@@ -120,6 +120,8 @@ function makePlayer() {
     mover: null, weapon: new Weapon(G.sel.wep), slots: null, activeSlot: null,
     wallCd: 0, char: null, lastDmgDir: 0,
     downed: false, bleedOut: 0, beingRevived: 0, _proneT: 0, _knocker: null, _reviving: false,
+    _drawT: 0, _drawClip: null, _throwClip: null, _proneExitT: 0, _aimUpT: 0, _getUpT: 0, _deployT: 0,
+    _healClipName: null, _healVariant: false,
   };
 }
 
@@ -368,12 +370,23 @@ function equipSlot(p, slot, announce = true) {
   const w = p.slots?.[slot];
   if (!p.alive || !w) return;
   if (p.weapon !== w) {
+    const prev = p.weapon;
     p.weapon.reloading = 0;
     p.weapon = w; p.activeSlot = slot;
     w.cd = Math.max(w.cd, 0.4);
     reattachHandWeapon(p);
     setViewModel(w.id);
     if (p.isPlayer) syncZoomButton(p);
+    // Mixamo draw / put-back: stowing a gun to fists/melee plays the put-back
+    // or holster clip; equipping a gun plays its draw clip.
+    if (p.isPlayer && p.char) {
+      const prevDef = prev?.def, newDef = w.def;
+      const clip = (prevDef && prevDef.mag > 0 && newDef.mag <= 0)
+        ? (prevDef.cls === 'Pistol' ? 'mx_holster_pistol' : 'mx_put_rifle')
+        : newDef.cls === 'Pistol' ? 'mx_draw_pistol'
+        : newDef.mag > 0 ? 'mx_draw_rifle' : null;
+      if (clip && A.clips[clip]) { p._drawClip = clip; p._drawT = 0.55; }
+    }
   }
   if (announce) { playSound('equip', 0.5); ui.banner(w.def.name, '', 700); }
 }
@@ -727,7 +740,7 @@ function damageFighter(victim, amount, killer, head, source = 'combat') {
       if (victim.isPlayer) { resetTouchModes(); input.prone = false; }
       ui.killfeed(killer.name, killer.team, victim.name + ' · DOWN', victim.team, head);
       if (victim.isPlayer) { playSound('death', 0.6); ui.banner('YOU ARE DOWN', 'a teammate can still revive you', 2500); }
-      if (victim.char) playAnim(victim.char, 'knockdown', 0.15, true);
+      if (victim.char) { const kc = A.clips.mx_knockdown ? 'mx_knockdown' : 'knockdown'; playAnim(victim.char, kc, 0.15, true); const ka=victim.char.actions[kc]; if(ka) ka.timeScale = MX_SPEED[kc] || 1; }
       checkTeamElim();
     } else {
       finishDeath(victim, killer, head);
@@ -744,7 +757,7 @@ function playCombatHurt(victim){
 
 function finishDeath(victim, killer, head) {
   victim.char?.actions.combat_hurt?.stop();
-  victim.char?.actions.self_bandage?.stop();
+  for (const n of ['self_bandage','mx_medkit_pill','mx_medkit_inhaler']) victim.char?.actions?.[n]?.stop();
   victim.alive = false; victim.downed = false; victim.beingRevived = 0;
   if (victim.isPlayer) {resetTouchModes();drivenCar=null;engineLoop(false);brCarBtn.hidden=true;}
   ui.killfeed(killer.name, killer.team, victim.name, victim.team, head);
@@ -793,6 +806,16 @@ function updateDowned(dt) {
       continue;
     }
     if (d._proneT > 0) d._proneT -= dt; // knockdown clip clamps on its last frame; no prone reuse
+    // after the knockdown one-shot clamps on its last frame, loop the Mixamo
+    // hands-and-knees crawl as the downed pose (drift-stripped, stays in place)
+    if (d.char && A.clips.mx_down_crawl && d.char.current !== 'mx_down_crawl') {
+      const kc = A.clips.mx_knockdown ? 'mx_knockdown' : 'knockdown';
+      const ka = d.char.actions[kc];
+      if (d.char.current === kc && ka && ka.time >= ka.getClip().duration - 0.02) {
+        playAnim(d.char, 'mx_down_crawl', 0.25);
+        const ca = d.char.actions.mx_down_crawl; if (ca) ca.timeScale = MX_SPEED.mx_down_crawl || 1;
+      }
+    }
     let rev = null, best = REVIVE_RANGE;
     for (const f of G.fighters) {
       if (f === d || f.team !== d.team || !f.alive || f.downed) continue;
@@ -806,7 +829,7 @@ function updateDowned(dt) {
         d.downed = false; d.beingRevived = 0; d.hp = REVIVE_HP;
         playSound('equip', 0.6);
         ui.killfeed(rev.name, rev.team, d.name + ' · REVIVED', d.team, false);
-        if (d.char) playAnim(d.char, 'revive', 0.2, true);
+        if (d.char) { const gc = A.clips.mx_get_up ? 'mx_get_up' : 'revive'; playAnim(d.char, gc, 0.2, true); const ga=d.char.actions[gc]; if(ga) ga.timeScale = MX_SPEED[gc] || 1; d._getUpT = gc === 'mx_get_up' ? 0.95 : 0; }
         if (d.isPlayer) ui.banner('BACK UP', rev.name + ' picked you up', 1800);
       }
     } else d.beingRevived = 0;
@@ -1039,12 +1062,26 @@ const itemCtx = {
 function idleClip() {
   return (FEMALE_OPS.has(G.sel.op) && A.clips.breathing_idle_f) ? 'breathing_idle_f' : 'breathing_idle';
 }
+// Mixamo clips are authored at natural speed; game states need them fitted.
+const MX_SPEED = {
+  mx_jump_unarmed: 2.2, mx_pistol_jump: 2.2, mx_rifle_jump: 2.2, mx_jump_forward: 1.0, mx_pistol_jump_run: 1.0,
+  mx_land_unarmed: 1.5, mx_land_pistol: 1.5, mx_land_rifle: 1.5,
+  mx_knockdown: 2.2, mx_get_up: 1.5, mx_prone_to_crouch: 2.2,
+  mx_axe_swing: 3.2, mx_stab: 3.2, mx_axe_idle: 1.0,
+  mx_nade_stand: 3.3, mx_nade_crouch: 3.6, mx_nade_prone: 3.6,
+  mx_pistol_fire: 2.2, mx_shotgun_fire: 2.2, mx_crouch_fire: 2.0,
+  mx_pistol_idle: 1.0, mx_crouch_idle: 1.0,
+  mx_draw_rifle: 5.5, mx_draw_pistol: 4.0, mx_put_rifle: 6.0, mx_holster_pistol: 11.0,
+  mx_rifle_aim_up: 2.9, mx_deploy: 8.0,
+  mx_medkit_pill: 1.0, mx_medkit_inhaler: 1.0,
+  mx_fall_unarmed: 1.0, mx_down_crawl: 1.4,
+};
 const sniperAim = p => p.weapon.def.cls === 'Sniper';
 function playerShoot() {
   const p = G.player, w = p.weapon;
   if (w.melee) {
     p._meleeT = Math.min(w.def.cycle, .5);
-    p._meleeClip = w.id === 'fists' ? 'punch_combo' : 'melee_attack';
+    p._meleeClip = w.id === 'fists' ? 'punch_combo' : w.id === 'axe' ? (A.clips.mx_axe_swing ? 'mx_axe_swing' : 'melee_attack') : (A.clips.mx_stab ? 'mx_stab' : 'melee_attack');
     p._turnT = 0; p._turnAcc = 0;
     p.char.actions[p._meleeClip]?.reset();
     if (p.char.current === p._meleeClip) p.char.current = null;
@@ -2078,6 +2115,11 @@ function frame(dt, doRender, rawDt) {
       } else {
         p.mover.prone = input.prone && p.alive && !p.downed;
         if (p.mover.prone && !p._wasProne && p.mover.grounded) { playAnim(p.char, 'crouch_to_prone', 0.12, true); p._proneEnter = 0.7; }
+        if (!p.mover.prone && p._wasProne && p.mover.grounded && A.clips.mx_prone_to_crouch) {
+          playAnim(p.char, 'mx_prone_to_crouch', 0.12, true);
+          const pa = p.char.actions.mx_prone_to_crouch; if (pa) pa.timeScale = MX_SPEED.mx_prone_to_crouch;
+          p._proneExitT = 0.8;
+        }
         p._wasProne = p.mover.prone;
         const windowPose=p.char?.actions.mx_window_down;
         if (!p._windowCross && windowPose && G.state==='live' && curMode().br && input.jumpPressed && p.mover.grounded && !p.mover.prone) {
@@ -2117,6 +2159,7 @@ function frame(dt, doRender, rawDt) {
         p.wallCd = RULES.wallCooldown;
         p.wallMode = false;
         playSound('jingle', 0.5);
+        if (p.char && A.clips.mx_deploy) { p._deployT = 0.4; playAnim(p.char, 'mx_deploy', 0.08, true); const da=p.char.actions.mx_deploy; if(da) da.timeScale = MX_SPEED.mx_deploy; }
       }
       if (!p.wallMode) clearWallPreview();
       if (IS_TOUCH) ui.touchModes(input.autoRun, p.wallMode, validWall);
@@ -2125,6 +2168,7 @@ function frame(dt, doRender, rawDt) {
         if (p.ammoPool) G.items.walls--;
         p.wallCd = RULES.wallCooldown;
         playSound('jingle', 0.5);
+        if (p.char && A.clips.mx_deploy) { p._deployT = 0.4; playAnim(p.char, 'mx_deploy', 0.08, true); const da=p.char.actions.mx_deploy; if(da) da.timeScale = MX_SPEED.mx_deploy; }
       }
       if (input.nadeCyclePressed && !curMode().hangout) ui.toast(NADE_INFO[cycleNade(G)].name + ' SELECTED', 900);
       const nadeAiming = input.nadeHeld && G.state === 'live' && !curMode().hangout && p.alive && G.items && G.items.nades[G.items.sel] > 0;
@@ -2140,15 +2184,25 @@ function frame(dt, doRender, rawDt) {
         if (throwNade(G, world, eye, nadeDir)) {
           playSound('click', 0.4);
           p._throwT = 0.75;
-          if (p.char) { p.char.actions.toss_grenade?.reset(); if (p.char.current === 'toss_grenade') p.char.current = null; }
+          p._throwClip = p.mover.prone ? (A.clips.mx_nade_prone ? 'mx_nade_prone' : 'toss_grenade')
+            : p.mover.crouched ? (A.clips.mx_nade_crouch ? 'mx_nade_crouch' : 'toss_grenade')
+            : (A.clips.mx_nade_stand ? 'mx_nade_stand' : 'toss_grenade');
+          if (p.char) { const ta=p.char.actions[p._throwClip]; if (ta) ta.reset(); if (p.char.current === p._throwClip) p.char.current = null; }
         }
         else ui.toast('OUT OF ' + NADE_INFO[G.items.sel].name, 900);
       }
       if (input.medkitPressed && G.state === 'live' && !drivenCar && !curMode().hangout && p.alive) {
         if (p.hp >= RULES.hp) ui.toast('HEALTH FULL', 900);
         else if (useMedkit(G) === 'ok') {
-          const a=p.char?.prepareHeal();
-          if(a){p._healEnding=false;a.reset().setLoop(THREE.LoopOnce,1).setEffectiveWeight(1);a.fadeIn(0.15).play();
+          let a=null, healClip='self_bandage';
+          if (p.mover.prone && (A.clips.mx_medkit_pill || A.clips.mx_medkit_inhaler)) {
+            healClip = (p._healVariant && A.clips.mx_medkit_inhaler) ? 'mx_medkit_inhaler' : (A.clips.mx_medkit_pill ? 'mx_medkit_pill' : 'mx_medkit_inhaler');
+            p._healVariant = !p._healVariant;
+            a = p.char.actions[healClip] || (p.char.actions[healClip] = p.char.mixer.clipAction(A.clips[healClip]));
+          } else a=p.char?.prepareHeal();
+          if(a){p._healEnding=false;p._healClipName=healClip;a.reset().setEffectiveWeight(1);
+            if (healClip === 'self_bandage') a.setLoop(THREE.LoopOnce,1); else { a.setLoop(THREE.LoopRepeat,Infinity); a.timeScale = Math.max(.6, a.getClip().duration / Math.max(1, G.items.healing || 2)); }
+            a.fadeIn(0.15).play();
             for(const act of Object.values(p.char.actions))if(act!==a&&act!==p.char.actions.combat_hurt)act.stop();
             p.char.current=null;
           }
@@ -2202,6 +2256,13 @@ function frame(dt, doRender, rawDt) {
         if (p._meleeT > 0) p._meleeT -= dt;
         if (p._throwT > 0) p._throwT -= dt;
         if (p._turnT > 0) p._turnT -= dt;
+        if (p._drawT > 0) p._drawT -= dt;
+        if (p._proneExitT > 0) p._proneExitT -= dt;
+        if (p._aimUpT > 0) p._aimUpT -= dt;
+        if (p._getUpT > 0) p._getUpT -= dt;
+        if (p._deployT > 0) p._deployT -= dt;
+        if (input.ads && !p._wasAds && p.mover.grounded && !p.mover.prone && !p.mover.crouched && p.weapon.def.cls !== 'Pistol' && !p.weapon.melee && A.clips.mx_rifle_aim_up) p._aimUpT = 0.28;
+        p._wasAds = !!input.ads;
         // stationary yaw swings trigger the recovered turn-in-place clips
         if (p.mover.grounded && hSpeed <= 1) {
           if (p._lastYaw === undefined) p._lastYaw = p.yaw;
@@ -2213,39 +2274,78 @@ function frame(dt, doRender, rawDt) {
         } else { p._turnAcc = 0; p._lastYaw = p.yaw; }
         if (p._landT > 0) p._landT -= dt;
         if (!p.mover.grounded) p._minVy = Math.min(p._minVy || 0, p.mover.vel.y);
-        else { if ((p._minVy || 0) < -10) { p._landT = 0.5; playAnim(p.char, 'hard_landing', 0.08, true); } p._minVy = 0; }
+        else { if ((p._minVy || 0) < -10) {
+          const landClip = un ? (A.clips.mx_land_unarmed ? 'mx_land_unarmed' : 'hard_landing')
+            : pistol ? (A.clips.mx_land_pistol ? 'mx_land_pistol' : 'hard_landing')
+            : (A.clips.mx_land_rifle ? 'mx_land_rifle' : 'hard_landing');
+          p._landT = 0.5; playAnim(p.char, landClip, 0.08, true);
+          const la=p.char.actions[landClip]; if(la) la.timeScale = MX_SPEED[landClip] || 1;
+        } p._minVy = 0; }
         let an = null;
         if(drivenCar) {p.char.group.position.y+=.55;an='sit_car';}
         else if (!p.alive) { /* death anim handled in damageFighter */ }
+        else if (p._getUpT > 0) { /* mx_get_up one-shot already playing */ }
         else if (p._windowCross) an = 'mx_window_down';
-        else if (p._landT > 0) { /* hard_landing one-shot already playing */ }
+        else if (p._landT > 0) { /* landing one-shot already playing */ }
         else if (p._reviving) an = 'revive';
-        else if (p._throwT > 0) playAnim(p.char, 'toss_grenade', .10, true);
-        else if (p.weapon.melee && p._meleeT > 0) playAnim(p.char, p._meleeClip || 'melee_attack', .10, true);
-        else if (!un && p.weapon.melee && p.mover.grounded && hSpeed <= 1 && !p.mover.crouched) an = 'melee_idle';
-        else if (!p.mover.grounded) an = (p.mover.vel.y < -8 && !un) ? 'freefall' : (un ? 'jump_unarmed' : (pistol ? 'pistol_jump' : 'rifle_jump'));
-        else if (!un && p.weapon.reloading > 0 && hSpeed <= 1) an = (p.mover.prone && A.clips.prone_reload) ? 'prone_reload' : 'reloading';
+        else if (p._throwT > 0) { const c=p._throwClip||'toss_grenade'; playAnim(p.char,c,.10,true); const a=p.char.actions[c]; if(a) a.timeScale=MX_SPEED[c]||1; }
+        else if (p.weapon.melee && p._meleeT > 0) { const c=p._meleeClip||'melee_attack'; playAnim(p.char,c,.10,true); const a=p.char.actions[c]; if(a) a.timeScale=MX_SPEED[c]||1; }
+        else if (!un && p.weapon.melee && p.mover.grounded && hSpeed <= 1 && !p.mover.crouched) an = (p.weapon.id==='axe' && A.clips.mx_axe_idle) ? 'mx_axe_idle' : 'melee_idle';
+        else if (!p.mover.grounded) {
+          if (p.mover.vel.y < -8 && !un) an = 'freefall';
+          else if (un) an = (p.mover.vel.y < -1 && A.clips.mx_fall_unarmed) ? 'mx_fall_unarmed' : (A.clips.mx_jump_unarmed ? 'mx_jump_unarmed' : 'jump_unarmed');
+          else if (pistol) an = (hSpeed > 2.5 && input.move.y > 0.2 && A.clips.mx_pistol_jump_run) ? 'mx_pistol_jump_run' : (A.clips.mx_pistol_jump ? 'mx_pistol_jump' : 'pistol_jump');
+          else an = (hSpeed > 2.5 && input.move.y > 0.2 && A.clips.mx_jump_forward) ? 'mx_jump_forward' : (A.clips.mx_rifle_jump ? 'mx_rifle_jump' : 'rifle_jump');
+        }
+        else if (!un && p.weapon.reloading > 0 && hSpeed <= 1) an = (p.mover.prone && A.clips.prone_reload) ? 'prone_reload' : (A.clips.mx_reload ? 'mx_reload' : 'reloading');
         else if (p._proneEnter > 0) { p._proneEnter -= dt; }
+        else if (p._proneExitT > 0) { /* mx_prone_to_crouch one-shot already playing */ }
         else if (p.mover.prone) {
           if (hSpeed > 1) {
             const fwdIn = input.move.y, sideIn = input.move.x;
-            if (Math.abs(sideIn) > Math.abs(fwdIn)) an = A.clips.prone_turn ? 'prone_turn' : 'prone_crawl';
-            else if (fwdIn >= 0) an = A.clips.prone_forward ? 'prone_forward' : 'prone_crawl';
-            else an = 'prone_crawl';
-          } else an = A.clips.prone_idle ? 'prone_idle' : 'prone_crawl';
+            if (Math.abs(sideIn) > Math.abs(fwdIn)) {
+              if (sideIn < 0) an = A.clips.mx_prone_left ? 'mx_prone_left' : (A.clips.prone_turn ? 'prone_turn' : 'prone_crawl');
+              else an = A.clips.mx_prone_right ? 'mx_prone_right' : (A.clips.prone_turn ? 'prone_turn' : 'prone_crawl');
+            } else if (fwdIn >= 0) an = A.clips.mx_prone_forward ? 'mx_prone_forward' : (A.clips.prone_forward ? 'prone_forward' : 'prone_crawl');
+            else an = A.clips.mx_prone_back ? 'mx_prone_back' : 'prone_crawl';
+          } else an = A.clips.mx_prone_idle ? 'mx_prone_idle' : (A.clips.prone_idle ? 'prone_idle' : 'prone_crawl');
         }
-        else if (p.mover.crouched) an = hSpeed > 1 ? 'crouch_walk' : (un ? 'crouch_idle_unarmed' : 'crouch_idle');
+        else if (p.mover.crouched) {
+          const fwdIn = input.move.y, sideIn = input.move.x;
+          if (hSpeed > 1) {
+            if (Math.abs(sideIn) > Math.abs(fwdIn) && Math.abs(sideIn) > 0.05) an = sideIn < 0 ? (A.clips.mx_crouch_left ? 'mx_crouch_left' : 'crouch_walk') : (A.clips.mx_crouch_right ? 'mx_crouch_right' : 'crouch_walk');
+            else if (fwdIn < 0) an = A.clips.mx_crouch_back ? 'mx_crouch_back' : 'crouch_walk';
+            else if (pistol) an = A.clips.mx_pistol_walk ? 'mx_pistol_walk' : 'crouch_walk';
+            else if (un) an = A.clips.mx_crouch_walk ? 'mx_crouch_walk' : 'crouch_walk';
+            else an = A.clips.mx_crouch_walk_rifle ? 'mx_crouch_walk_rifle' : 'crouch_walk';
+          } else if (un) {
+            an = A.clips.crouch_idle_unarmed ? 'crouch_idle_unarmed' : (A.clips.mx_crouch_idle ? 'mx_crouch_idle' : 'crouch_idle');
+          } else if (pistol) {
+            an = A.clips.mx_pistol_idle ? 'mx_pistol_idle' : 'rifle_aiming_idle';
+          } else {
+            an = (p._firingT > 0 && A.clips.mx_crouch_fire) ? 'mx_crouch_fire' : (A.clips.mx_crouch_idle ? 'mx_crouch_idle' : 'crouch_idle');
+          }
+        }
         else if (hSpeed > 1) {
           if (un) an = unarmedGroundGait(p.char,input.move.x,input.move.y,sprinting);
           else if (p.weapon.id === 'axe' && sprinting) an = 'run_unarmed';
+          else if (pistol) {
+            if (input.move.y < 0 && Math.abs(input.move.y) >= Math.abs(input.move.x)) an = A.clips.mx_pistol_back ? 'mx_pistol_back' : 'pistol_walk';
+            else if (input.move.x !== 0 && Math.abs(input.move.x) > Math.abs(input.move.y)) an = input.move.x < 0 ? (A.clips.mx_pistol_strafe_left ? 'mx_pistol_strafe_left' : 'pistol_walk') : (A.clips.mx_pistol_strafe_right ? 'mx_pistol_strafe_right' : 'pistol_walk');
+            else an = A.clips.mx_pistol_walk ? 'mx_pistol_walk' : 'pistol_walk';
+          }
           else if (input.move.y < 0 && Math.abs(input.move.y) >= Math.abs(input.move.x)) an = sprinting ? 'run_backwards' : 'walking_backwards';
           else if (input.move.x !== 0 && Math.abs(input.move.x) > Math.abs(input.move.y)) an = input.move.x < 0 ? 'strafe_left' : 'strafe_right';
-          else an = pistol ? 'pistol_walk' : 'walk_forward_rifle';
+          else an = 'walk_forward_rifle';
         }
-        else if (!peek && !un && p._firingT > 0 && !pistol) an = 'firing_rifle';
+        else if (!peek && !un && p._firingT > 0 && !pistol) an = (p.weapon.def.cls === 'Shotgun' && A.clips.mx_shotgun_fire) ? 'mx_shotgun_fire' : 'firing_rifle';
+        else if (pistol && p._firingT > 0 && A.clips.mx_pistol_fire) an = 'mx_pistol_fire';
+        else if (p._aimUpT > 0 && A.clips.mx_rifle_aim_up) an = 'mx_rifle_aim_up';
+        else if (p._drawT > 0 && p._drawClip && A.clips[p._drawClip]) an = p._drawClip;
+        else if (p._deployT > 0 && A.clips.mx_deploy) an = 'mx_deploy';
         else if (p._turnT > 0) playAnim(p.char, p._turnDir > 0 ? 'turn_left' : 'turning_right_45_degrees', .12, true);
-        else an = un ? idleClip() : 'rifle_aiming_idle';
-        const heal=p.char.actions.self_bandage;
+        else an = un ? idleClip() : (pistol ? (A.clips.mx_pistol_idle ? 'mx_pistol_idle' : 'rifle_aiming_idle') : 'rifle_aiming_idle');
+        const heal=p.char.actions[p._healClipName || 'self_bandage'];
         if(heal&&(G.items.healing<=0||p.downed)&&heal.isRunning()&&!p._healEnding){p._healEnding=true;p.char.current=null;}
         const hand=p.char.inner.getObjectByName('RightHand');
         for(const o of hand?.children||[])if(o.userData.handWeapon)o.visible=!p._windowCross&&!(G.items.healing>0&&heal&&heal.isRunning());
@@ -2266,14 +2366,19 @@ function frame(dt, doRender, rawDt) {
             const previous=p.char._lastFireGait;
             if(previous===an+'__fire'&&p.char.actions[an]) {
               const phase=p.char.actions[previous].time;playAnim(p.char,an,.10);p.char.actions[an].time=phase;
-            }else if (an==='mx_window_down') {
+            }else if (an==='mx_window_down' || an==='mx_rifle_aim_up' || an==='mx_deploy' || (p._drawClip && an===p._drawClip && p._drawT>0)) {
               playAnim(p.char,an,.09,true);
               const a=p.char.actions[an];
-              if (a) a.timeScale=a.getClip().duration/.72;
+              if (a) a.timeScale = an==='mx_window_down' ? a.getClip().duration/.72 : (MX_SPEED[an]||1);
             }else playAnim(p.char,an);
             p.char._lastFireGait=null;
           }
           if (an === 'rifle_jump' || an === 'jump_unarmed' || an === 'pistol_jump') { const ja = p.char.actions[an]; if (ja) ja.timeScale = 2; }
+          const mxAct = p.char.actions[an];
+          if (mxAct) {
+            if (an === 'mx_reload') mxAct.timeScale = Math.max(0.6, mxAct.getClip().duration / Math.max(0.35, p.weapon.def.reload || 2));
+            else if (MX_SPEED[an]) mxAct.timeScale = MX_SPEED[an];
+          }
         }
         p.char.mixer.update(dt);
         if (peek || p._peekBoomAim !== undefined) stepPeekPose(p, peek && !drivenCar && p.mover.grounded && !p.mover.prone &&
@@ -2450,7 +2555,7 @@ function frame(dt, doRender, rawDt) {
   updateWalls(dt);
   if (G.items && G.items.healing > 0 && p && p.alive && Math.hypot(p.mover.vel.x, p.mover.vel.z) > 0.6) {
     G.items.healing = 0; // Fares: moving cancels the medkit
-    const ha = p.char?.actions.self_bandage; if (ha) ha.fadeOut(0.12);
+    const ha = p.char?.actions[p._healClipName || 'self_bandage']; if (ha) ha.fadeOut(0.12);
     ui.toast('MEDKIT CANCELLED', 900);
   }
   if (G.items) updateItems(G, world, dt, itemCtx);

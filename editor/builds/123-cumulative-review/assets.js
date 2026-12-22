@@ -49,6 +49,9 @@ if (jumpGlb) DEFS.operative_jumps = {url:jumpGlb,kind:'gltf'};
 for(const id of BAY_DANCE_IDS) DEFS['bay_dance_'+id]={url:`models/bay-dances/${id}.glb`,kind:'dance'};
 for (const k of ['dust','road','plaster','rail','dock','orchard','container','concrete','planks','burlap','bay-brick','bay-floor','bay-steel']) DEFS['arena_tex_'+k]={url:`models/arenas/tex/${k}.ktx2`,kind:'ktx2'};
 for (const w of WEAPON_IDS) DEFS[w] = { url: `models/weapons/${w}.glb`, kind: 'weapon' };
+// Mixamo clip packs (converted from animations/mixamo FBX): 8 small GLBs
+const MIXAMO_KEYS = Array.from({ length: 8 }, (_, i) => 'mixamo' + (i + 1));
+for (let i = 1; i <= 8; i++) DEFS['mixamo' + i] = { url: `models/mixamo/mixamo-${i}.glb`, kind: 'gltf' };
 
 // Supplied full BR archipelago pack (Dec 14), opt-in via ?br2. Composed into a
 // world by br2-world.js instead of shipping as one merged map GLB.
@@ -83,6 +86,7 @@ export function matchList(sel, mapKey) {
   const explore = mapKey === 'lagoon';
   const EXPLORE_SOUNDS = ['jump', 'land', 'step', 'step_hard', 'spawn', 'click', 'select'];
   const l = explore ? [] : ['wall','gloo_tex','nade','ak47','m4a1','deagle'];
+  if (!explore) l.push(...MIXAMO_KEYS);
   if (jumpGlb && mapKey==='br2') l.push('operative_jumps');
   if (mapKey === 'br2') l.push(...BR2_KEYS, 'transport', 'car_gtr', 'car_truck70', 'br2_parked', ...WEAPON_IDS.filter(id => !l.includes(id)), ...Object.values(AMMO).map(a => a.key));
   else if (Object.hasOwn(SQUAD_ARENAS,mapKey)) l.push(...arenaAssets(mapKey));
@@ -132,6 +136,18 @@ function bumpAniso(root) {
     }
   });
 }
+function stripHipsDrift(clip) {
+  for (const tr of clip.tracks) {
+    if (!tr.name.endsWith('.position') || tr.name.split('.')[0] !== 'Hips') continue;
+    const times = tr.times, v = tr.values, n = times.length, T = times[n - 1] - times[0];
+    if (T <= 0) continue;
+    for (let a = 0; a < 3; a++) {
+      const drift = v[(n - 1) * 3 + a] - v[a];
+      if (Math.abs(drift) < 20) continue;   // rig centimeters: only real travel, not sway
+      for (let i = 0; i < n; i++) v[i * 3 + a] -= drift * (times[i] - times[0]) / T;
+    }
+  }
+}
 function refreshClips() {
   A.clips = {};
   // looping locomotion clips carry baked-in root motion: the visual character
@@ -147,19 +163,15 @@ function refreshClips() {
     'crouch_idle_unarmed', 'melee_idle', 'prone_idle', 'breathing_idle_f']);
   const animSources = [A.gltf.anims, A.gltf.animsx, A.gltf.idlef].filter(Boolean);
   for (const clip of animSources.flatMap(g => g.animations)) {
-    if (LOCO.has(clip.name)) {
-      for (const tr of clip.tracks) {
-        if (!tr.name.endsWith('.position') || tr.name.split('.')[0] !== 'Hips') continue;
-        const times = tr.times, v = tr.values, n = times.length, T = times[n - 1] - times[0];
-        if (T <= 0) continue;
-        for (let a = 0; a < 3; a++) {
-          const drift = v[(n - 1) * 3 + a] - v[a];
-          if (Math.abs(drift) < 20) continue;   // rig centimeters: only real travel, not sway
-          for (let i = 0; i < n; i++) v[i * 3 + a] -= drift * (times[i] - times[0]) / T;
-        }
-      }
-    }
+    if (LOCO.has(clip.name)) stripHipsDrift(clip);
     if (clip.name === 'breathing_idle_f') clip.tracks = clip.tracks.filter(t => !/^(Cloak|Neck1)/.test(t.name));
+    A.clips[clip.name] = clip;
+  }
+  // Mixamo clips (mx_*): retargeted from the 44 FBX clips on the gold rig.
+  // Their baked root travel is stripped (net drift, same as LOCO above) so the
+  // avatar stays on its physics capsule in every state.
+  for (const k of MIXAMO_KEYS) for (const clip of A.gltf[k]?.animations || []) {
+    stripHipsDrift(clip);
     A.clips[clip.name] = clip;
   }
   // Distinct knockdown: the first fall of the recovered death_back clip, held
