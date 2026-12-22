@@ -59,3 +59,16 @@ Three things worth flagging:
 3. **The steel textures are a derivative, not a direct download.** `steel_diff.jpg` is blue_metal_plate desaturated to grey and brightened, `steel_rough.jpg` is its roughness scaled up so beams do not read chrome. Same CC0 source, noted in SOURCES.md.
 
 Next if the look is approved: bake one 1k copy of the Snowy Park HDR into `editor/art/` so the lobby stops depending on polyhaven at runtime, and swap the weapon rack's slatted backplate (still a canvas) for a real vent/grate photo.
+
+## 2026-12-23 — Pally — Frostline Bay v9: the hard push (he said v8 looked the same)
+
+Fares looked at v8 and said "There's 0 different between them actually". Fair. The first swap was too polite: photo textures under flat light with no cast shadows and nothing dirty on them read as the same painted level. v9 pushes every axis he listed:
+
+- Floor: Garage Floor (garage_floor, 2k) with cracks, chipped patches and stains, cool tint, normalScale 1.35, plus a non-repeating overlay canvas of oil patches, wet patches, scuff and tyre streaks and dust on a 22.3 x 23.1 plane just above the floor.
+- Walls: Rusty Metal Sheet (rusty_metal_sheet, 1k) — blue paint with rust patches and pitting, normalScale 1.25, envMapIntensity 1.05, plus a taller and darker wall-base grime gradient (1.35 m, opacity 0.8).
+- Deck: Corrugated Iron 02 (corrugated_iron_02, 1k), galvanised ribbed metal, normalScale 1.4, metalness 0.5, envMapIntensity 0.95.
+- Beams and trusses: ambientCG Metal 049 A (galvanised steel) with roughness map, metalness 0.85, envMapIntensity 1.5.
+- Light: sun moved to (-6, 4.6, -17) so the key actually enters through the hangar opening and lays a hard pool across the floor at ~ (1, 0, 3.4), intensity 2.6, 1024 PCF soft shadow map with all standard meshes casting and receiving (beams and trusses now throw shadows across the floor). Hemisphere 0.55->0.25, ambient 0.12->0.03, fill 0.45->0.18, point practicals down to 5-7, two warm SpotLight pendant pools (68 and 30) pooling on the floor. Fog 0x8b9698, 28-105. Exposure stays 1.0 ACES.
+- Podium/turntable: metalness 0.45, envMapIntensity 0.85, roughness 0.5 so the HDRI reflects properly while the emblem stays readable.
+
+Layout, anchors, ceiling rig, decals and the Snowy Park HDRI are untouched. Not yet seen by me in a browser: this entry was written by the v9 workflow before the screenshot check.
