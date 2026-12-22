@@ -45,7 +45,7 @@ const q = new URLSearchParams(location.search);
 const DEBUG = q.has('debug');
 if (DEBUG) document.getElementById('dbg').style.display = 'block';
 
-const AIM = { acquire: 0.105, release: 0.19, friction: 0.7, pull: 15, fireInterval: 0.11 };
+const AIM = { acquire: 0.06, release: 0.09, friction: 0.9, pull: 3, fireInterval: 0.11 };
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
@@ -99,7 +99,7 @@ const raycaster = new THREE.Raycaster();
 const ringEl = document.getElementById('ring');
 
 // input
-let lookId = null, lastX = 0, lastY = 0, holdT = 0, moved = 0, firing = false, pendingDx = 0, pendingDy = 0;
+let lookId = null, lastX = 0, lastY = 0, holdT = 0, moved = 0, firing = false;
 let stickId = null, sx0 = 0, sy0 = 0, stickX = 0, stickY = 0;
 const stickEl = document.getElementById('stick');
 const inStickZone = (x, y) => x < 150 && y > innerHeight - 170;
@@ -120,7 +120,9 @@ cv.addEventListener('pointermove', (e) => {
   if (e.pointerId !== lookId) return;
   const mx = e.clientX - lastX, my = e.clientY - lastY; lastX = e.clientX; lastY = e.clientY;
   moved += Math.abs(mx) + Math.abs(my);
-  pendingDx += mx; pendingDy += my;
+  const sens0 = 0.0028;
+  player.yaw += mx * sens0; player.pitch += my * sens0;
+  player.pitch = Math.max(-PITCH_MAX, Math.min(PITCH_MAX, player.pitch));
 });
 function up(e) {
   if (e.pointerId === stickId) { stickId = null; stickX = 0; stickY = 0; stickEl.style.setProperty('--sx', '0px'); stickEl.style.setProperty('--sy', '0px'); return; }
@@ -177,19 +179,13 @@ function update(dt) {
     if (inCone && e < bestE) { bestE = e; best = c; }
   }
   locked = best;
-  const fr = locked ? AIM.friction : 1.0;
-  const sens = 0.0028;
-  player.yaw += pendingDx * sens * fr;
-  player.pitch += pendingDy * sens * fr;
-  player.pitch = Math.max(-PITCH_MAX, Math.min(PITCH_MAX, player.pitch));
   player.yaw = angDelta(player.yaw, 0);
-  pendingDx = 0; pendingDy = 0;
-  if (locked) {
+  // assist only while your finger is on the screen: never moves the aim on its own
+  if (locked && lookId !== null) {
     const pull = 1 - Math.exp(-AIM.pull * dt);
     player.yaw += angDelta(angOf(locked), player.yaw) * pull;
-    // gentle vertical pull toward chest only when close to chest height
     const chestY = 1.3, dy = Math.atan2(chestY - 1.6, distOf(locked));
-    if (Math.abs(dy - player.pitch) < 0.25) player.pitch += (dy - player.pitch) * pull * 0.6;
+    if (Math.abs(dy - player.pitch) < 0.2) player.pitch += (dy - player.pitch) * pull * 0.4;
   }
   if (firing && performance.now() - holdT > 180) fire();
   fireCd = Math.max(0, fireCd - dt);
@@ -202,7 +198,17 @@ function fire() {
   raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
   const meshes = [];
   for (const t of targets) if (t.alive) { meshes.push(t.body, t.head); }
-  const hit = raycaster.intersectObjects(meshes, false)[0];
+  let hit = raycaster.intersectObjects(meshes, false)[0];
+  if (!hit) {
+    let bestE = Infinity, bestT = null;
+    for (const t of targets) {
+      if (!t.alive) continue;
+      const e = Math.abs(angDelta(angOf(t), player.yaw));
+      const bodyAng = Math.max(AIM.acquire, Math.atan2(0.32, distOf(t)));
+      if (e < bodyAng && e < bestE) { bestE = e; bestT = t; }
+    }
+    if (bestT) hit = { object: { userData: { target: bestT.id, part: 'body' } } };
+  }
   if (hit) {
     const tid = hit.object.userData.target, part = hit.object.userData.part;
     const t = targets[tid];
