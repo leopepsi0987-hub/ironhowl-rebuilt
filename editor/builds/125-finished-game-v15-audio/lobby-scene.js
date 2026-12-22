@@ -1299,14 +1299,14 @@ const textureReady = (async () => {
       const c = document.createElement('canvas'); c.width = c.height = baseCan.width;
       const g = c.getContext('2d'); const s = c.width / tiles;
       for (let y = 0; y < tiles; y++) for (let x = 0; x < tiles; x++) g.drawImage(plate.diff.image, x * s, y * s, s, s);
-      g.save(); g.globalCompositeOperation = 'screen'; g.globalAlpha = 0.9; g.drawImage(baseCan, 0, 0, c.width, c.height); g.restore();
+      g.save(); g.globalCompositeOperation = 'screen'; g.globalAlpha = 1.0; g.drawImage(baseCan, 0, 0, c.width, c.height); g.restore();
       return c;
     };
     const mk = (c) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.needsUpdate = true; return t; };
     const podMap = mk(comp(podiumCanvas(), 2.4));
-    podiumTop.material.map = podMap; podiumTop.material.emissiveMap = podMap; podiumTop.material.normalMap = plate.nor; podiumTop.material.normalScale.set(0.6, 0.6); podiumTop.material.roughnessMap = plate.rough; podiumTop.material.roughness = 0.75; podiumTop.material.metalness = 0.62; podiumTop.material.color.setHex(0xb9c3c0); podiumTop.material.emissiveIntensity = 0.18; podiumTop.material.envMapIntensity = 0.85; podiumTop.material.needsUpdate = true;
+    podiumTop.material.map = podMap; podiumTop.material.emissiveMap = podMap; podiumTop.material.normalMap = plate.nor; podiumTop.material.normalScale.set(0.6, 0.6); podiumTop.material.roughnessMap = plate.rough; podiumTop.material.roughness = 0.62; podiumTop.material.metalness = 0.3; podiumTop.material.color.setHex(0x9fa8a6); podiumTop.material.emissiveIntensity = 0.22; podiumTop.material.envMapIntensity = 0.4; podiumTop.material.needsUpdate = true;
     const ttMap = mk(comp(turntableCanvas(), 2.4));
-    ttTop.material.map = ttMap; ttTop.material.normalMap = plate.nor; ttTop.material.normalScale.set(0.6, 0.6); ttTop.material.roughnessMap = plate.rough; ttTop.material.roughness = 0.75; ttTop.material.metalness = 0.62; ttTop.material.color.setHex(0xb9c3c0); ttTop.material.envMapIntensity = 0.85; ttTop.material.needsUpdate = true;
+    ttTop.material.map = ttMap; ttTop.material.normalMap = plate.nor; ttTop.material.normalScale.set(0.6, 0.6); ttTop.material.roughnessMap = plate.rough; ttTop.material.roughness = 0.62; ttTop.material.metalness = 0.3; ttTop.material.color.setHex(0x9fa8a6); ttTop.material.envMapIntensity = 0.4; ttTop.material.needsUpdate = true;
   }
   return textureState.loaded;
 })();

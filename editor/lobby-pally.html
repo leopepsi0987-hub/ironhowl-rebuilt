@@ -727,7 +727,7 @@ function metalComposite(baseCan, tiles) {
   const c = document.createElement('canvas'); c.width = c.height = baseCan.width;
   const g = c.getContext('2d'); const img = PHOTO.plate.diff.image; const s = c.width / tiles;
   for (let y = 0; y < tiles; y++) for (let x = 0; x < tiles; x++) g.drawImage(img, x * s, y * s, s, s);
-  g.save(); g.globalCompositeOperation = 'screen'; g.globalAlpha = 0.9; g.drawImage(baseCan, 0, 0, c.width, c.height); g.restore();
+  g.save(); g.globalCompositeOperation = 'screen'; g.globalAlpha = 1.0; g.drawImage(baseCan, 0, 0, c.width, c.height); g.restore();
   return c;
 }
 const M_ICE = new THREE.MeshStandardMaterial({ color: 0xd6dee0, roughness: 0.4, metalness: 0.1, emissive: 0x18231f, emissiveIntensity: 0.25 });
@@ -1019,9 +1019,9 @@ for (let i = 0; i < 12; i++) {
 const podiumMap = PHOTO.plate ? T(metalComposite(podiumCanvas(), 2.4), 1, 1, true) : podiumTex;
 const podiumTop = new THREE.Mesh(new THREE.CircleGeometry(1.5, 48), new THREE.MeshStandardMaterial({
   map: podiumMap, normalMap: PHOTO.plate && PHOTO.plate.nor, normalScale: new THREE.Vector2(0.6, 0.6),
-  roughnessMap: PHOTO.plate && PHOTO.plate.rough, roughness: PHOTO.plate ? 0.75 : 0.42, metalness: PHOTO.plate ? 0.62 : 0.45,
-  color: PHOTO.plate ? 0xb9c3c0 : 0xffffff,
-  emissive: 0x2c261c, emissiveMap: podiumMap, emissiveIntensity: PHOTO.plate ? 0.18 : 0.22, envMapIntensity: 0.85
+  roughnessMap: PHOTO.plate && PHOTO.plate.rough, roughness: PHOTO.plate ? 0.62 : 0.42, metalness: PHOTO.plate ? 0.3 : 0.45,
+  color: PHOTO.plate ? 0x9fa8a6 : 0xffffff,
+  emissive: 0x2c261c, emissiveMap: podiumMap, emissiveIntensity: 0.22, envMapIntensity: PHOTO.plate ? 0.4 : 1
 }));
 podiumTop.rotation.x = -Math.PI / 2; podiumTop.position.set(PX, 0.273, PZ); scene.add(podiumTop);
 glowPlane(6.8, PX, PZ, 0x2f9be0, 0.22);
@@ -1057,8 +1057,8 @@ plateMesh.position.y = -0.035; spin.add(plateMesh);
 const ttMap = PHOTO.plate ? T(metalComposite(turntableCanvas(), 2.4), 1, 1, true) : turntableTex;
 const ttTop = new THREE.Mesh(new THREE.CircleGeometry(1.9, 48), new THREE.MeshStandardMaterial({
   map: ttMap, normalMap: PHOTO.plate && PHOTO.plate.nor, normalScale: new THREE.Vector2(0.6, 0.6),
-  roughnessMap: PHOTO.plate && PHOTO.plate.rough, roughness: PHOTO.plate ? 0.75 : 0.44, metalness: PHOTO.plate ? 0.62 : 0.45,
-  color: PHOTO.plate ? 0xb9c3c0 : 0xffffff, envMapIntensity: 0.85
+  roughnessMap: PHOTO.plate && PHOTO.plate.rough, roughness: PHOTO.plate ? 0.62 : 0.44, metalness: PHOTO.plate ? 0.3 : 0.45,
+  color: PHOTO.plate ? 0x9fa8a6 : 0xffffff, envMapIntensity: PHOTO.plate ? 0.4 : 1
 }));
 ttTop.rotation.x = -Math.PI / 2; ttTop.position.y = 0.002; spin.add(ttTop);
 const carAnchor = new THREE.Object3D(); carAnchor.name = 'anchor_car'; carAnchor.position.set(0, 0.02, 0); spin.add(carAnchor);
