@@ -29,6 +29,7 @@ import { playlistFor, checkParty, normalizeRoster } from './mode-picker.js';
 import { CLASH, isLone, isArena, LONE_WEAPONS, CLASH_GOODS, makeArena, wallet, closeClashRound, arenaClockWinner, pickRound, CLASH_ZONE, LONE_ZONE } from './approved-arena.js';
 import { showBuyView, closeBuyView, tickBuyView } from './clash-shop.js';
 import { composeBr2World } from './br2-water-preview.js';
+import { createLobbyStage } from './lobby-scene.js';
 
 import { bodyPoint, trackBody } from './br-target.js';
 import { makeCar, stepCar, carFooting, setCarFooting } from './br-vehicles.js';
@@ -1430,9 +1431,26 @@ function updateLeaves(leaves, dt, t) {
 }
 
 // ---------- lobby scene (original-style dark studio + character + pet) ----------
-const lobby = { scene: null, cam: null, char: null, pet: null, petBaseY: 0, guests:[], project:new THREE.Vector3() };
+const lobby = { scene: null, cam: null, char: null, pet: null, petBaseY: 0, guests:[], project:new THREE.Vector3(), stage: null };
+// menu scene = the Frostline Bay hangar from editor/lobby-pally.html, built by
+// lobby-scene.js. If that stage ever fails to build, the old backdrop takes over.
 function buildLobbyScene() {
   const s = new THREE.Scene();
+  lobby.scene = s;
+  lobby.cam = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.08, 340);
+  try {
+    lobby.stage = createLobbyStage(s, { renderer });
+    // the stage's contact shade doubles as the party guests' shadow source
+    lobby.partyShadow = lobby.stage.shadow;
+  } catch (err) {
+    console.warn('[lobby] hangar stage failed to build, using the old menu backdrop', err);
+    lobby.stage = null;
+    buildLobbyBackdrop(s);
+  }
+}
+
+// the pre-hangar menu backdrop (jungle photo, falling leaves, studio lights)
+function buildLobbyBackdrop(s) {
   s.background = new THREE.Color(0x0d1a10);
   // his picked background: jungle clearing (static) + falling-leaf sprites
   new THREE.TextureLoader().load('art/lobby-bg.webp', (tex) => {
@@ -1471,15 +1489,16 @@ function buildLobbyScene() {
   fill.position.set(2.5, 1.4, 2.5);
   s.add(fill);
   // sprite leaves are added only if the static fallback bg is used (the video has leaves baked in)
-  lobby.scene = s;
-  lobby.cam = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.05, 100);
 }
 
 function menuScene() {
   // (re)spawn the lobby character + pet from current selection
+  const charAnchor = lobby.stage ? lobby.stage.anchorPos('character') : null;
+  const petAnchor = lobby.stage ? lobby.stage.anchorPos('pet') : null;
   if (lobby.char) lobby.scene.remove(lobby.char.group);
   lobby.char = makeCharacter(G.sel.op);
-  lobby.char.group.position.set(0, 0, 0);
+  if (charAnchor) lobby.char.group.position.copy(charAnchor); // on the podium
+  else lobby.char.group.position.set(0, 0, 0);
   lobby.char.group.rotation.y = 0; // model faces +Z, toward the camera
   lobby.scene.add(lobby.char.group);
   playAnim(lobby.char, idleClip());
@@ -1494,8 +1513,9 @@ function menuScene() {
     const size = box.getSize(new THREE.Vector3());
     pet.scale.multiplyScalar(0.42 / Math.max(size.x, size.y, size.z));
     const box2 = new THREE.Box3().setFromObject(pet);
-    // left of the character, clear of the mode card + START on the right
-    pet.position.set(-0.95, -box2.min.y, 0.3);
+    // on the pet pad in the bay; on the old backdrop, left of the character
+    if (petAnchor) pet.position.set(petAnchor.x, petAnchor.y - box2.min.y, petAnchor.z);
+    else pet.position.set(-0.95, -box2.min.y, 0.3);
     lobby.petBaseY = pet.position.y; lobby.petBaseX = pet.position.x;
     lobby.scene.add(pet);
     lobby.pet = pet; lobby.petBaseScale=pet.scale.clone();
@@ -1524,6 +1544,7 @@ function refreshGuestStage(){
 }
 
 function lobbyFrame(dt) {
+  if (lobby.stage) { lobby.stage.frame(dt, { lobby, G, renderer }); return; }
   gameMotion('lobby')?.lobbyFrame(dt,{THREE,lobby,G,playlistFor,updateLeaves,renderer});
 }
 
@@ -2144,10 +2165,10 @@ const DEFS_PET_OK = (k) => PET_KEYS.has(k);
   bootContinue();
   async function bootContinue() {
   if (!isLoaded(DEFAULT_OP) && !await ensureKeys([DEFAULT_OP], {title:'GOLD DEFAULT CHARACTER'})) { bootError(Object.assign(new Error('Gold default character'), {keys:[DEFAULT_OP]})); return; }
-  ui.hideLoading();
   G.state = 'menu';
+  buildLobbyScene();   // the hangar textures take a beat; keep the loading screen up for it
+  ui.hideLoading();
   ui.showMenu(true);
-  buildLobbyScene();
   const saveSel = (chosenMode=null) => {
     const {skinByWeapon,mode,...choices}=G.sel;
     try {
