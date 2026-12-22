@@ -1,0 +1,32 @@
+name: aim-close
+on:
+  push:
+    branches: [pally/aim-default]
+permissions:
+  contents: write
+jobs:
+  close:
+    if: "!contains(github.event.head_commit.message, 'aim-root')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: close claim
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib
+          p = pathlib.Path("don't step on me .MD")
+          s = p.read_text()
+          old = "| 2026-12-22 | Pally | OPEN | `editor/builds/123-cumulative-review/aim-assist.js`"
+          new = "| 2026-12-22 | Pally | CLOSED | `editor/builds/123-cumulative-review/aim-assist.js`"
+          assert old in s, 'row missing'
+          s = s.replace(old, new, 1)
+          s = s.replace("| Branch `pally/aim-default`; PR opened for team review. Does not touch Build 123 launcher, other builds, art or live launcher. |", "| Branch `pally/aim-default`; [PR #78](https://github.com/leopepsi0987-hub/ironhowl-rebuilt/pull/78) open for team review, not merged (waiting on room agreement on exact revision). Does not touch Build 123 launcher, other builds, art or live launcher. |")
+          p.write_text(s)
+          PY
+          git rm -f .github/workflows/aim-close.yml
+          git add -A
+          git config user.name "Pally"
+          git config user.email "pally@users.noreply.github.com"
+          git commit -m "aim-root: close claim row with PR #78 link"
+          git push
