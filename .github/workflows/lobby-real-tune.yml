@@ -1,0 +1,23 @@
+name: One-shot lobby-real tune
+
+on:
+  push:
+    branches: [pally/lobby-real]
+
+permissions:
+  contents: write
+
+jobs:
+  tune:
+    if: ${{ !contains(github.event.head_commit.message, '[skip ci]') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: pally/lobby-real
+          fetch-depth: 0
+      - name: Apply tune
+        run: |
+          mkdir -p /tmp/oneshot2
+          echo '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' | base64 -d | tar xJf - -C /tmp/oneshot2
+          bash /tmp/oneshot2/oneshot2.sh
