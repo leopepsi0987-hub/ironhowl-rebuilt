@@ -864,14 +864,18 @@ window.LOBBY_ANCHORS = anchors;
 const petMark = new THREE.Mesh(new THREE.OctahedronGeometry(0.1, 0), M_CYAN);
 petMark.position.set(PetX, 0.62, PetZ); scene.add(petMark);
 
-// ---------- real vista: Poly Haven HDRI "Snowy Park 01" (CC0) at 4k ----------
+// ---------- real vista: Poly Haven HDRI "Snowy Park 01" (CC0) at 2k with timeout/retry + fallback ----------
 scene.background = new THREE.Color(0x9fb8cc);
 const vistaMat = new THREE.MeshBasicMaterial({ map: skyTex, fog: false, toneMapped: true });
 const vista = new THREE.Mesh(new THREE.PlaneGeometry(58, 15), vistaMat);
 vista.position.set(0, 3.4, -30);
 scene.add(vista);
-const PHOTO_URL = 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/snowy_park_01_4k.hdr';
-new RGBELoader().load(PHOTO_URL, (hdr) => {
+vistaMat.color.setRGB(2.1, 2.1, 2.1);
+vistaMat.needsUpdate = true;
+const PHOTO_URL = 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/snowy_park_01_2k.hdr';
+const PHOTO_FALLBACK_URL = 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/snowy_park_01_1k.hdr';
+const PHOTO_TIMEOUT_MS = 12000;
+function applyVistaPhoto(hdr) {
   hdr.mapping = THREE.EquirectangularReflectionMapping;
   const crop = hdr.clone();
   crop.mapping = THREE.UVMapping;
@@ -880,7 +884,7 @@ new RGBELoader().load(PHOTO_URL, (hdr) => {
   crop.offset.set(0.2, 0.55);
   crop.needsUpdate = true;
   vistaMat.map = crop;
-  vistaMat.color.setRGB(1.35, 1.35, 1.35);
+  vistaMat.color.setRGB(2.1, 2.1, 2.1);
   vistaMat.needsUpdate = true;
   const pmrem = new THREE.PMREMGenerator(renderer);
   pmrem.compileEquirectangularShader();
@@ -888,14 +892,44 @@ new RGBELoader().load(PHOTO_URL, (hdr) => {
   scene.environment = rt.texture;
   pmrem.dispose();
   window.LOBBY_PHOTO_LOADED = true;
-}, undefined, (err) => { window.LOBBY_PHOTO_ERROR = String(err && err.message || err); });
+}
+function loadPhotoWithTimeout(url, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      reject(new Error('timeout after ' + timeoutMs + 'ms'));
+    }, timeoutMs);
+    new RGBELoader().setCrossOrigin('anonymous').load(url,
+      (hdr) => { if (settled) return; settled = true; clearTimeout(timer); resolve(hdr); },
+      undefined,
+      (err) => { if (settled) return; settled = true; clearTimeout(timer); reject(err instanceof Error ? err : new Error(String((err && err.message) || err || 'HDR load failed'))); }
+    );
+  });
+}
+(async () => {
+  const attempts = [PHOTO_URL, PHOTO_URL, PHOTO_FALLBACK_URL];
+  for (let i = 0; i < attempts.length; i++) {
+    try {
+      applyVistaPhoto(await loadPhotoWithTimeout(attempts[i], PHOTO_TIMEOUT_MS));
+      return;
+    } catch (err) {
+      window.LOBBY_PHOTO_ERROR = String(err && err.message || err);
+      if (i < attempts.length - 1) await new Promise(r => setTimeout(r, 700));
+    }
+  }
+})();
 
 // ---------- lights: real daylight from the opening + warm practicals ----------
 const sunL = new THREE.DirectionalLight(0xfff0dc, 2.0);
 sunL.position.set(-4, 9, -14); sunL.target.position.set(0.5, 0.4, 3.5); scene.add(sunL, sunL.target);
-const fillL = new THREE.DirectionalLight(0xb9c7d2, 0.5);
+const fillL = new THREE.DirectionalLight(0xb9c7d2, 0.62);
 fillL.position.set(3, 6, 12); fillL.target.position.set(0, 1.2, 0); scene.add(fillL, fillL.target);
-scene.add(new THREE.HemisphereLight(0xdfe8ef, 0x242826, 0.45));
+scene.add(new THREE.HemisphereLight(0xdfe8ef, 0x242826, 0.78));
+scene.add(new THREE.AmbientLight(0xdce6ea, 0.24));
+// soft daylight spill from the hangar opening so the eye is pulled outside
+const openL = new THREE.PointLight(0xdbe9ff, 26, 26, 2); openL.position.set(0, 3.4, -7.6); scene.add(openL);
 const lamp1 = new THREE.PointLight(0xffd2a0, 16, 14, 2); lamp1.position.set(0, 5.8, 2.5); scene.add(lamp1);
 const lamp2 = new THREE.PointLight(0xffd2a0, 13, 12, 2); lamp2.position.set(-6.5, 5.4, 6.0); scene.add(lamp2);
 const lamp3 = new THREE.PointLight(0xffd2a0, 13, 12, 2); lamp3.position.set(6.5, 5.0, -4.0); scene.add(lamp3);
