@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>IronHowl aim range — pally2 (2D range, red capsules)</title>
+<style>
+  html,body{margin:0;height:100%;background:#0b0f14;overflow:hidden;font-family:system-ui,sans-serif;color:#fff;touch-action:none;-webkit-user-select:none;user-select:none}
+  canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  .hud{position:fixed;z-index:5;font:12px/1.5 ui-monospace,monospace;color:#9fe8a0;background:rgba(0,0,0,.45);padding:6px 8px;border-radius:8px;white-space:pre;pointer-events:none}
+  #dbg{left:10px;top:44px;display:none}
+  #top{right:10px;top:10px;color:#f5c542;text-align:right}
+  #mode{position:fixed;left:10px;top:10px;display:flex;gap:6px;z-index:6}
+  #mode button{border:1px solid rgba(255,255,255,.25);background:rgba(8,10,16,.65);color:#cfd6e0;font-size:12px;padding:8px 10px;border-radius:10px}
+  #mode button.on{background:#f5c542;color:#111;border-color:#f5c542;font-weight:700}
+  #stick{position:fixed;left:18px;bottom:18px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.22);z-index:6;touch-action:none}
+  #nub{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(255,255,255,.3);transform:translate(var(--sx,0px),var(--sy,0px))}
+  .note{position:fixed;left:50%;bottom:6px;transform:translateX(-50%);font-size:11px;color:#8a93a3;z-index:4;pointer-events:none;text-align:center;width:90%}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud" id="dbg"></div>
+<div class="hud" id="top"></div>
+<div id="mode">
+  <button data-m="stand" class="on">stand</button>
+  <button data-m="strafe">strafe</button>
+  <button data-m="rush">rush</button>
+</div>
+<div id="stick"><div id="nub"></div></div>
+<div class="note">left stick = move · drag right side = aim · hold right side = fire · tap = single shot</div>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  var DEBUG = q.has('debug');
+  if (DEBUG) document.getElementById('dbg').style.display = 'block';
+
+  var AIM = { acquire: 0.105, release: 0.19, friction: 0.7, pull: 15, fireInterval: 0.11, fov: 62 * Math.PI / 180 };
+
+  var cv = document.getElementById('c'), ctx = cv.getContext('2d');
+  var W = 0, H = 0, DPR = 1;
+  function resize() {
+    DPR = Math.min(devicePixelRatio || 1, 2);
+    W = innerWidth; H = innerHeight;
+    cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  addEventListener('resize', resize); resize();
+
+  var cam = { x: 0, z: 0, yaw: 0, pitch: 0, h: 1.6 };
+  var PITCH_MAX = 0.75;
+  var mode = 'stand';
+  var targets = [];
+  function mkTarget(i) {
+    var a = (Math.random() - 0.5) * 1.1;
+    var d = 10 + Math.random() * 18;
+    return { id: i, x: Math.sin(a) * d, z: -Math.cos(a) * d, hp: 3, alive: true, phase: Math.random() * 6.28, speed: 1.4 + Math.random() * 1.2, baseX: Math.sin(a) * d, baseZ: -Math.cos(a) * d };
+  }
+  for (var i = 0; i < 4; i++) targets.push(mkTarget(i));
+
+  var score = 0, shots = 0, hits = 0, heads = 0;
+  var locked = null, hitMark = 0, fireCd = 0, last = performance.now() / 1000;
+
+  // controls
+  var lookId = null, lastX = 0, lastY = 0, holdT = 0, moved = 0, firing = false, pendingDx = 0, pendingDy = 0;
+  var stickId = null, sx0 = 0, sy0 = 0, stickX = 0, stickY = 0;
+  var stickEl = document.getElementById('stick');
+
+  function inStickZone(x, y) { return x < 150 && y > H - 170; }
+
+  cv.addEventListener('pointerdown', function (e) {
+    if (inStickZone(e.clientX, e.clientY) && stickId === null) {
+      stickId = e.pointerId; sx0 = e.clientX; sy0 = e.clientY; cv.setPointerCapture(e.pointerId); return;
+    }
+    if (lookId !== null) return;
+    lookId = e.pointerId; lastX = e.clientX; lastY = e.clientY; holdT = performance.now(); moved = 0; firing = true;
+    cv.setPointerCapture(e.pointerId);
+  });
+  cv.addEventListener('pointermove', function (e) {
+    if (e.pointerId === stickId) {
+      var dx = e.clientX - sx0, dy = e.clientY - sy0, r = Math.hypot(dx, dy) || 1, c = Math.min(r, 50) / r;
+      stickX = dx * c / 50; stickY = dy * c / 50;
+      stickEl.style.setProperty('--sx', (stickX * 26) + 'px'); stickEl.style.setProperty('--sy', (stickY * 26) + 'px');
+      return;
+    }
+    if (e.pointerId !== lookId) return;
+    var mx = e.clientX - lastX, my = e.clientY - lastY; lastX = e.clientX; lastY = e.clientY;
+    moved += Math.abs(mx) + Math.abs(my);
+    pendingDx += mx; pendingDy += my;
+  });
+  function up(e) {
+    if (e.pointerId === stickId) { stickId = null; stickX = 0; stickY = 0; stickEl.style.setProperty('--sx', '0px'); stickEl.style.setProperty('--sy', '0px'); return; }
+    if (e.pointerId !== lookId) return;
+    var quick = performance.now() - holdT < 160 && moved < 10;
+    lookId = null; firing = false;
+    if (quick) fire();
+  }
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+
+  document.querySelectorAll('#mode button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('#mode button').forEach(function (x) { x.classList.remove('on'); });
+      b.classList.add('on'); mode = b.dataset.m;
+      targets.forEach(function (t) { t.x = t.baseX; t.z = t.baseZ; t.phase = Math.random() * 6.28; t.alive = true; t.hp = 3; });
+    });
+  });
+
+  function angDelta(a, b) { return Math.atan2(Math.sin(a - b), Math.cos(a - b)); }
+
+  function angOf(t) {
+    var dx = t.x - cam.x, dz = t.z - cam.z;
+    return Math.atan2(dx, -dz);
+  }
+  function distOf(t) { return Math.hypot(t.x - cam.x, t.z - cam.z); }
+
+  function project(t) {
+    var d = distOf(t); if (d < 2) return null;
+    var rel = angDelta(angOf(t), cam.yaw);
+    var halfFov = AIM.fov / 2;
+    if (Math.abs(rel) > halfFov * 1.3) return null;
+    var focal = (W / 2) / Math.tan(halfFov);
+    var sx = W / 2 + Math.tan(rel) * focal;
+    var bodyH = 1.55 / d * focal, bodyW = 0.5 / d * focal;
+    var feetY = H / 2 + (Math.tan(cam.pitch) * focal) + (cam.h / d) * focal;
+    var headR = 0.16 / d * focal;
+    return { x: sx, y: feetY, h: bodyH, w: bodyW, headR: headR, d: d };
+  }
+
+  function update(dt) {
+    // player move (stick): forward along yaw, strafe right
+    var mvF = -stickY, mvS = stickX;
+    if (Math.abs(mvF) > 0.05 || Math.abs(mvS) > 0.05) {
+      var sp = 3.2 * dt;
+      cam.x += (Math.sin(cam.yaw) * mvF + Math.cos(cam.yaw) * mvS) * sp;
+      cam.z += (-Math.cos(cam.yaw) * mvF + Math.sin(cam.yaw) * mvS) * sp;
+      cam.x = Math.max(-12, Math.min(12, cam.x)); cam.z = Math.max(-4, Math.min(8, cam.z));
+    }
+
+    // targets behaviour
+    for (var k = 0; k < targets.length; k++) {
+      var t = targets[k]; if (!t.alive) continue;
+      t.phase += dt * (0.5 + t.id * 0.07);
+      if (mode === 'strafe') {
+        t.x = t.baseX + Math.sin(t.phase * 1.3) * 3.2 * t.speed * 0.7;
+      } else if (mode === 'rush') {
+        var cyc = (Math.sin(t.phase * 0.45) + 1) / 2;         // 0..1
+        var dd = 22 - cyc * 15;                                 // closes 22 → 7
+        t.x = t.baseX / Math.max(1, Math.hypot(t.baseX, t.baseZ)) * dd * 4;
+        t.z = t.baseZ / Math.max(1, Math.hypot(t.baseX, t.baseZ)) * dd;
+      }
+    }
+
+    // aim assist: lock target nearest to camera aim within acquire/release cones
+    var best = null, bestE = Infinity;
+    for (var j = 0; j < targets.length; j++) {
+      var c = targets[j]; if (!c.alive) continue;
+      var e = Math.abs(angDelta(angOf(c), cam.yaw));
+      var p = project(c); if (!p) continue;
+      var bodyAng = Math.atan2(0.28, p.d);                 // torso half angle
+      var inRelease = locked && locked.id === c.id ? e < Math.max(AIM.release, bodyAng) : e < Math.max(AIM.acquire, bodyAng);
+      if (inRelease && e < bestE) { bestE = e; best = c; }
+    }
+    locked = best;
+
+    var sens = 0.0028;
+    var fr = locked ? AIM.friction : 1.0;
+    cam.yaw += pendingDx * sens * fr;
+    cam.pitch += pendingDy * sens * fr;
+    cam.pitch = Math.max(-PITCH_MAX, Math.min(PITCH_MAX, cam.pitch));
+    cam.yaw = angDelta(cam.yaw, 0);
+    pendingDx = 0; pendingDy = 0;
+
+    if (locked) {
+      var pull = 1 - Math.exp(-AIM.pull * dt);
+      cam.yaw += angDelta(angOf(locked), cam.yaw) * pull;
+      // vertical pull only if the crosshair is already near chest level (keeps headshots manual)
+      var p2 = project(locked);
+      if (p2) {
+        var chestY = p2.y - p2.h * 0.55;
+        var crossY = H / 2;
+        if (Math.abs(chestY - crossY) < p2.h * 0.7) {
+          var dyAng = Math.atan2(crossY - chestY, (H / 2) / Math.tan(AIM.fov / 2) * 1);
+          cam.pitch += dyAng * pull * 0.6;
+        }
+      }
+    }
+
+    if (firing && performance.now() - holdT > 180) { fire(); }
+    fireCd = Math.max(0, fireCd - dt);
+    hitMark = Math.max(0, hitMark - dt);
+  }
+
+  function fire() {
+    if (fireCd > 0) return;
+    fireCd = AIM.fireInterval; shots++;
+    var cx = W / 2, cy = H / 2;
+    var hit = null, isHead = false;
+    for (var i = 0; i < targets.length; i++) {
+      var t = targets[i]; if (!t.alive) continue;
+      var p = project(t); if (!p) continue;
+      var headY = p.y - p.h - p.headR * 1.05;
+      var hd = Math.hypot(cx - p.x, cy - headY);
+      var inHead = hd < p.headR * 1.25;
+      var inBody = Math.abs(cx - p.x) < p.w * 0.55 && cy < p.y && cy > p.y - p.h;
+      if (inHead || inBody) { hit = t; isHead = inHead; break; }
+    }
+    if (hit) {
+      hits++; hit.hp--; hitMark = 0.12;
+      if (isHead) { heads++; score += 2; } else score += 1;
+      if (hit.hp <= 0) {
+        hit.alive = false;
+        (function (t) { setTimeout(function () { t.alive = true; t.hp = 3; t.x = t.baseX; t.z = t.baseZ; t.phase = Math.random() * 6.28; }, 800); })(hit);
+      }
+    }
+  }
+
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function draw() {
+    // sky/ground
+    var hy = H * 0.5 + Math.tan(cam.pitch) * ((H / 2) / Math.tan(AIM.fov / 2));
+    var grd = ctx.createLinearGradient(0, 0, 0, H);
+    grd.addColorStop(0, '#0b0f14'); grd.addColorStop(0.55, '#131b26'); grd.addColorStop(1, '#1a2634');
+    ctx.fillStyle = grd; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(140,160,190,.18)'; ctx.lineWidth = 1;
+    for (var gz = 2; gz < 40; gz += 4) {
+      // horizon parallax lines
+    }
+    ctx.beginPath(); ctx.moveTo(0, hy); ctx.lineTo(W, hy); ctx.strokeStyle = 'rgba(140,160,190,.35)'; ctx.stroke();
+
+    // targets, far to near
+    var order = targets.slice().sort(function (a, b) { return distOf(b) - distOf(a); });
+    for (var i = 0; i < order.length; i++) {
+      var t = order[i]; if (!t.alive) continue;
+      var p = project(t); if (!p) continue;
+      if (p.x < -100 || p.x > W + 100) continue;
+      var isLock = locked === t;
+      // body capsule (red)
+      ctx.fillStyle = '#d63a3a';
+      roundRect(p.x - p.w / 2, p.y - p.h, p.w, p.h, p.w / 2); ctx.fill();
+      ctx.strokeStyle = isLock ? '#ffe07a' : 'rgba(255,255,255,.35)'; ctx.lineWidth = isLock ? 2 : 1;
+      roundRect(p.x - p.w / 2, p.y - p.h, p.w, p.h, p.w / 2); ctx.stroke();
+      // head circle
+      var headY = p.y - p.h - p.headR * 1.05;
+      ctx.beginPath(); ctx.arc(p.x, headY, p.headR, 0, 6.2832);
+      ctx.fillStyle = '#ff5a5a'; ctx.fill(); ctx.strokeStyle = isLock ? '#ffe07a' : 'rgba(255,255,255,.4)'; ctx.stroke();
+      // hp pips
+      ctx.fillStyle = '#fff'; ctx.font = Math.max(9, p.w * 0.5) + 'px ui-monospace, monospace'; ctx.textAlign = 'center';
+      ctx.fillText(String(t.hp), p.x, p.y - p.h * 0.45);
+    }
+
+    // Free-Fire-style aim ring
+    var cx = W / 2, cy = H / 2;
+    var col = locked ? '#ffd54a' : '#ffffff';
+    var R = locked ? 15 : 22;
+    ctx.strokeStyle = col; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, 6.2832); ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx, cy, 2, 0, 6.2832); ctx.fillStyle = col; ctx.fill();
+    // 4 ticks outside ring
+    for (var k = 0; k < 4; k++) {
+      var ang = k * Math.PI / 2;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(ang) * (R + 3), cy + Math.sin(ang) * (R + 3));
+      ctx.lineTo(cx + Math.cos(ang) * (R + 10), cy + Math.sin(ang) * (R + 10));
+      ctx.stroke();
+    }
+    if (hitMark > 0) {
+      ctx.strokeStyle = '#ff3b3b'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(cx - R - 4, cy - R - 4); ctx.lineTo(cx - R + 4, cy - R + 4);
+      ctx.moveTo(cx + R + 4, cy - R - 4); ctx.lineTo(cx + R - 4, cy - R + 4); ctx.stroke();
+    }
+
+    document.getElementById('top').textContent =
+      'score ' + score + '  shots ' + shots + '  hits ' + hits + '  heads ' + heads +
+      '\naccuracy ' + (shots ? Math.round(hits / shots * 100) : 0) + '%' +
+      '\n' + (locked ? 'LOCKED (gold ring)' : 'free aim');
+    if (DEBUG) {
+      document.getElementById('dbg').textContent =
+        'mode: ' + mode + '  locked: ' + (locked ? '#' + locked.id : 'none') +
+        '\nyaw: ' + cam.yaw.toFixed(3) + '  pitch: ' + cam.pitch.toFixed(3) +
+        '\ndist: ' + (locked ? distOf(locked).toFixed(1) + 'm' : '-') +
+        '\ncone: ' + AIM.acquire + ' / ' + AIM.release + '  friction ' + AIM.friction;
+    }
+  }
+
+  function loop() {
+    requestAnimationFrame(loop);
+    var now = performance.now() / 1000, dt = Math.min(now - last, 0.05); last = now;
+    update(dt); draw();
+  }
+  loop();
+
+  window.__aimRange = { aim: AIM, state: function () { return { yaw: cam.yaw, pitch: cam.pitch, locked: locked ? locked.id : null, score: score, shots: shots, hits: hits, heads: heads, mode: mode }; } };
+})();
+</script>
+</body>
+</html>
