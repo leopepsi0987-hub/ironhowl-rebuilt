@@ -1,0 +1,28 @@
+name: publish-125
+on:
+  push:
+    paths:
+      - .github/workflows/publish-125.yml
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download payload
+        run: curl -fsSL -o /tmp/publish-125.zip https://github.com/leopepsi0987-hub/ironhowl-rebuilt/releases/download/build125-publish-temp/publish-125.zip
+      - name: Unpack into editor
+        run: unzip -oq /tmp/publish-125.zip -d .
+      - name: Commit and push
+        run: |
+          git config user.name "pally-bot"
+          git config user.email "pally-bot@users.noreply.github.com"
+          git add -A
+          git commit -m "Publish Build 125 (finished-game-v15-audio) and point editor index at it"
+          git push
+      - name: Remove this workflow
+        run: |
+          git rm -q .github/workflows/publish-125.yml
+          git commit -m "Remove one-shot publish-125 workflow"
+          git push
