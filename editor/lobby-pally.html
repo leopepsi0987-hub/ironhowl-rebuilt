@@ -371,43 +371,54 @@ function glowCanvas() {
 function skyCanvas() {
   const [c, g] = C(1024, 512);
   const gr = g.createLinearGradient(0, 0, 0, 512);
-  gr.addColorStop(0, '#04101f'); gr.addColorStop(0.16, '#082346'); gr.addColorStop(0.3, '#17477a');
-  gr.addColorStop(0.4, '#2f73a8'); gr.addColorStop(0.455, '#6aa9cf'); gr.addColorStop(0.485, '#a6d2ea');
-  gr.addColorStop(0.5, '#dcf2fd'); gr.addColorStop(0.512, '#eefaff'); gr.addColorStop(0.53, '#9fc9e2');
-  gr.addColorStop(0.62, '#4f83ab'); gr.addColorStop(0.8, '#274d70'); gr.addColorStop(1, '#17324c');
+  gr.addColorStop(0, '#040d1c'); gr.addColorStop(0.16, '#071c3b'); gr.addColorStop(0.3, '#123d6e');
+  gr.addColorStop(0.4, '#1c5f98'); gr.addColorStop(0.46, '#3a86bb'); gr.addColorStop(0.48, '#6ba9cd');
+  gr.addColorStop(0.495, '#a8d2e8'); gr.addColorStop(0.5, '#dcf2fd'); gr.addColorStop(0.512, '#eefaff');
+  gr.addColorStop(0.53, '#8fbcd8'); gr.addColorStop(0.62, '#43779f'); gr.addColorStop(0.8, '#224568');
+  gr.addColorStop(1, '#142d47');
   g.fillStyle = gr; g.fillRect(0, 0, 1024, 512);
   const r = mulberry(7);
   for (let i = 0; i < 260; i++) {
-    const x = r() * 1024, y = r() * 190;
+    const x = r() * 1024, y = r() * 185;
     g.fillStyle = `rgba(220,240,255,${(0.25 + r() * 0.6).toFixed(2)})`;
     const s = r() < 0.85 ? 1 : 2; g.fillRect(x, y, s, s);
   }
-  const glow = g.createRadialGradient(690, 252, 8, 690, 252, 190);
-  glow.addColorStop(0, 'rgba(255,246,228,.75)'); glow.addColorStop(0.35, 'rgba(195,238,255,.35)'); glow.addColorStop(1, 'rgba(160,220,255,0)');
-  g.fillStyle = glow; g.fillRect(470, 60, 450, 380);
-  for (let i = 0; i < 10; i++) {
-    const y = 160 + r() * 70, x = r() * 1024, w = 90 + r() * 190;
-    g.fillStyle = `rgba(255,255,255,${(0.03 + r() * 0.045).toFixed(2)})`;
-    g.beginPath(); g.ellipse(x, y, w, 2 + r() * 3, 0, 0, TAU); g.fill();
-  }
+  const glow = g.createRadialGradient(690, 254, 6, 690, 254, 150);
+  glow.addColorStop(0, 'rgba(255,245,225,.6)'); glow.addColorStop(0.4, 'rgba(190,235,255,.22)'); glow.addColorStop(1, 'rgba(160,220,255,0)');
+  g.fillStyle = glow; g.fillRect(510, 110, 360, 290);
   return c;
 }
 function auroraCanvas(seed) {
   const [c, g] = C(512, 256);
   g.clearRect(0, 0, 512, 256);
   const r = mulberry(seed);
-  for (let i = 0; i < 5; i++) {
-    const x0 = 40 + r() * 380, w = 40 + r() * 70, h = 120 + r() * 90;
-    const grd = g.createLinearGradient(0, 256, 0, 256 - h);
-    grd.addColorStop(0, 'rgba(60,255,200,0)'); grd.addColorStop(0.25, 'rgba(70,255,195,.5)');
-    grd.addColorStop(0.62, 'rgba(80,220,255,.4)'); grd.addColorStop(1, 'rgba(150,255,235,0)');
+  for (let i = 0; i < 4; i++) {
+    const x = 50 + r() * 380, amp = 16 + r() * 26, w = 16 + r() * 24;
+    const grd = g.createLinearGradient(0, 256, 0, 0);
+    grd.addColorStop(0, 'rgba(70,255,190,0)');
+    grd.addColorStop(0.15, 'rgba(80,255,195,.75)');
+    grd.addColorStop(0.55, 'rgba(90,230,255,.5)');
+    grd.addColorStop(0.9, 'rgba(160,255,230,.08)');
+    grd.addColorStop(1, 'rgba(160,255,230,0)');
     g.fillStyle = grd;
-    g.beginPath(); g.moveTo(x0, 256);
-    g.bezierCurveTo(x0 - 16, 170, x0 + w * 0.2, 90, x0 + w * 0.45, 256 - h);
-    g.lineTo(x0 + w * 0.45 + w * 0.35, 256 - h + 16);
-    g.bezierCurveTo(x0 + w * 0.9, 130, x0 + w * 0.75, 205, x0 + w, 256);
+    g.beginPath();
+    g.moveTo(x - w, 256);
+    g.bezierCurveTo(x - w + amp, 190, x + w - amp, 120, x + w + amp * 0.4, 0);
+    g.lineTo(x + w * 2.2 + amp * 0.4, 0);
+    g.bezierCurveTo(x + w * 2.0 - amp, 120, x + w * 2 + amp, 190, x + w * 3, 256);
     g.closePath(); g.fill();
   }
+  g.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 6; i++) {
+    const x = 50 + r() * 400, amp = 12 + r() * 22;
+    g.strokeStyle = `rgba(120,255,215,${(0.18 + r() * 0.22).toFixed(2)})`;
+    g.lineWidth = 1.5 + r() * 2.5;
+    g.beginPath();
+    g.moveTo(x, 256);
+    g.bezierCurveTo(x + amp, 180, x - amp, 100, x + amp * 0.5, 10);
+    g.stroke();
+  }
+  g.globalCompositeOperation = 'source-over';
   return c;
 }
 function iceCanvas() {
@@ -611,7 +622,7 @@ addDecal(textCanvas('FROSTLINE', 'FROZEN FRONTIER DIVISION'), 3.3, 0.825, -8.33,
 addDecal(textCanvas('FROSTLINE', 'FROZEN FRONTIER DIVISION'), 3.5, 0.875, 8.35, 4.7, -8.96);
 const backHaz = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 0.26), chevMat(9, 1));
 backHaz.position.set(8.35, 4.05, -8.96); scene.add(backHaz);
-addDecal(floorEmblemCanvas(), 3.7, 3.7, 0, 0.024, -4.05, -Math.PI / 2, 0, { opacity: 0.96 });
+addDecal(floorEmblemCanvas(), 3.9, 3.9, 0, 0.024, 5.4, -Math.PI / 2, 0, { opacity: 0.96 });
 
 // ---------- character podium (centre) ----------
 const PX = 0, PZ = 0.8;
@@ -759,7 +770,8 @@ const peakData = [
   [-42, -46, 3.6, 6.5, 3], [-33, -43, 3, 5.4, 2], [-25, -47, 3.8, 6.8, 3], [-17, -44, 2.8, 5.2, 2],
   [-9, -49, 3.2, 6, 3], [0, -45, 2.6, 5, 2], [9, -48, 3.4, 6.2, 3], [17, -45, 2.8, 5.4, 2],
   [26, -46, 3.6, 6.4, 3], [34, -43, 3, 5.5, 2], [42, -47, 3.8, 6.6, 3], [50, -44, 3, 5.2, 2],
-  [-6.4, -14.5, 2.0, 4.6, 1], [6.9, -15.2, 2.3, 5.0, 2], [-10.8, -18.5, 3.2, 6.8, 2], [11.6, -20, 3.6, 7.4, 3]
+  [-6.4, -14.5, 2.0, 4.6, 1], [6.9, -15.2, 2.3, 5.0, 2], [-10.8, -18.5, 3.2, 6.8, 2], [11.6, -20, 3.6, 7.4, 3],
+  [-46, -58, 8, 3.2, 1], [-18, -60, 7, 2.8, 0], [14, -58, 8, 3.1, 1], [40, -56, 9, 3.4, 2]
 ];
 const peakGeo = new THREE.ConeGeometry(1, 1, 5, 2); peakGeo.translate(0, 0.5, 0);
 const peakMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.68, metalness: 0.02, flatShading: true });
@@ -770,7 +782,7 @@ peakData.forEach((p, i) => {
   const [x, z, r, h, ci] = p;
   dummy.position.set(x, -0.45, z);
   dummy.rotation.set(0, (i * 1.7) % TAU, 0);
-  dummy.scale.set(r, h, r * 0.8);
+  dummy.scale.set(r * (i % 3 === 0 ? 1.15 : 0.95), h, r * (i % 2 ? 0.82 : 0.7));
   dummy.updateMatrix();
   peaks.setMatrixAt(i, dummy.matrix);
   peaks.setColorAt(i, col.setHex(peakCols[ci]));
@@ -829,10 +841,10 @@ sky.position.set(0, 0, -10); sky.renderOrder = -10; scene.add(sky);
 
 const auroraMats = [0, 1, 2].map(k => {
   const t = new THREE.CanvasTexture(auroraCanvas(k * 7 + 3)); t.colorSpace = THREE.SRGBColorSpace;
-  return new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.85, side: THREE.DoubleSide, toneMapped: false, fog: false });
+  return new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.9, side: THREE.DoubleSide, toneMapped: false, fog: false });
 });
 const auroras = [];
-[[-24, 9.0, -78, 74, 9, 0.09], [8, 9.8, -81, 82, 10, -0.05], [38, 8.8, -77, 68, 8.5, -0.12]].forEach(([x, y, z, w, h, tilt], i) => {
+[[-26, 11.2, -76, 72, 9.5, 0.08], [6, 11.8, -80, 84, 10, -0.04], [36, 11.0, -75, 66, 9, -0.12]].forEach(([x, y, z, w, h, tilt], i) => {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), auroraMats[i % 3]);
   m.position.set(x, y, z); m.rotation.z = tilt; m.renderOrder = -5;
   scene.add(m); auroras.push(m);
@@ -858,7 +870,7 @@ keyL.position.set(-3, 10, -16); keyL.target.position.set(0, 1.2, 1.5); scene.add
 const fillL = new THREE.DirectionalLight(0xa9c6e3, 0.6);
 fillL.position.set(4, 7, 14); fillL.target.position.set(0, 1.4, 0); scene.add(fillL, fillL.target);
 const emberL = new THREE.PointLight(0xff7c36, 26, 16, 2); emberL.position.set(-8.8, 2.1, 2.0); scene.add(emberL);
-const emberRim = new THREE.PointLight(0xff7c36, 20, 10, 2); emberRim.position.set(-4.9, 2.4, -7.2); scene.add(emberRim);
+const emberRim = new THREE.PointLight(0xff7c36, 30, 12, 2); emberRim.position.set(-4.9, 2.4, -7.2); scene.add(emberRim);
 const blueL = new THREE.PointLight(0x3b86ff, 11, 9, 2); blueL.position.set(TX, 0.55, TZ); scene.add(blueL);
 const cyanL = new THREE.PointLight(0x3fd9ff, 10, 8, 2); cyanL.position.set(4.2, 2.5, 1.9); scene.add(cyanL);
 
@@ -945,7 +957,7 @@ function frame(now) {
   petMark.rotation.y = t * 1.1;
   petMark.rotation.x = Math.sin(t * 0.7) * 0.25;
   petMark.position.y = 0.6 + Math.sin(t * 1.8) * 0.045;
-  auroras.forEach((m, i) => { m.position.x = [-24, 8, 38][i] + Math.sin(t * 0.045 + i * 2.1) * 3.2; });
+  auroras.forEach((m, i) => { m.position.x = [-26, 6, 36][i] + Math.sin(t * 0.045 + i * 2.1) * 3.2; });
   const pos = snowGeo.attributes.position.array;
   for (let i = 0; i < SNOW_N; i++) {
     pos[i * 3] = sbase[i * 3] + Math.sin(t * (0.5 + (i % 5) * 0.08) + i) * 0.35;
