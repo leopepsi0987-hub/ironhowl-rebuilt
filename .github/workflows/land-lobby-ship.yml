@@ -1,0 +1,29 @@
+name: land-lobby-ship
+on:
+  push:
+    paths:
+      - .github/workflows/land-lobby-ship.yml
+permissions:
+  contents: write
+jobs:
+  land:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: pally/lobby-ship
+      - name: Fetch and extract files
+        run: |
+          curl -fsSL -o /tmp/lobby-ship-files.tar.gz https://github.com/leopepsi0987-hub/ironhowl-rebuilt/releases/download/lobby-ship-temp/lobby-ship-files.tar.gz
+          sha256sum /tmp/lobby-ship-files.tar.gz
+          tar xzf /tmp/lobby-ship-files.tar.gz -C .
+          ls -la editor/builds/125-finished-game-v15-audio/
+          wc -c "don't step on me .MD" thoughts.md
+      - name: Commit
+        run: |
+          git config user.name "pally-bot"
+          git config user.email "pally-bot@users.noreply.github.com"
+          git add -A
+          git rm -q .github/workflows/land-lobby-ship.yml
+          git commit -m "Ship Frostline Bay lobby into Build 125 menu (lobby-scene.js + main.js hunks, claims + thoughts)"
+          git push origin HEAD:pally/lobby-ship
