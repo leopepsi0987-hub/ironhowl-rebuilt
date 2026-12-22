@@ -251,7 +251,8 @@
   "models/mixamo/mixamo-5.glb": 246240,
   "models/mixamo/mixamo-6.glb": 228952,
   "models/mixamo/mixamo-7.glb": 240508,
-  "models/mixamo/mixamo-8.glb": 200256
+  "models/mixamo/mixamo-8.glb": 200256,
+  "models/mixamo/mixamo-dances.glb": 1052480
  },
  "wire": {
   "builds/88/parked-b85.bin": 992026,

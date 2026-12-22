@@ -9,6 +9,9 @@ import { arenaAssets, SQUAD_ARENAS } from './squad-arenas.js';
 
 // ---- asset registry ----
 export const BAY_DANCE_IDS=['bboy','breakdance_1','breakdance_3','gangnam_style','hip_hop_dancing','robot_hip_hop','thriller'];
+// Muse1 10-dance pack (Dec 22): robot_hip_hop already ships as a bay dance,
+// so the pack carries the other 9, lazy-loaded as one meshopt GLB.
+export const DANCE_PACK_IDS=['step_hip_hop','chicken','twist','ymca','macarena','samba','northern_soul','house','swing'];
 export const WEAPON_IDS = ['ak47','m4a1','scar','mp40','ump','m1014','spas12','awm','kar98k','m249','deagle','knife','axe'];
 const SOUND_IDS = ['rifle','carbine','smg','mg','shotgun','sniper','pistol','deagle','knife','dryfire','reload','pump','kill','death','hurt','hurt2','jump','land','step','step_hard','br_wind','spawn','victory','buy','hit','click','medkit','equip','select','engine','mag_out','mag_in','bolt_pull','jingle'];
 const CAR_IDS = ['corvette','gtr','monster','truck70'];
@@ -47,6 +50,7 @@ const DEFS = {
 };
 if (jumpGlb) DEFS.operative_jumps = {url:jumpGlb,kind:'gltf'};
 for(const id of BAY_DANCE_IDS) DEFS['bay_dance_'+id]={url:`models/bay-dances/${id}.glb`,kind:'dance'};
+DEFS.dance_pack={url:'models/mixamo/mixamo-dances.glb',kind:'dancepack'};
 for (const k of ['dust','road','plaster','rail','dock','orchard','container','concrete','planks','burlap','bay-brick','bay-floor','bay-steel']) DEFS['arena_tex_'+k]={url:`models/arenas/tex/${k}.ktx2`,kind:'ktx2'};
 for (const w of WEAPON_IDS) DEFS[w] = { url: `models/weapons/${w}.glb`, kind: 'weapon' };
 // Mixamo clip packs (converted from animations/mixamo FBX): 8 small GLBs
@@ -213,7 +217,13 @@ function refreshClips() {
     THREE.AnimationUtils.makeClipAdditive(hit,0,ref,30);A.clips.combat_hurt=hit;
   }
   for(const clip of A.gltf.operative_jumps?.animations || []) A.clips[clip.name] = clip;
-  A.danceClips = A.gltf.dances ? A.gltf.dances.animations : [];
+  const packClips = A.gltf.dance_pack ? A.gltf.dance_pack.animations : [];
+  // In-place dances: strip horizontal Hips travel (step_hip_hop travels
+  // ~2.6 m forward), keep Z height so bounces stay.
+  for (const clip of packClips) stripHipsDrift(clip, true);
+  const seen = new Set();
+  A.danceClips = [...(A.gltf.dances ? A.gltf.dances.animations : []), ...packClips]
+    .filter(c => !seen.has(c.name) && seen.add(c.name));
 }
 
 // ---- manifest (file sizes, for the download prompt) ----
@@ -451,6 +461,9 @@ async function registerKey(key, buf) {
     refreshClips();
   } else if (d.kind === 'dance') {
     A.gltf[key]=await new Promise((resolve,reject)=>gltfLoader().parse(buf,'',resolve,reject));
+  } else if (d.kind === 'dancepack') {
+    A.gltf[key]=await new Promise((resolve,reject)=>gltfLoader().parse(buf,'',resolve,reject));
+    refreshClips();
   } else if (d.kind === 'ktx2') {
     if(!ktx2)ktx2=new KTX2Loader().setTranscoderPath('vendor/basis/').detectSupport(R);
     const url=URL.createObjectURL(new Blob([buf],{type:'image/ktx2'}));

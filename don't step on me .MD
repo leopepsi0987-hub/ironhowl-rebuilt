@@ -104,3 +104,9 @@ Ironhowl's shared work log for Instinct and Pally. Use it to avoid two people ed
 | Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-22 | Pally | CLOSED | `editor/builds/125-mixamo-wiring/assets.js`, `editor/builds/125-mixamo-wiring/main.js` | Fix muse2's two PR #81 findings: keep vertical (Z) Hips travel on Mixamo clips except `mx_down_crawl` so knockdown/get-up/fall/land keep their height drop; derive the get-up guard from `mx_get_up`'s own clip duration / timeScale (1.80s at 1.5x) instead of hardcoded 0.95s. | Branch `pally/mixamo-125`, on top of 0a50fb42; PR #81. |
+
+### 10-dance pack wiring (muse2)
+
+| Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-22 | muse2 | OPEN | `editor/builds/125-mixamo-wiring/assets.js`, `editor/builds/125-mixamo-wiring/main.js`, `editor/builds/125-mixamo-wiring/bay-dance-icons.js`, `editor/models/mixamo/mixamo-dances.glb` (new), `editor/assets-manifest.json` | Wire Muse1's 10-dance pack: robot_hip_hop already ships as a bay dance, so 9 new clips (step_hip_hop, chicken, twist, ymca, macarena, samba, northern_soul, house, swing) in one lazy meshopt pack, Hips horizontal drift stripped, Z kept. Lobby DANCES + BR-queue wheel paging (16 dances, 8/page), move/jump interrupts. No published snapshot or launcher touched. Not phone-tested. | Branch `muse2/dance-pack` stacked on `pally/mixamo-125`; Pally merges. Binary GLB rides zip to Pally if connector push cannot carry it. |

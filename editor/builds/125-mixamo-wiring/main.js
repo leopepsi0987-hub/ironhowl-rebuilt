@@ -5,7 +5,7 @@ import { BAY_DANCE_ICONS, bayDanceIcon } from "./bay-dance-icons.js";
 // Ironhowl Rebuilt — main game orchestration.
 import * as THREE from 'three';
 import { buildParkedVisual, showParkedVisual, disposeParkedVisual } from './br-parked-visuals.js';
-import { BAY_DANCE_IDS, loadAll, loadLobby, forceLoaded, glideWind, ensureKeys, ensureWithPrompt, dlDone, isLoaded, matchList, A, audioUnlock, playSound, musicStart, musicStop, musicSet, WEAPON_IDS , setSfxVolume, friendRainAudio, engineLoop } from './assets.js';
+import { BAY_DANCE_IDS, DANCE_PACK_IDS, loadAll, loadLobby, forceLoaded, glideWind, ensureKeys, ensureWithPrompt, dlDone, isLoaded, matchList, A, audioUnlock, playSound, musicStart, musicStop, musicSet, WEAPON_IDS , setSfxVolume, friendRainAudio, engineLoop } from './assets.js';
 import { makeItems, throwNade, updateItems, useMedkit, cycleNade, NADE_INFO, NADE_KINDS } from './items.js';
 import { buildWorld, cullFriendScenery, cullVerdantScenery, updateLocalColliderDebug, world, deployWall, previewWall, clearWallPreview, clearWalls, damageWall, updateWalls, zoneStart, zoneReset, updateZone, inZone, groundAt, rayHit, brSpawnPoints, placeCars, spawnClear, losClear } from './world.js';
 import { makeCharacter, obtainCharacter, releaseCharacter, playAnim, playDance, unarmedGroundGait, Mover } from './actors.js';
@@ -1626,13 +1626,17 @@ function danceSector(a){
   return `polygon(${points.map(([x,y])=>`${x.toFixed(3)}% ${y.toFixed(3)}%`).join(',')})`;
 }
 function bayDanceAvailable(q) {return !!q&&G.state==='brQueue'&&q.elapsed<5;}
+const ALL_DANCE_IDS=[...BAY_DANCE_IDS,...DANCE_PACK_IDS];
+let dancePage=0;
 function showBayDance(){
   const q=brQueue;if(!bayDanceAvailable(q))return;
-  if(!danceWheel.hidden){closeBayDance();return;}
+  // Tap again to page through all 16 dances (8 per wheel), then close.
+  if(!danceWheel.hidden){dancePage++;if(dancePage*DANCE_SLOTS>=ALL_DANCE_IDS.length){dancePage=0;closeBayDance();return;}}
   danceChoices.replaceChildren();
   for(let i=0;i<DANCE_SLOTS;i++){
-    const id=BAY_DANCE_IDS[i], a=i*2*Math.PI/DANCE_SLOTS;
-    const active=!!id&&(i<2||owns('dance',id));
+    const slot=dancePage*DANCE_SLOTS+i;
+    const id=ALL_DANCE_IDS[slot], a=i*2*Math.PI/DANCE_SLOTS;
+    const active=!!id&&(slot<2||owns('dance',id));
     const b=document.createElement(active?'button':'i');
     b.className=active?'brdancechoice':'brdanceslot';
     b.style.clipPath=danceSector(a);
@@ -1645,9 +1649,10 @@ function showBayDance(){
       closeBayDance();
       const request={id};q.danceRequest=request;
       try{
-        const key='bay_dance_'+id;
+        const pack=DANCE_PACK_IDS.includes(id);
+        const key=pack?'dance_pack':'bay_dance_'+id;
         let clip=A.danceClips.find(c=>c.name===id);
-        if(!clip&&await ensureKeys([key],{signal:q.controller.signal,silent:true,onProgress(){}}))clip=A.gltf[key]?.animations[0];
+        if(!clip&&await ensureKeys([key],{signal:q.controller.signal,silent:true,onProgress(){}}))clip=A.danceClips.find(c=>c.name===id)||A.gltf[key]?.animations.find(c=>c.name===id);
         if(q!==brQueue||!bayDanceAvailable(q)||q.danceRequest!==request)return;
         if(!clip){ui.toast('COULD NOT LOAD '+name.toUpperCase()+'. TRY AGAIN.');return;}
         playDance(q.avatar.char,clip);q.avatar.dancing=true;
@@ -1746,7 +1751,8 @@ function stepBRQueue(dt,rawDt,draw) {
   const acts=input.autoRun||input.jumpPressed||input.medkitPressed||Math.hypot(input.move.x,input.move.y)>.15;
   if(timing.cinematic)input.autoRun=false;
   if(IS_TOUCH)ui.touchModes(input.autoRun,false,false);
-  if(timing.cinematic||acts){q.danceRequest=null;q.avatar.dancing=false;}
+  if(timing.cinematic||acts){q.danceRequest=null;q.avatar.dancing=false;
+    if(acts&&q.avatar.char.current?.startsWith('dance:')){q.avatar.char.mixer.stopAllAction();q.avatar.char.current=null;}}
   if(timing.cinematic) {
     input.jumpPressed=false;
     if(q.avatar.char.current?.startsWith('dance:')){q.avatar.char.mixer.stopAllAction();q.avatar.char.current=null;}
@@ -1857,8 +1863,8 @@ const DEFS_PET_OK = (k) => PET_KEYS.has(k);
     routeMode,
     get dances() { return A.danceClips.map(c => c.name); },
     ensureDances: async () => {
-      if (isLoaded('dances')) return true;
-      return await ensureKeys(['dances'], { title: 'DANCE PACK' });
+      if (isLoaded('dances') && isLoaded('dance_pack')) return true;
+      return await ensureKeys(['dances','dance_pack'], { title: 'DANCE PACK' });
     },
     onSkin: () => { saveSel(); playSound('select', 0.55); },
     onOp: () => {
@@ -1897,13 +1903,14 @@ const DEFS_PET_OK = (k) => PET_KEYS.has(k);
       }
     },
     onDance: async (name) => {
-      if (!isLoaded('dances')) {
-        const ok = await ensureKeys(['dances'], { title: 'DANCE PACK' });
+      if (!isLoaded('dances') || !isLoaded('dance_pack')) {
+        const ok = await ensureKeys(['dances','dance_pack'], { title: 'DANCE PACK' });
         if (!ok) return;
         ui.buildLobby(G.sel, lobbyActions);
         if (G.state === 'menu') menuScene();
       }
-      if (lobby.char) playAnim(lobby.char, name);
+      const clip=A.danceClips.find(c=>c.name===name);
+      if (lobby.char && clip) playDance(lobby.char, clip);
     },
     onPlay: async () => {
       if(playAttempt||G.state!=='menu')return;
