@@ -8,40 +8,106 @@ permissions:
 jobs:
   wire:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - name: fetch and verify files
+        with:
+          ref: pally/mixamo-anim-wiring
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: fetch from temp release and verify sha256
         run: |
           set -euo pipefail
-          mkdir -p editor/models/mixamo editor/builds/123-cumulative-review
-          curl -fsSL "[[file-download-link-9E5J]]" -o editor/builds/123-cumulative-review/assets.js
-          curl -fsSL "[[file-download-link-Q9WJ]]" -o editor/builds/123-cumulative-review/main.js
-          curl -fsSL "[[file-download-link-LTWX]]" -o editor/models/mixamo/mixamo-1.glb
-          curl -fsSL "[[file-download-link-R52G]]" -o editor/models/mixamo/mixamo-2.glb
-          curl -fsSL "[[file-download-link-KEHW]]" -o editor/models/mixamo/mixamo-3.glb
-          curl -fsSL "[[file-download-link-KBG3]]" -o editor/models/mixamo/mixamo-4.glb
-          curl -fsSL "[[file-download-link-Y2TK]]" -o editor/models/mixamo/mixamo-5.glb
-          curl -fsSL "[[file-download-link-HM8Q]]" -o editor/models/mixamo/mixamo-6.glb
-          curl -fsSL "[[file-download-link-8MW4]]" -o editor/models/mixamo/mixamo-7.glb
-          curl -fsSL "[[file-download-link-XSPT]]" -o editor/models/mixamo/mixamo-8.glb
-          echo "f6c3d7f0351760abc36a9ace0909e0106b4536f4a69fb92a30ac71beebcdfbed  editor/builds/123-cumulative-review/assets.js" | sha256sum -c -
-          echo "f98a8e87b40d8347235354fb5cacea397c5a749aea4e622c17d64c41d81c881f  editor/builds/123-cumulative-review/main.js" | sha256sum -c -
-          echo "8ff9ffa4628a48f1f84655566b723a8ac28324d8d03afed2b518eeb45cf6afd2  editor/models/mixamo/mixamo-1.glb" | sha256sum -c -
-          echo "a6f0c21b3c3cf033d35dcf43785ec06d786e8264d983370898e08ca456ce5298  editor/models/mixamo/mixamo-2.glb" | sha256sum -c -
-          echo "9be8eb5d0f0088b4d654b66d986e4085a5413cd5dd3abffea8bbe107df8b4e2f  editor/models/mixamo/mixamo-3.glb" | sha256sum -c -
-          echo "7aec8217f7df217037a72cedc75cdffe43b36f1fd5880acdf6a5b80b6400bff4  editor/models/mixamo/mixamo-4.glb" | sha256sum -c -
-          echo "d945c2a773228d44395c10333124876b321bc667cb138aee7ec51fdccd668d95  editor/models/mixamo/mixamo-5.glb" | sha256sum -c -
-          echo "72e38a60f851063bb90facb749648b3d758eedbb70adb61620f7994fdcb3c206  editor/models/mixamo/mixamo-6.glb" | sha256sum -c -
-          echo "d3a01eba666a45fdd84107372c2f355c510bd3df63b7583df849713bc9603b38  editor/models/mixamo/mixamo-7.glb" | sha256sum -c -
-          echo "92c093f745861339a800a4af33082786a2512d9638ae5eb00ce8c768b7c97708  editor/models/mixamo/mixamo-8.glb" | sha256sum -c -
-          node --check editor/builds/123-cumulative-review/assets.js
-          node --check editor/builds/123-cumulative-review/main.js
-      - name: commit
+          BASE="https://github.com/leopepsi0987-hub/ironhowl-rebuilt/releases/download/temp-mixamo-wire-2212"
+          mkdir -p raw/build raw/models out/models
+          curl -fsSL "$BASE/assets.js" -o raw/build/assets.js
+          curl -fsSL "$BASE/main.js" -o raw/build/main.js
+          curl -fsSL "$BASE/manifest.json" -o raw/manifest.json
+          for i in 1 2 3 4 5 6 7 8; do
+            curl -fsSL "$BASE/mixamo-$i.glb" -o "raw/models/mixamo-$i.glb"
+          done
+          sha256sum -c <<'EOF'
+          f6c3d7f0351760abc36a9ace0909e0106b4536f4a69fb92a30ac71beebcdfbed  raw/build/assets.js
+          f98a8e87b40d8347235354fb5cacea397c5a749aea4e622c17d64c41d81c881f  raw/build/main.js
+          f3c201dcb62c7a50b689c94fe4f03a9fe9d5e40caaa780b0718f560594060e0b  raw/manifest.json
+          8ff9ffa4628a48f1f84655566b723a8ac28324d8d03afed2b518eeb45cf6afd2  raw/models/mixamo-1.glb
+          a6f0c21b3c3cf033d35dcf43785ec06d786e8264d983370898e08ca456ce5298  raw/models/mixamo-2.glb
+          9be8eb5d0f0088b4d654b66d986e4085a5413cd5dd3abffea8bbe107df8b4e2f  raw/models/mixamo-3.glb
+          7aec8217f7df217037a72cedc75cdffe43b36f1fd5880acdf6a5b80b6400bff4  raw/models/mixamo-4.glb
+          d945c2a773228d44395c10333124876b321bc667cb138aee7ec51fdccd668d95  raw/models/mixamo-5.glb
+          72e38a60f851063bb90facb749648b3d758eedbb70adb61620f7994fdcb3c206  raw/models/mixamo-6.glb
+          d3a01eba666a45fdd84107372c2f355c510bd3df63b7583df849713bc9603b38  raw/models/mixamo-7.glb
+          92c093f745861339a800a4af33082786a2512d9638ae5eb00ce8c768b7c97708  raw/models/mixamo-8.glb
+          EOF
+      - name: meshopt compress and round-trip decode
+        run: |
+          set -euo pipefail
+          npm install -g @gltf-transform/cli@4
+          for i in 1 2 3 4 5 6 7 8; do
+            gltf-transform meshopt "raw/models/mixamo-$i.glb" "out/models/mixamo-$i.glb"
+            gltf-transform copy "out/models/mixamo-$i.glb" "/tmp/rt-mixamo-$i.glb"
+          done
+          echo "--- sizes before -> after (out and round-trip)"
+          for i in 1 2 3 4 5 6 7 8; do
+            stat -c "%s %n" "raw/models/mixamo-$i.glb" "out/models/mixamo-$i.glb" "/tmp/rt-mixamo-$i.glb"
+          done
+      - name: verify clip names, meshopt extension and round trip
+        run: |
+          set -euo pipefail
+          cat > /tmp/check.mjs <<'NODE'
+          import { readFileSync, statSync } from 'node:fs';
+          const manifest = JSON.parse(readFileSync('raw/manifest.json', 'utf8'));
+          function glbJson(p) {
+            const b = readFileSync(p);
+            const len = b.readUInt32LE(12);
+            return JSON.parse(b.slice(20, 20 + len).toString('utf8'));
+          }
+          let bad = 0, totalIn = 0, totalOut = 0, totalRt = 0;
+          for (const m of manifest) {
+            const src = glbJson('raw/models/' + m.file);
+            const out = glbJson('out/models/' + m.file);
+            const rt = glbJson('/tmp/rt-' + m.file);
+            const names = (a) => (a.animations || []).map((x) => x.name);
+            const s = names(src), o = names(out), r = names(rt);
+            const clipsOk = JSON.stringify(s) === JSON.stringify(o) && m.clips.every((c) => o.includes(c));
+            const rtOk = JSON.stringify(s) === JSON.stringify(r);
+            const ext = (out.extensionsUsed || []).includes('EXT_meshopt_compression') || (out.extensionsRequired || []).includes('EXT_meshopt_compression');
+            const bv = (out.bufferViews || []).filter((v) => v.extensions && v.extensions.EXT_meshopt_compression).length;
+            const nodesOk = (out.nodes || []).length === (src.nodes || []).length;
+            const images = (out.images || []).length;
+            const inB = statSync('raw/models/' + m.file).size;
+            const outB = statSync('out/models/' + m.file).size;
+            const rtB = statSync('/tmp/rt-' + m.file).size;
+            totalIn += inB; totalOut += outB; totalRt += rtB;
+            const ok = clipsOk && rtOk && ext && nodesOk && bv > 0;
+            if (!ok) bad++;
+            console.log(m.file + ' clips=' + o.length + ' clipsOk=' + clipsOk + ' roundtripOk=' + rtOk + ' meshopt=' + ext + ' compressedViews=' + bv + ' nodes=' + (out.nodes || []).length + '/' + (src.nodes || []).length + ' images=' + images + ' bytes=' + inB + '->' + outB);
+            if (!clipsOk) console.log('  src=' + s.join(',') + ' out=' + o.join(','));
+          }
+          console.log('TOTAL ' + totalIn + ' -> ' + totalOut + ' (round-trip ' + totalRt + '), ' + (100 * (1 - totalOut / totalIn)).toFixed(1) + '% smaller');
+          if (bad) { console.error('FAILED files: ' + bad); process.exit(1); }
+          NODE
+          node /tmp/check.mjs
+      - name: place files and syntax check
+        run: |
+          set -euo pipefail
+          node --check raw/build/assets.js
+          node --check raw/build/main.js
+          mkdir -p editor/builds/123-cumulative-review
+          cp raw/build/assets.js editor/builds/123-cumulative-review/assets.js
+          cp raw/build/main.js editor/builds/123-cumulative-review/main.js
+          mkdir -p editor/models/mixamo
+          cp out/models/mixamo-1.glb out/models/mixamo-2.glb out/models/mixamo-3.glb out/models/mixamo-4.glb out/models/mixamo-5.glb out/models/mixamo-6.glb out/models/mixamo-7.glb out/models/mixamo-8.glb editor/models/mixamo/
+          ls -l editor/models/mixamo
+      - name: commit and push
         run: |
           set -euo pipefail
           git config user.email leopepsi0987@gmail.com
           git config user.name leopepsi0987-hub
           git rm -q .github/workflows/mixamo-wire.yml
-          git add -A editor/builds/123-cumulative-review editor/models/mixamo
-          git commit -m "Wire the 44 Mixamo clips into the Build 123 player animation state machine"
+          git add editor/builds/123-cumulative-review/assets.js editor/builds/123-cumulative-review/main.js editor/models/mixamo
+          git status --short
+          git commit -m "Wire the 44 Mixamo clips into Build 123: 8 meshopt-compressed GLB packs replace the old placeholder clips"
           git push origin HEAD:pally/mixamo-anim-wiring
+          echo "PUSHED_COMMIT=$(git rev-parse HEAD)"
