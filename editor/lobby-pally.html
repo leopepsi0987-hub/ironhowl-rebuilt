@@ -58,7 +58,7 @@ renderer.toneMappingExposure = 1.0;
 const ANISO = Math.min(4, renderer.capabilities.getMaxAnisotropy());
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0xb9c4c4, 48, 150);
+scene.fog = new THREE.Fog(0x9faaab, 42, 140);
 const camera = new THREE.PerspectiveCamera(48, 1, 0.08, 340);
 
 // ---------- procedural canvas textures ----------
@@ -642,6 +642,44 @@ function normalMapFromCanvas(heightCanvas, strength) {
   return c;
 }
 
+// ---------- real CC0 photo textures (Poly Haven; sources in lobby-tex/SOURCES.md) ----------
+const TEX_BASE = './lobby-tex/';
+const photoLoader = new THREE.TextureLoader().setCrossOrigin('anonymous');
+function loadPhotoTex(url, timeoutMs = 12000) {
+  return new Promise((resolve) => {
+    let settled = false;
+    const timer = setTimeout(() => { if (!settled) { settled = true; resolve(null); } }, timeoutMs);
+    photoLoader.load(url, (tex) => {
+      if (settled) { tex.dispose(); return; }
+      settled = true; clearTimeout(timer); resolve(tex);
+    }, undefined, () => {
+      if (!settled) { settled = true; clearTimeout(timer); resolve(null); }
+    });
+  });
+}
+function photoMap(tex, rx, ry, srgb) {
+  if (!tex) return null;
+  tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(rx, ry);
+  tex.anisotropy = ANISO;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+const PHOTO = {};
+for (const [name, rx, ry] of [['floor', 4, 4], ['wall', 3.2, 1.6], ['deck', 5, 5], ['plate', 2.4, 2.4], ['steel', 2, 2]]) {
+  const [d, n, r] = await Promise.all([
+    loadPhotoTex(TEX_BASE + name + '_diff.jpg'),
+    loadPhotoTex(TEX_BASE + name + '_nor.jpg'),
+    loadPhotoTex(TEX_BASE + name + '_rough.jpg'),
+  ]);
+  if (d) PHOTO[name] = { diff: photoMap(d, rx, ry, true), nor: photoMap(n, rx, ry, false), rough: photoMap(r, rx, ry, false) };
+}
+window.LOBBY_TEXTURES = { floor: !!PHOTO.floor, wall: !!PHOTO.wall, deck: !!PHOTO.deck, plate: !!PHOTO.plate, steel: !!PHOTO.steel };
+
 // ---------- build textures & materials ----------
 const floorTex = T(floorCanvas(), 4.0, 4.0);
 const floorRoughTex = TR(floorRoughCanvas(), 4.0, 4.0);
@@ -659,13 +697,39 @@ const deckRoughTex = TR(deckRoughCanvas(), 5, 5);
 const deckNormalTex = TR(normalMapFromCanvas(deckHeightCanvas(), 2.0), 5, 5);
 const chevCan = chevronCanvas();
 
-const M_FLOOR = new THREE.MeshStandardMaterial({ map: floorTex, roughnessMap: floorRoughTex, roughness: 1.0, metalness: 0.3 });
-const M_WALL = new THREE.MeshStandardMaterial({ map: wallTex, roughnessMap: wallRoughTex, roughness: 1.0, metalness: 0.25 });
-const M_DECK = new THREE.MeshStandardMaterial({ map: deckTex, roughnessMap: deckRoughTex, normalMap: deckNormalTex, normalScale: new THREE.Vector2(0.9, 0.9), roughness: 1.0, metalness: 0.32 });
-const M_LAMP_SHADE = new THREE.MeshStandardMaterial({ color: 0x343b37, map: steelMap, roughnessMap: steelRoughTex, roughness: 0.62, metalness: 0.6, side: THREE.DoubleSide });
-const M_STEEL_D = new THREE.MeshStandardMaterial({ color: 0x3c423f, map: steelMap, roughnessMap: steelRoughTex, roughness: 0.95, metalness: 0.55 });
-const M_STEEL_M = new THREE.MeshStandardMaterial({ color: 0x5a615b, map: steelMap, roughnessMap: steelRoughTex, roughness: 0.9, metalness: 0.5 });
-const M_STEEL_L = new THREE.MeshStandardMaterial({ color: 0x8d928c, map: steelMap, roughnessMap: steelRoughTex, roughness: 0.78, metalness: 0.6 });
+const M_FLOOR = new THREE.MeshStandardMaterial({
+  map: (PHOTO.floor && PHOTO.floor.diff) || floorTex,
+  normalMap: PHOTO.floor && PHOTO.floor.nor,
+  normalScale: new THREE.Vector2(0.85, 0.85),
+  roughnessMap: (PHOTO.floor && PHOTO.floor.rough) || floorRoughTex,
+  roughness: 1.0, metalness: PHOTO.floor ? 0.04 : 0.3, envMapIntensity: 0.55
+});
+const M_WALL = new THREE.MeshStandardMaterial({
+  map: (PHOTO.wall && PHOTO.wall.diff) || wallTex,
+  normalMap: PHOTO.wall && PHOTO.wall.nor,
+  normalScale: new THREE.Vector2(0.75, 0.75),
+  roughnessMap: (PHOTO.wall && PHOTO.wall.rough) || wallRoughTex,
+  roughness: 1.0, metalness: PHOTO.wall ? 0.32 : 0.25, color: PHOTO.wall ? 0xffe9c4 : 0xffffff, envMapIntensity: 0.65
+});
+const M_DECK = new THREE.MeshStandardMaterial({
+  map: (PHOTO.deck && PHOTO.deck.diff) || deckTex,
+  normalMap: (PHOTO.deck && PHOTO.deck.nor) || deckNormalTex,
+  normalScale: new THREE.Vector2(1.0, 1.0),
+  roughnessMap: (PHOTO.deck && PHOTO.deck.rough) || deckRoughTex,
+  roughness: 1.0, metalness: PHOTO.deck ? 0.28 : 0.32, color: PHOTO.deck ? 0xd7dcd3 : 0xffffff, envMapIntensity: 0.55
+});
+const M_LAMP_SHADE = new THREE.MeshStandardMaterial({ color: 0x343b37, map: (PHOTO.steel && PHOTO.steel.diff) || steelMap, normalMap: PHOTO.steel && PHOTO.steel.nor, normalScale: new THREE.Vector2(0.4, 0.4), roughnessMap: (PHOTO.steel && PHOTO.steel.rough) || steelRoughTex, roughness: 0.62, metalness: 0.6, side: THREE.DoubleSide, envMapIntensity: 0.9 });
+const M_STEEL_D = new THREE.MeshStandardMaterial({ color: 0x3c423f, map: (PHOTO.steel && PHOTO.steel.diff) || steelMap, normalMap: PHOTO.steel && PHOTO.steel.nor, normalScale: new THREE.Vector2(0.5, 0.5), roughnessMap: (PHOTO.steel && PHOTO.steel.rough) || steelRoughTex, roughness: 0.95, metalness: 0.55, envMapIntensity: 0.85 });
+const M_STEEL_M = new THREE.MeshStandardMaterial({ color: 0x5a615b, map: (PHOTO.steel && PHOTO.steel.diff) || steelMap, normalMap: PHOTO.steel && PHOTO.steel.nor, normalScale: new THREE.Vector2(0.5, 0.5), roughnessMap: (PHOTO.steel && PHOTO.steel.rough) || steelRoughTex, roughness: 0.9, metalness: 0.5, envMapIntensity: 0.85 });
+const M_STEEL_L = new THREE.MeshStandardMaterial({ color: 0x8d928c, map: (PHOTO.steel && PHOTO.steel.diff) || steelMap, normalMap: PHOTO.steel && PHOTO.steel.nor, normalScale: new THREE.Vector2(0.5, 0.5), roughnessMap: (PHOTO.steel && PHOTO.steel.rough) || steelRoughTex, roughness: 0.78, metalness: 0.6, envMapIntensity: 0.85 });
+function metalComposite(baseCan, tiles) {
+  if (!PHOTO.plate || !PHOTO.plate.diff || !PHOTO.plate.diff.image) return baseCan;
+  const c = document.createElement('canvas'); c.width = c.height = baseCan.width;
+  const g = c.getContext('2d'); const img = PHOTO.plate.diff.image; const s = c.width / tiles;
+  for (let y = 0; y < tiles; y++) for (let x = 0; x < tiles; x++) g.drawImage(img, x * s, y * s, s, s);
+  g.save(); g.globalCompositeOperation = 'screen'; g.globalAlpha = 0.9; g.drawImage(baseCan, 0, 0, c.width, c.height); g.restore();
+  return c;
+}
 const M_ICE = new THREE.MeshStandardMaterial({ color: 0xd6dee0, roughness: 0.4, metalness: 0.1, emissive: 0x18231f, emissiveIntensity: 0.25 });
 const M_ICE_BRIGHT = new THREE.MeshStandardMaterial({ color: 0xeef0ec, roughness: 0.3, metalness: 0.06, emissive: 0x2a332c, emissiveIntensity: 0.25 });
 const M_CYAN = new THREE.MeshBasicMaterial({ color: 0xf5dfbf, toneMapped: false });
@@ -724,7 +788,7 @@ function addDecal(canvas, w, h, x, y, z, rx = 0, ry = 0, opts = {}) {
 }
 function glowPlane(size, x, z, color, opacity) {
   const mm = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({
-    map: glowTex, color: 0xffc796, transparent: true, opacity: opacity * 0.45, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false
+    map: glowTex, color: 0xffc796, transparent: true, opacity: opacity * 0.34, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false
   }));
   mm.rotation.x = -Math.PI / 2; mm.position.set(x, 0.014, z); mm.renderOrder = 1;
   scene.add(mm);
@@ -952,8 +1016,12 @@ for (let i = 0; i < 12; i++) {
   const rr = 1.7 + len * 0.5;
   addGeo(g, i % 3 ? M_ICE : M_ICE_BRIGHT, lm(PX + Math.cos(a) * rr, 0.275, PZ + Math.sin(a) * rr));
 }
+const podiumMap = PHOTO.plate ? T(metalComposite(podiumCanvas(), 2.4), 1, 1, true) : podiumTex;
 const podiumTop = new THREE.Mesh(new THREE.CircleGeometry(1.5, 48), new THREE.MeshStandardMaterial({
-  map: podiumTex, roughness: 0.42, metalness: 0.45, emissive: 0x2c261c, emissiveMap: podiumTex, emissiveIntensity: 0.22
+  map: podiumMap, normalMap: PHOTO.plate && PHOTO.plate.nor, normalScale: new THREE.Vector2(0.6, 0.6),
+  roughnessMap: PHOTO.plate && PHOTO.plate.rough, roughness: PHOTO.plate ? 0.75 : 0.42, metalness: PHOTO.plate ? 0.62 : 0.45,
+  color: PHOTO.plate ? 0xb9c3c0 : 0xffffff,
+  emissive: 0x2c261c, emissiveMap: podiumMap, emissiveIntensity: PHOTO.plate ? 0.18 : 0.22, envMapIntensity: 0.85
 }));
 podiumTop.rotation.x = -Math.PI / 2; podiumTop.position.set(PX, 0.273, PZ); scene.add(podiumTop);
 glowPlane(6.8, PX, PZ, 0x2f9be0, 0.22);
@@ -986,7 +1054,12 @@ glowPlane(8.4, TX, TZ, 0x2f6fe8, 0.26);
 const spin = new THREE.Group(); spin.position.set(TX, 0.415, TZ); scene.add(spin);
 const plateMesh = new THREE.Mesh(new THREE.CylinderGeometry(1.96, 2.0, 0.07, 48), M_STEEL_M);
 plateMesh.position.y = -0.035; spin.add(plateMesh);
-const ttTop = new THREE.Mesh(new THREE.CircleGeometry(1.9, 48), new THREE.MeshStandardMaterial({ map: turntableTex, roughness: 0.44, metalness: 0.45 }));
+const ttMap = PHOTO.plate ? T(metalComposite(turntableCanvas(), 2.4), 1, 1, true) : turntableTex;
+const ttTop = new THREE.Mesh(new THREE.CircleGeometry(1.9, 48), new THREE.MeshStandardMaterial({
+  map: ttMap, normalMap: PHOTO.plate && PHOTO.plate.nor, normalScale: new THREE.Vector2(0.6, 0.6),
+  roughnessMap: PHOTO.plate && PHOTO.plate.rough, roughness: PHOTO.plate ? 0.75 : 0.44, metalness: PHOTO.plate ? 0.62 : 0.45,
+  color: PHOTO.plate ? 0xb9c3c0 : 0xffffff, envMapIntensity: 0.85
+}));
 ttTop.rotation.x = -Math.PI / 2; ttTop.position.y = 0.002; spin.add(ttTop);
 const carAnchor = new THREE.Object3D(); carAnchor.name = 'anchor_car'; carAnchor.position.set(0, 0.02, 0); spin.add(carAnchor);
 
@@ -1132,18 +1205,55 @@ function loadPhotoWithTimeout(url, timeoutMs) {
 })();
 
 // ---------- lights: real daylight from the opening + warm practicals ----------
-const sunL = new THREE.DirectionalLight(0xfff0dc, 2.0);
+const sunL = new THREE.DirectionalLight(0xfff0dc, 1.55);
 sunL.position.set(-4, 9, -14); sunL.target.position.set(0.5, 0.4, 3.5); scene.add(sunL, sunL.target);
-const fillL = new THREE.DirectionalLight(0xb9c7d2, 0.62);
+const fillL = new THREE.DirectionalLight(0xb9c7d2, 0.45);
 fillL.position.set(3, 6, 12); fillL.target.position.set(0, 1.2, 0); scene.add(fillL, fillL.target);
-scene.add(new THREE.HemisphereLight(0xdfe8ef, 0x242826, 0.78));
-scene.add(new THREE.AmbientLight(0xdce6ea, 0.24));
+scene.add(new THREE.HemisphereLight(0xdfe8ef, 0x242826, 0.55));
+scene.add(new THREE.AmbientLight(0xdce6ea, 0.12));
 // soft daylight spill from the hangar opening so the eye is pulled outside
-const openL = new THREE.PointLight(0xdbe9ff, 10, 26, 2); openL.position.set(0, 3.4, -7.6); scene.add(openL);
-const lamp1 = new THREE.PointLight(0xffd2a0, 16, 14, 2); lamp1.position.set(0, 5.8, 2.5); scene.add(lamp1);
-const lamp2 = new THREE.PointLight(0xffd2a0, 13, 12, 2); lamp2.position.set(-6.5, 5.4, 6.0); scene.add(lamp2);
-const lamp3 = new THREE.PointLight(0xffd2a0, 13, 12, 2); lamp3.position.set(6.5, 5.0, -4.0); scene.add(lamp3);
-const bayLamp = new THREE.PointLight(0xffb877, 13, 9, 2); bayLamp.position.set(-9.2, 2.3, 1.9); scene.add(bayLamp);
+const openL = new THREE.PointLight(0xdbe9ff, 8, 26, 2); openL.position.set(0, 3.4, -7.6); scene.add(openL);
+const lamp1 = new THREE.PointLight(0xffd2a0, 12, 14, 2); lamp1.position.set(0, 5.8, 2.5); scene.add(lamp1);
+const lamp2 = new THREE.PointLight(0xffd2a0, 10, 12, 2); lamp2.position.set(-6.5, 5.4, 6.0); scene.add(lamp2);
+const lamp3 = new THREE.PointLight(0xffd2a0, 10, 12, 2); lamp3.position.set(6.5, 5.0, -4.0); scene.add(lamp3);
+const bayLamp = new THREE.PointLight(0xffb877, 10, 9, 2); bayLamp.position.set(-9.2, 2.3, 1.9); scene.add(bayLamp);
+
+// ---------- subtle contact shading (floor contact + wall base) ----------
+function shadowCanvas() {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const rg = g.createRadialGradient(64, 64, 6, 64, 64, 62);
+  rg.addColorStop(0, 'rgba(0,0,0,0.62)'); rg.addColorStop(0.55, 'rgba(0,0,0,0.3)'); rg.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = rg; g.fillRect(0, 0, 128, 128);
+  return c;
+}
+const shadowTex = T(shadowCanvas(), 1, 1, true);
+function contactShadow(size, x, z, opacity) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity, depthWrite: false, toneMapped: false }));
+  m.rotation.x = -Math.PI / 2; m.position.set(x, 0.011, z); m.renderOrder = 0;
+  scene.add(m);
+  return m;
+}
+contactShadow(7.4, TX, TZ, 0.5);
+contactShadow(5.0, PX, PZ, 0.42);
+contactShadow(2.1, PetX, PetZ, 0.4);
+function wallBaseCanvas() {
+  const c = document.createElement('canvas'); c.width = 8; c.height = 64;
+  const g = c.getContext('2d');
+  const lg = g.createLinearGradient(0, 0, 0, 64);
+  lg.addColorStop(0, 'rgba(0,0,0,0)'); lg.addColorStop(1, 'rgba(0,0,0,0.5)');
+  g.fillStyle = lg; g.fillRect(0, 0, 8, 64);
+  return c;
+}
+const wallBaseTex = T(wallBaseCanvas(), 1, 1, true);
+function wallBase(w, x, y, z, ry) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.85), new THREE.MeshBasicMaterial({ map: wallBaseTex, transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false }));
+  m.position.set(x, y, z); m.rotation.y = ry; m.renderOrder = 1; scene.add(m); return m;
+}
+wallBase(23.0, -10.17, 0.42, 2.0, Math.PI / 2);
+wallBase(23.0, 10.17, 0.42, 2.0, -Math.PI / 2);
+wallBase(4.6, -7.9, 0.42, -8.99, 0);
+wallBase(4.6, 7.9, 0.42, -8.99, 0);
 
 // ---------- merge static geometry by material ----------
 for (const [mat, arr] of buckets) {
@@ -1213,6 +1323,7 @@ window.LOBBY_INFO = () => ({
   triangles: renderer.info.render.triangles,
   frames,
   photoLoaded: !!window.LOBBY_PHOTO_LOADED,
+  textures: window.LOBBY_TEXTURES,
   anchors: Object.fromEntries(Object.entries(anchors).map(([k, o]) => {
     const v = new THREE.Vector3(); o.getWorldPosition(v);
     return [k, [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)]];

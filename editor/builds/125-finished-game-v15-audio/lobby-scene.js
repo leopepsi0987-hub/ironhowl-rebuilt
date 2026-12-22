@@ -800,7 +800,7 @@ function addDecal(canvas, w, h, x, y, z, rx = 0, ry = 0, opts = {}) {
 }
 function glowPlane(size, x, z, color, opacity) {
   const mm = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({
-    map: glowTex, color: 0xffc796, transparent: true, opacity: opacity * 0.45, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false
+    map: glowTex, color: 0xffc796, transparent: true, opacity: opacity * 0.34, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false
   }));
   mm.rotation.x = -Math.PI / 2; mm.position.set(x, 0.014, z); mm.renderOrder = 1;
   scene.add(mm);
@@ -1152,6 +1152,7 @@ petMark.position.set(PetX, 0.62, PetZ); scene.add(petMark);
 
 // ---------- real vista: Poly Haven HDRI "Snowy Park 01" (CC0) at 2k with timeout/retry + fallback ----------
 scene.background = new THREE.Color(0x9fb8cc);
+if (!scene.fog) scene.fog = new THREE.Fog(0x9faaab, 42, 140);
 const vistaMat = new THREE.MeshBasicMaterial({ map: skyTex, fog: false, toneMapped: true });
 const vista = new THREE.Mesh(new THREE.PlaneGeometry(58, 15), vistaMat);
 vista.position.set(0, 3.4, -30);
@@ -1204,18 +1205,111 @@ photoReady = (async () => {
 })();
 
 // ---------- lights: real daylight from the opening + warm practicals ----------
-const sunL = new THREE.DirectionalLight(0xfff0dc, 2.0);
+const sunL = new THREE.DirectionalLight(0xfff0dc, 1.55);
 sunL.position.set(-4, 9, -14); sunL.target.position.set(0.5, 0.4, 3.5); scene.add(sunL, sunL.target);
-const fillL = new THREE.DirectionalLight(0xb9c7d2, 0.62);
+const fillL = new THREE.DirectionalLight(0xb9c7d2, 0.45);
 fillL.position.set(3, 6, 12); fillL.target.position.set(0, 1.2, 0); scene.add(fillL, fillL.target);
-scene.add(new THREE.HemisphereLight(0xdfe8ef, 0x242826, 0.78));
-scene.add(new THREE.AmbientLight(0xdce6ea, 0.24));
+scene.add(new THREE.HemisphereLight(0xdfe8ef, 0x242826, 0.55));
+scene.add(new THREE.AmbientLight(0xdce6ea, 0.12));
 // soft daylight spill from the hangar opening so the eye is pulled outside
-const openL = new THREE.PointLight(0xdbe9ff, 10, 26, 2); openL.position.set(0, 3.4, -7.6); scene.add(openL);
-const lamp1 = new THREE.PointLight(0xffd2a0, 16, 14, 2); lamp1.position.set(0, 5.8, 2.5); scene.add(lamp1);
-const lamp2 = new THREE.PointLight(0xffd2a0, 13, 12, 2); lamp2.position.set(-6.5, 5.4, 6.0); scene.add(lamp2);
-const lamp3 = new THREE.PointLight(0xffd2a0, 13, 12, 2); lamp3.position.set(6.5, 5.0, -4.0); scene.add(lamp3);
-const bayLamp = new THREE.PointLight(0xffb877, 13, 9, 2); bayLamp.position.set(-9.2, 2.3, 1.9); scene.add(bayLamp);
+const openL = new THREE.PointLight(0xdbe9ff, 8, 26, 2); openL.position.set(0, 3.4, -7.6); scene.add(openL);
+const lamp1 = new THREE.PointLight(0xffd2a0, 12, 14, 2); lamp1.position.set(0, 5.8, 2.5); scene.add(lamp1);
+const lamp2 = new THREE.PointLight(0xffd2a0, 10, 12, 2); lamp2.position.set(-6.5, 5.4, 6.0); scene.add(lamp2);
+const lamp3 = new THREE.PointLight(0xffd2a0, 10, 12, 2); lamp3.position.set(6.5, 5.0, -4.0); scene.add(lamp3);
+const bayLamp = new THREE.PointLight(0xffb877, 10, 9, 2); bayLamp.position.set(-9.2, 2.3, 1.9); scene.add(bayLamp);
+
+// ---------- subtle contact shading (floor contact + wall base) ----------
+function shadowCanvas() {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const rg = g.createRadialGradient(64, 64, 6, 64, 64, 62);
+  rg.addColorStop(0, 'rgba(0,0,0,0.62)'); rg.addColorStop(0.55, 'rgba(0,0,0,0.3)'); rg.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = rg; g.fillRect(0, 0, 128, 128);
+  return c;
+}
+const shadowTex = T(shadowCanvas(), 1, 1, true);
+function contactShadow(size, x, z, opacity) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity, depthWrite: false, toneMapped: false }));
+  m.rotation.x = -Math.PI / 2; m.position.set(x, 0.011, z); m.renderOrder = 0;
+  scene.add(m);
+  return m;
+}
+contactShadow(7.4, TX, TZ, 0.5);
+contactShadow(5.0, PX, PZ, 0.42);
+contactShadow(2.1, PetX, PetZ, 0.4);
+function wallBaseCanvas() {
+  const c = document.createElement('canvas'); c.width = 8; c.height = 64;
+  const g = c.getContext('2d');
+  const lg = g.createLinearGradient(0, 0, 0, 64);
+  lg.addColorStop(0, 'rgba(0,0,0,0)'); lg.addColorStop(1, 'rgba(0,0,0,0.5)');
+  g.fillStyle = lg; g.fillRect(0, 0, 8, 64);
+  return c;
+}
+const wallBaseTex = T(wallBaseCanvas(), 1, 1, true);
+function wallBase(w, x, y, z, ry) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.85), new THREE.MeshBasicMaterial({ map: wallBaseTex, transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false }));
+  m.position.set(x, y, z); m.rotation.y = ry; m.renderOrder = 1; scene.add(m); return m;
+}
+wallBase(23.0, -10.17, 0.42, 2.0, Math.PI / 2);
+wallBase(23.0, 10.17, 0.42, 2.0, -Math.PI / 2);
+wallBase(4.6, -7.9, 0.42, -8.99, 0);
+wallBase(4.6, 7.9, 0.42, -8.99, 0);
+
+// ---------- real CC0 photo textures (Poly Haven; editor/lobby-tex/SOURCES.md) ----------
+// Swap the hand-painted canvases for real photo PBR sets once they arrive; the
+// procedural maps stay as the fallback while loading and if a file is missing.
+const PHOTO_BASE = opts.texBase || new URL('../../lobby-tex/', import.meta.url).href;
+const textureState = { loaded: 0, total: 5, failed: [] };
+const textureReady = (async () => {
+  const loader = new THREE.TextureLoader().setCrossOrigin('anonymous');
+  const loadOne = (url) => new Promise((resolve) => {
+    let done = false;
+    const timer = setTimeout(() => { if (!done) { done = true; resolve(null); } }, 12000);
+    loader.load(url, (t) => { if (done) { t.dispose(); return; } done = true; clearTimeout(timer); resolve(t); }, undefined, () => { if (!done) { done = true; clearTimeout(timer); resolve(null); } });
+  });
+  const prep = (t, rx, ry, srgb) => {
+    if (!t) return null;
+    t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(rx, ry);
+    t.anisotropy = ANISO;
+    t.generateMipmaps = true;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.magFilter = THREE.LinearFilter;
+    t.needsUpdate = true;
+    return t;
+  };
+  const loadSet = async (name, rx, ry) => {
+    const [d, n, r] = await Promise.all([loadOne(PHOTO_BASE + name + '_diff.jpg'), loadOne(PHOTO_BASE + name + '_nor.jpg'), loadOne(PHOTO_BASE + name + '_rough.jpg')]);
+    if (!d) { textureState.failed.push(name); return null; }
+    textureState.loaded++;
+    return { diff: prep(d, rx, ry, true), nor: prep(n, rx, ry, false), rough: prep(r, rx, ry, false) };
+  };
+  const [floor, wall, deck, plate, steel] = await Promise.all([
+    loadSet('floor', 4, 4), loadSet('wall', 3.2, 1.6), loadSet('deck', 5, 5), loadSet('plate', 2.4, 2.4), loadSet('steel', 2, 2),
+  ]);
+  if (floor) { M_FLOOR.map = floor.diff; M_FLOOR.normalMap = floor.nor; M_FLOOR.normalScale.set(0.85, 0.85); M_FLOOR.roughnessMap = floor.rough; M_FLOOR.metalness = 0.04; M_FLOOR.envMapIntensity = 0.55; M_FLOOR.needsUpdate = true; }
+  if (wall) { M_WALL.map = wall.diff; M_WALL.normalMap = wall.nor; M_WALL.normalScale.set(0.75, 0.75); M_WALL.roughnessMap = wall.rough; M_WALL.metalness = 0.32; M_WALL.color.setHex(0xffe9c4); M_WALL.envMapIntensity = 0.65; M_WALL.needsUpdate = true; }
+  if (deck) { M_DECK.map = deck.diff; M_DECK.normalMap = deck.nor; M_DECK.normalScale.set(1.0, 1.0); M_DECK.roughnessMap = deck.rough; M_DECK.metalness = 0.28; M_DECK.color.setHex(0xd7dcd3); M_DECK.envMapIntensity = 0.55; M_DECK.needsUpdate = true; }
+  if (steel) {
+    for (const m of [M_LAMP_SHADE, M_STEEL_D, M_STEEL_M, M_STEEL_L]) { m.map = steel.diff; m.normalMap = steel.nor; m.normalScale.set(0.5, 0.5); m.roughnessMap = steel.rough; m.envMapIntensity = 0.85; m.needsUpdate = true; }
+  }
+  if (plate) {
+    const comp = (baseCan, tiles) => {
+      const c = document.createElement('canvas'); c.width = c.height = baseCan.width;
+      const g = c.getContext('2d'); const s = c.width / tiles;
+      for (let y = 0; y < tiles; y++) for (let x = 0; x < tiles; x++) g.drawImage(plate.diff.image, x * s, y * s, s, s);
+      g.save(); g.globalCompositeOperation = 'screen'; g.globalAlpha = 0.9; g.drawImage(baseCan, 0, 0, c.width, c.height); g.restore();
+      return c;
+    };
+    const mk = (c) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.needsUpdate = true; return t; };
+    const podMap = mk(comp(podiumCanvas(), 2.4));
+    podiumTop.material.map = podMap; podiumTop.material.emissiveMap = podMap; podiumTop.material.normalMap = plate.nor; podiumTop.material.normalScale.set(0.6, 0.6); podiumTop.material.roughnessMap = plate.rough; podiumTop.material.roughness = 0.75; podiumTop.material.metalness = 0.62; podiumTop.material.color.setHex(0xb9c3c0); podiumTop.material.emissiveIntensity = 0.18; podiumTop.material.envMapIntensity = 0.85; podiumTop.material.needsUpdate = true;
+    const ttMap = mk(comp(turntableCanvas(), 2.4));
+    ttTop.material.map = ttMap; ttTop.material.normalMap = plate.nor; ttTop.material.normalScale.set(0.6, 0.6); ttTop.material.roughnessMap = plate.rough; ttTop.material.roughness = 0.75; ttTop.material.metalness = 0.62; ttTop.material.color.setHex(0xb9c3c0); ttTop.material.envMapIntensity = 0.85; ttTop.material.needsUpdate = true;
+  }
+  return textureState.loaded;
+})();
 
 // ---------- merge static geometry by material ----------
 for (const [mat, arr] of buckets) {
@@ -1362,6 +1456,7 @@ for (const [mat, arr] of buckets) {
     return {
       photoLoaded,
       photoError,
+      textures: { loaded: textureState.loaded, total: textureState.total, failed: textureState.failed.slice() },
       anchors: Object.fromEntries(Object.entries(anchors).map(([k, o]) => {
         const v = new THREE.Vector3(); o.getWorldPosition(v);
         return [k, [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)]];
@@ -1378,6 +1473,8 @@ for (const [mat, arr] of buckets) {
     info,
     anchorPos,
     photoReady,
+    textureReady,
+    get texturesLoaded() { return textureState.loaded; },
     get photoLoaded() { return photoLoaded; },
     get photoError() { return photoError; },
     podium: { x: PX, y: CHAR_Y, z: PZ },
