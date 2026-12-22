@@ -1,0 +1,29 @@
+name: mergemain-81
+on:
+  push:
+    paths:
+      - .github/workflows/mergemain-81.yml
+permissions:
+  contents: write
+jobs:
+  m:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: pally/mixamo-125
+          fetch-depth: 0
+      - name: Merge main
+        run: |
+          git config user.name "pally-bot"
+          git config user.email "pally-bot@users.noreply.github.com"
+          git fetch origin main
+          if git merge --no-edit origin/main -m "Merge main into pally/mixamo-125"; then echo clean; else
+            git diff --name-only --diff-filter=U
+            for f in "don't step on me .MD" thoughts.md; do git checkout --theirs -- "$f" 2>/dev/null && git add -- "$f" || true; done
+            git diff --name-only --diff-filter=U
+            git commit -m "Merge main into pally/mixamo-125 (resolve claims/thoughts docs)" || exit 1
+          fi
+          git rm -q .github/workflows/mergemain-81.yml
+          git commit -m "Remove one-shot mergemain-81 workflow"
+          git push origin HEAD:pally/mixamo-125
