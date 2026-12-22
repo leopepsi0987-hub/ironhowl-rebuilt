@@ -793,8 +793,10 @@ for (const z of TRUSS_Z) {
     box(0.5, 0.34, 0.07, s * 9.95, 6.45, z, M_STEEL_D);
     for (let i = 0; i < 3; i++) {
       const bx = s * (9.72 + i * 0.16);
-      for (const by of [6.4, 6.53]) cyl(0.036, 0.036, 0.05, 6, bx, by, z + 0.055, M_STEEL_L, Math.PI / 2, 0, 0);
-      cyl(0.036, 0.036, 0.05, 6, bx, by, z - 0.055, M_STEEL_L, Math.PI / 2, 0, 0);
+      for (const by of [6.4, 6.53]) {
+        cyl(0.036, 0.036, 0.05, 6, bx, by, z + 0.055, M_STEEL_L, Math.PI / 2, 0, 0);
+        cyl(0.036, 0.036, 0.05, 6, bx, by, z - 0.055, M_STEEL_L, Math.PI / 2, 0, 0);
+      }
     }
   }
   for (const x of [-8.4, -5.6, -2.8, 0, 2.8, 5.6, 8.4]) cyl(0.042, 0.042, 0.02, 6, x, 6.267, z, M_STEEL_L);
