@@ -1,0 +1,32 @@
+name: fix-lobby-js
+on:
+  push:
+    paths:
+      - .github/workflows/fix-lobby-js.yml
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patch scope bug
+        run: |
+          python3 - <<'PY'
+          p='editor/lobby-pally.html'
+          s=open(p).read()
+          old="      for (const by of [6.4, 6.53]) cyl(0.036, 0.036, 0.05, 6, bx, by, z + 0.055, M_STEEL_L, Math.PI / 2, 0, 0);\n      cyl(0.036, 0.036, 0.05, 6, bx, by, z - 0.055, M_STEEL_L, Math.PI / 2, 0, 0);"
+          new="      for (const by of [6.4, 6.53]) {\n        cyl(0.036, 0.036, 0.05, 6, bx, by, z + 0.055, M_STEEL_L, Math.PI / 2, 0, 0);\n        cyl(0.036, 0.036, 0.05, 6, bx, by, z - 0.055, M_STEEL_L, Math.PI / 2, 0, 0);\n      }"
+          assert old in s, 'pattern not found'
+          open(p,'w').write(s.replace(old,new,1))
+          PY
+          git config user.name "pally-bot"
+          git config user.email "pally-bot@users.noreply.github.com"
+          git add editor/lobby-pally.html
+          git commit -m "Fix lobby v6 JS scope bug (by out of block) so the page boots"
+          git push
+      - name: Remove this workflow
+        run: |
+          git rm -q .github/workflows/fix-lobby-js.yml
+          git commit -m "Remove one-shot fix-lobby-js workflow"
+          git push
