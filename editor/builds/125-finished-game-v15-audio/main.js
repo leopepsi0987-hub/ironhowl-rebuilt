@@ -1538,10 +1538,10 @@ function menuScene() {
         const s = 1.05 / Math.max(size.x, size.y, size.z);
         m.scale.setScalar(s);
         m.position.multiplyScalar(s);
-        const slotKey = ['weapon_1', 'weapon_2', 'weapon_3'][i];
-        const slotPos = lobby.stage.anchorPos(slotKey);
-        if (slotPos) pivot.position.copy(slotPos); else pivot.position.set((i - 1) * 1.15, 1.05, zBack);
-        pivot.rotation.set(0, -Math.PI / 2, 0);
+        // armory wall rack slots: rack matrix (4.65, 2.44, 0.22) ry -0.42, slots local (0, +0.68/0/-0.68, 0.24)
+        const rackSlots = [[4.552, 3.12, 0.439], [4.552, 2.44, 0.439], [4.552, 1.76, 0.439]];
+        pivot.position.set(rackSlots[i][0], rackSlots[i][1], rackSlots[i][2]);
+        pivot.rotation.set(0, 1.1508, 0);
         show.add(pivot);
         prepareApprovedSkin(skin).then((ok) => { if (ok) applyApprovedSkin(m, skin, id, lobby.cam); }).catch(() => {});
       });
