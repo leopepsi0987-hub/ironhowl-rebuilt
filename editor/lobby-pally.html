@@ -969,13 +969,6 @@ addDecal(smallLabelCanvas('ARMORY'), 1.6, 0.4, 10.16, 4.15, -1.2, 0, -Math.PI / 
 
 // ---------- back wall identity decals ----------
 // ---------- game logo sign on the back wall (editor/branding/logo.png) ----------
-const logoTex = new THREE.TextureLoader().setCrossOrigin('anonymous').load('./branding/logo.png');
-logoTex.colorSpace = THREE.SRGBColorSpace;
-logoTex.anisotropy = 4;
-const logoSign = new THREE.Mesh(new THREE.PlaneGeometry(3.9, 3.9), new THREE.MeshBasicMaterial({ map: logoTex, transparent: true, toneMapped: false, depthWrite: false }));
-logoSign.position.set(-8.33, 4.15, -8.93);
-logoSign.renderOrder = 3;
-scene.add(logoSign);
 
 // bevelled Ironhowl wolf crest (real 3D emblem on back wall)
 function emblemPart(pts, depth, bevel, mat, z) {
@@ -1159,7 +1152,7 @@ function applyVistaPhoto(hdr) {
   crop.repeat.set(0.36, 0.189);
   crop.offset.set(0.2, 0.361);
   crop.needsUpdate = true;
-  vistaMat.map = crop;
+  /* vista shows the game logo instead */
   vistaMat.color.setRGB(1.08, 1.08, 1.08);
   vistaMat.needsUpdate = true;
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -1197,6 +1190,23 @@ function loadPhotoWithTimeout(url, timeoutMs) {
   }
 })();
 
+// ---------- game logo fills the opening vista (editor/branding/logo.png) ----------
+(function () {
+  const TL = new THREE.TextureLoader().setCrossOrigin('anonymous');
+  TL.load('./branding/logo.png', (tex) => {
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.anisotropy = ANISO;
+    tex.needsUpdate = true;
+    vista.geometry.dispose();
+    vista.geometry = new THREE.PlaneGeometry(10.6, 10.6);
+    vista.position.set(0, 3.8, -30);
+    vistaMat.map = tex;
+    vistaMat.color.setRGB(1.5, 1.5, 1.5);
+    vistaMat.needsUpdate = true;
+    scene.background = new THREE.Color(0x0b0d0c);
+  });
+})();
 // ---------- lights: hard daylight key through the opening + warm practicals ----------
 const sunL = new THREE.DirectionalLight(0xffe7cc, 2.6);
 sunL.position.set(-6, 4.6, -17); sunL.target.position.set(1.0, 0.1, 3.0);
