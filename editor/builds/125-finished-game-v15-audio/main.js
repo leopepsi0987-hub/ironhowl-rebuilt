@@ -24,6 +24,7 @@ import { input, initInput, pollKeys, consumeLook, IS_TOUCH } from './input.js';
 import { openCtlEditor, applyStoredLayout } from './ctledit.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { ui, owns, ownedCars } from './ui.js';
+import { AIM, createAimAssist } from './aim-assist.js';
 import { setupLastHowlHud } from './last-howl-hud.js';
 import { setupSquadTools } from './last-howl-squad.js';
 import { playlistFor, checkParty, normalizeRoster } from './mode-picker.js';
@@ -566,6 +567,7 @@ function startRound(deployByAir = false) {
     makeCages();
   }
   G.onTarget = false; G.aimProbeT = 0; G.brAimTarget=null;
+  aim.reset();
   ui.zoneTint(false);
   setViewModel(G.player.weapon.id);
   syncZoomButton(G.player);
@@ -863,6 +865,7 @@ function togglePause(on) {
 }
 
 function backToMenu() {
+  aim.reset(); aim.hide();
   closeBuyView();clearCages();
   closeBayDance();lastHowlHud.reset();squadTools.reset();clearScope();
   friendRainAudio(0);
@@ -1292,23 +1295,9 @@ function playerShoot() {
   camera.getWorldPosition(shotOrigin);
   camera.getWorldDirection(shotDir);
 
-  const assistEnabled=IS_TOUCH&&G.assist&&!sniperAim(p);
-  const sticky=curMode().br&&assistEnabled;
-  const engaged=sticky&&trackBody(G.brAimTarget,p,G.fighters,camera,rayHit,G.assistWin==='wide');
-  if(engaged)bodyPoint(engaged,shotDir).sub(shotOrigin).normalize();
-  // Preserve the legacy nudge in other modes only.
-  if (!sticky && assistEnabled) {
-    let bestAng = G.assistWin === 'wide' ? 0.10 : 0.06, bestDir = null, closest = Infinity;
-    for (const f of G.fighters) {
-      if (f.team === 'blue' || !f.alive) continue;
-      const to = new THREE.Vector3(f.pos.x, f.pos.y + f.height * 0.55, f.pos.z).sub(shotOrigin).normalize();
-      const ang = to.angleTo(shotDir);
-      if (ang < closest) closest = ang;
-      if (ang < bestAng) { bestAng = ang; bestDir = to; }
-    }
-    if (bestDir) shotDir.lerp(bestDir, 0.55).normalize();
-    window.__lastAssist = { closest, bent: !!bestDir, ads: !!input.ads, win: G.assistWin };
-  } else if (IS_TOUCH) window.__lastAssist = null;
+  // Single aim-assist path: aim-assist.js pulled the view each frame (step).
+  // Keep our world hitscan + spread/recoil; no second correction on the shot.
+  window.__lastAssist = aim.state.locked ? { locked: true, lift: aim.state.lift } : null;
 
   const def = w.def;
   const moving = p.mover && (Math.abs(p.mover.vel.x) + Math.abs(p.mover.vel.z)) > 1.5;
@@ -1520,6 +1509,41 @@ function menuScene() {
     lobby.petBaseY = pet.position.y; lobby.petBaseX = pet.position.x;
     lobby.scene.add(pet);
     lobby.pet = pet; lobby.petBaseScale=pet.scale.clone();
+  }
+  // ---- lobby showcase: three best guns standing behind the operative ----
+  if (lobby.showcase) { lobby.scene.remove(lobby.showcase); lobby.showcase = null; }
+  if (lobby.stage && charAnchor) {
+    const show = new THREE.Group();
+    show.name = 'lobby-showcase';
+    lobby.scene.add(show);
+    lobby.showcase = show;
+    const gunPick = [['ak47', 'arctic-howl'], ['m4a1', 'magma-core'], ['deagle', 'stormstrike']];
+    const haveAll = gunPick.every(([id]) => A.weapons && A.weapons[id]);
+    if (!haveAll) {
+      ensureKeys(gunPick.map(([id]) => id), { silent: true }).then(() => {
+        if (lobby.showcase === show) menuScene();
+      }).catch(() => {});
+    } else {
+      const zBack = charAnchor.z - 2.05;
+      gunPick.forEach(([id, skin], i) => {
+        const src = A.weapons[id];
+        if (!src) return;
+        const m = src.clone(true);
+        const box = new THREE.Box3().setFromObject(m);
+        const size = box.getSize(new THREE.Vector3());
+        const c = box.getCenter(new THREE.Vector3());
+        m.position.sub(c);
+        const pivot = new THREE.Group();
+        pivot.add(m);
+        const s = 1.05 / Math.max(size.x, size.y, size.z);
+        m.scale.setScalar(s);
+        m.position.multiplyScalar(s);
+        pivot.position.set((i - 1) * 1.15, 1.05, zBack);
+        pivot.rotation.y = (i - 1) * 0.28;
+        show.add(pivot);
+        prepareApprovedSkin(skin).then((ok) => { if (ok) applyApprovedSkin(m, skin, id, lobby.cam); }).catch(() => {});
+      });
+    }
   }
   refreshGuestStage();
 }
@@ -2366,6 +2390,7 @@ if (IS_TOUCH) bc.onclick = () => openCtlEditor(); else bc.style.display = 'none'
 // ---------- frame loop ----------
 const clock = new THREE.Clock();
 const lookSensBase = 0.0023;
+const aim = createAimAssist();
 
 function loop() {
   requestAnimationFrame(loop);
@@ -2461,6 +2486,7 @@ function frame(dt, doRender, rawDt) {
     if (alive && p.downed) {
       // downed: can look around, prone low camera, no movement or actions
       p._windowCross=null;
+      aim.state.locked = null; aim.hide();
       const [dx, dy] = consumeLook(lookSensBase * G.sens);
       p.yaw -= dx; p.pitch = THREE.MathUtils.clamp(p.pitch - dy * (G.invertY ? -1 : 1), -1.45, 1.45);
       p.mover.update(dt, 0, 0, false, true, false, 1);
@@ -2478,31 +2504,17 @@ function frame(dt, doRender, rawDt) {
       camera.position.copy(desired);
     } else if (alive) {
       if (p.weapon.def.zoom <= 1) clearScope();
-      // look
-      const [dx, dy] = consumeLook(lookSensBase * G.sens * (input.ads ? G.adsSens / Math.max(1, p.weapon.def.zoom || 1) : 1)); // pixel-matched ADS (review F2)
+      // look: scoped keeps the game's ADS sensitivity path; hip drag gets the aim-test
+      // friction (0.7 while locked) and 0.4x while dragging on FIRE.
+      const aimZoom = Math.max(1, p.weapon.def.zoom || 1);
+      const aimScoped = !!input.ads && aimZoom > 1;
+      let aimLookSens = lookSensBase * G.sens * (input.ads ? G.adsSens / aimZoom : 1); // pixel-matched ADS (review F2)
+      if (IS_TOUCH && input.fire) aimLookSens *= 0.4;
+      if (!aimScoped && aim.state.locked) aimLookSens *= AIM.friction;
+      const aimRawDY = input.lookDY;
+      const [dx, dy] = consumeLook(aimLookSens);
       p.yaw -= dx; p.pitch = THREE.MathUtils.clamp(p.pitch - dy * (G.invertY ? -1 : 1), -1.45, 1.45);
-      const _magA = new THREE.Vector3(), _magB = new THREE.Vector3();
-      // Scope magnet (the scopePull setting): while aiming on touch, drift the view
-      // toward the nearest visible enemy inside a small cone.
-      if (IS_TOUCH && input.ads && G.scopePull && G.state === 'live' && !p.weapon.melee && !sniperAim(p)) {
-        let bestA = 0.07, bestT = null;
-        const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
-        for (const f of G.fighters) {
-          if (!f.alive || f.team === p.team) continue;
-          const vx = f.pos.x - p.pos.x, vz = f.pos.z - p.pos.z;
-          const d = Math.hypot(vx, vz) || 1;
-          const ang = Math.acos(THREE.MathUtils.clamp((fx * vx + fz * vz) / d, -1, 1));
-          if (ang < bestA) { _magA.set(p.pos.x, p.pos.y + p.height * .8, p.pos.z); _magB.set(f.pos.x, f.pos.y + f.height * .6, f.pos.z); if (losClear(_magA, _magB)) { bestA = ang; bestT = f; } }
-        }
-        if (bestT) {
-          const wantYaw = Math.atan2(-(bestT.pos.x - p.pos.x), -(bestT.pos.z - p.pos.z));
-          let dyaw = wantYaw - p.yaw;
-          while (dyaw > Math.PI) dyaw -= 2 * Math.PI; while (dyaw < -Math.PI) dyaw += 2 * Math.PI;
-          p.yaw += THREE.MathUtils.clamp(dyaw, -1.2 * dt, 1.2 * dt);
-          const wantPitch = Math.atan2((bestT.pos.y + bestT.height * .6) - (p.pos.y + p.height * .8), Math.hypot(bestT.pos.x - p.pos.x, bestT.pos.z - p.pos.z));
-          p.pitch = THREE.MathUtils.clamp(p.pitch + THREE.MathUtils.clamp(wantPitch - p.pitch, -0.9 * dt, 0.9 * dt), -1.45, 1.45);
-        }
-      }
+      if (aim.state.locked && input.fire) aim.addLift(-aimRawDY * AIM.hip * (IS_TOUCH ? 0.35 : 1.6));
       p.recoilP = Math.max(0, p.recoilP - dt * 0.35);
 
       if (!p._windowCross) manageBRCars(p);
@@ -2801,28 +2813,14 @@ function frame(dt, doRender, rawDt) {
         } else clearReloadBridge(p.char);
       }
 
-      // Player-controlled assist, with mode-specific settings and an occlusion check.
-      if (!curMode().br && IS_TOUCH && !drivenCar && p.alive && G.scopePull && input.ads && !sniperAim(p)) {
-        camera.getWorldPosition(shotOrigin); camera.getWorldDirection(shotDir);
-        let bestA = .15, bt = null, bd = 0;
-        for (const f of G.fighters) {
-          if (f.team === p.team || !f.alive) continue;
-          const to = new THREE.Vector3(f.pos.x,f.pos.y+f.height*.55,f.pos.z).sub(shotOrigin), dist=to.length();
-          if(dist>Math.min(camera.far,160))continue;
-          to.normalize();const ang=to.angleTo(shotDir);
-          if (ang < bestA) { bestA=ang;bt=to;bd=dist; }
-        }
-        if (bt && !rayHit(shotOrigin,bt,Math.max(0,bd-.6))) {
-          const want = Math.atan2(-bt.x, -bt.z);
-          let dy = want - p.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
-          const flat = Math.hypot(bt.x, bt.z);
-          const wantP = Math.atan2(bt.y, flat);
-          const k = 1 - Math.exp(-7 * dt);
-          p.yaw += dy * k;
-          p.pitch += THREE.MathUtils.clamp(wantP - p.pitch, -0.6, 0.6) * k;
-          window.__lastPull = { ang: bestA, pulled: true };
-        } else window.__lastPull = { ang: Infinity, pulled: false };
-      } else window.__lastPull = null;
+      // Single aim-assist path (capsules aim test): hysteresis, torso attraction,
+      // stored lift, occlusion check. Applies on touch and desktop, hip and scope.
+      aim.step(dt, {
+        p, camera, fighters: G.fighters, firing: !!input.fire, ads: !!input.ads,
+        scope: aimScoped, enabled: G.assist !== false && G.state === 'live' && !drivenCar &&
+          !curMode().hangout && !p.weapon.melee && p.alive && !p.downed,
+      });
+      window.__lastPull = aim.state.locked ? { locked: true, visible: aim.state.visible } : null;
 
       // Ease the optic to the eye along the same wall-clamped path as the shoulder camera.
       // Both views use one world render and the existing aiming direction.
@@ -2869,24 +2867,19 @@ function frame(dt, doRender, rawDt) {
         viewModel.rotation.set(vmKick * 0.09, Math.PI, 0);
       }
       const sniper = sniperAim(p);
-      const canTrack=IS_TOUCH&&curMode().br&&G.assist&&!drivenCar&&!p.weapon.melee&&!sniper&&G.state==='live';
-      let targetPoint=null;
-      if(canTrack){
-        G.brAimTarget=trackBody(G.brAimTarget,p,G.fighters,camera,rayHit,G.assistWin==='wide');
-        if(G.brAimTarget){const v=bodyPoint(G.brAimTarget,new THREE.Vector3()).project(camera);targetPoint=[v.x,v.y];}
-      } else G.brAimTarget=null;
-      G.aimProbeT=(G.aimProbeT||0)-dt;
-      if(G.aimProbeT<=0&&!targetPoint){
-        G.aimProbeT=.085;
-        camera.getWorldPosition(shotOrigin);camera.getWorldDirection(shotDir);
-        G.onTarget=!hg&&!drivenCar&&G.fighters.some(f=>f.alive&&f.team!==p.team)&&!!hitscan(p,shotOrigin,shotDir,G.fighters,200)?.fighter;
-      }
-      ui.crosshair(p.weapon.def.spread*420*(input.ads?.4:1)+p.weapon.recoil*7,!drivenCar&&!hg&&!scopeOn,!!targetPoint||G.onTarget,targetPoint,sniper);
+      const spreadPx = p.weapon.def.spread*420*(input.ads?.4:1)+p.weapon.recoil*7;
+      G.onTarget = !!aim.state.locked;
+      ui.crosshair(spreadPx, false, !!aim.state.locked, null, sniper);
       showScope(scopeOn, sniper);
-      if (scopeOn) scopeEl.classList.toggle('on-target', !!targetPoint || G.onTarget);
+      if (scopeOn) scopeEl.classList.toggle('on-target', !!aim.state.locked);
+      aim.drawHud({
+        p, camera, scopeOn, sniper, spreadPx,
+        visible: !drivenCar && !hg && G.state === 'live' && p.alive,
+      });
 
     } else {
       consumeLook(1);
+      aim.hide();
       // spectate teammate
       const mate = G.fighters.find(f => f.team === 'blue' && f.alive && !f.isPlayer);
       if (mate) {
