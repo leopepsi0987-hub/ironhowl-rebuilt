@@ -1519,7 +1519,7 @@ function menuScene() {
     const gunPick = [['ak47', 'arctic-howl'], ['m4a1', 'magma-core'], ['deagle', 'stormstrike']];
     const haveAll = gunPick.every(([id]) => A.weapons && A.weapons[id]);
     if (!haveAll) {
-      ensureKeys(gunPick.map(([id]) => id)).then(() => {
+      ensureKeys(gunPick.map(([id]) => id), { silent: true }).then(() => {
         if (lobby.showcase === show) menuScene();
       }).catch(() => {});
     } else {
