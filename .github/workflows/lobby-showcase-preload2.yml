@@ -1,0 +1,24 @@
+name: lobby-showcase-preload2
+on:
+  push:
+    paths:
+      - .github/workflows/lobby-showcase-preload2.yml
+permissions:
+  contents: write
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Preload showcase guns in lobbyList
+        run: |
+          set -e
+          python3 tmp-showcase-preload2.py
+          git config user.name "pally-bot"
+          git config user.email "pally-bot@users.noreply.github.com"
+          git rm -q tmp-showcase-preload2.py .github/workflows/lobby-showcase-preload2.yml
+          git add -A
+          git commit -m "Lobby: preload the three showcase guns with the lobby (ak47, m4a1, deagle) in lobbyList"
+          git push origin HEAD:main
