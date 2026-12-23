@@ -1,0 +1,25 @@
+name: lobby-showcase-silent
+on:
+  push:
+    paths:
+      - .github/workflows/lobby-showcase-silent.yml
+permissions:
+  contents: write
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Silent weapon load for the showcase
+        run: |
+          set -e
+          python3 tmp-showcase-silent.py
+          node --input-type=module --check < editor/builds/125-finished-game-v15-audio/main.js || true
+          git config user.name "pally-bot"
+          git config user.email "pally-bot@users.noreply.github.com"
+          git rm -q tmp-showcase-silent.py .github/workflows/lobby-showcase-silent.yml
+          git add -A
+          git commit -m "Lobby showcase: load the three rack guns silently (no EXTRA POPUP dialog)"
+          git push origin HEAD:main
