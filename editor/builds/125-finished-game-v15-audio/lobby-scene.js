@@ -1199,7 +1199,8 @@ photoReady = (async () => {
     const board = (sx, sy, ox, oy, w, h, x, y, z) => {
       const t = tex.clone();
       t.needsUpdate = true;
-      t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+      t.wrapS = (sx > 1 ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping);
+      t.wrapT = THREE.ClampToEdgeWrapping;
       t.repeat.set(sx, sy);
       t.offset.set(ox, oy);
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, toneMapped: true }));
@@ -1210,7 +1211,8 @@ photoReady = (async () => {
 
 
 
-    board(1, 1, 0, 0, 7.2, 5.35, -0.6, 3.5, -13.6);
+    board(2, 1, 0, 0, 13.8, 10.3, 0.0, 3.4, -14.0);
+    vista.visible = false;
   });
 })();
 // ---------- lights: hard daylight key through the opening + warm practicals ----------
