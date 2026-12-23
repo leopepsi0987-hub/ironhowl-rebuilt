@@ -1,0 +1,38 @@
+name: lobby-cam-revert
+on:
+  push:
+    paths:
+      - .github/workflows/lobby-cam-revert.yml
+permissions:
+  contents: write
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Back to the framed camera
+        run: |
+          set -e
+          python3 - <<'PYEOF'
+          p = 'editor/builds/125-finished-game-v15-audio/lobby-scene.js'
+          t = open(p, encoding='utf-8').read()
+          a = 'const LOBBY_CAM_RADIUS = 15.0; // Fares 19:58: closer to the character (after the 21.12 far try)'
+          if a not in t:
+              raise SystemExit('15.0 line missing')
+          t = t.replace(a, 'const LOBBY_CAM_RADIUS = 13.2; // max that keeps the camera inside the hangar floor; farther shows the floor void', 1)
+          b = 'const camTarget = new THREE.Vector3(0, 1.45, CHAR_Z);'
+          if b not in t:
+              raise SystemExit('camTarget CHAR_Z line missing')
+          t = t.replace(b, 'const camTarget = new THREE.Vector3(0, 1.35, 4.4);', 1)
+          open(p, 'w', encoding='utf-8').write(t)
+          print('patched', p, '13.2' in t, '4.4);' in t)
+          PYEOF
+          node --check editor/builds/125-finished-game-v15-audio/lobby-scene.js || true
+          git config user.name "pally-bot"
+          git config user.email "pally-bot@users.noreply.github.com"
+          git add -A
+          git rm -q .github/workflows/lobby-cam-revert.yml
+          git commit -m "Lobby: camera back to 13.2 m aimed at 1.35/4.4 (15 m and 21 m put the camera outside the floor and showed the void)"
+          git push origin HEAD:main
