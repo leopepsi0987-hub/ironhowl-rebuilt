@@ -993,6 +993,7 @@ addDecal(floorEmblemCanvas(), 4.6, 4.6, 0, 0.024, 6.6, -Math.PI / 2, 0, { opacit
 
 // ---------- character podium (centre) ----------
 const PX = 0, PZ = 4.2;
+const CHAR_Z = 6.6; // character stands on the floor wolf emblem; the podium (PZ) stays free for the rank display
 lathe([[0, 0], [1.92, 0], [1.92, 0.1], [1.82, 0.2], [1.5, 0.255], [0.7, 0.27], [0, 0.27]], 48, PX, 0, PZ, M_STEEL_D);
 torus(1.88, 0.05, 6, 56, PX, 0.13, PZ, M_STEEL_L);
 torus(1.71, 0.03, 6, 56, PX, 0.235, PZ, M_CYAN);

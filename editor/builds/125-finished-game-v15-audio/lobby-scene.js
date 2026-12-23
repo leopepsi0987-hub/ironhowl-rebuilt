@@ -1001,6 +1001,7 @@ addDecal(floorEmblemCanvas(), 4.6, 4.6, 0, 0.024, 6.6, -Math.PI / 2, 0, { opacit
 
 // ---------- character podium (centre) ----------
 const PX = 0, PZ = 4.2;
+const CHAR_Z = 6.6; // character stands on the floor wolf emblem; the podium (PZ) stays free for the rank display
 lathe([[0, 0], [1.92, 0], [1.92, 0.1], [1.82, 0.2], [1.5, 0.255], [0.7, 0.27], [0, 0.27]], 48, PX, 0, PZ, M_STEEL_D);
 torus(1.88, 0.05, 6, 56, PX, 0.13, PZ, M_STEEL_L);
 torus(1.71, 0.03, 6, 56, PX, 0.235, PZ, M_CYAN);
@@ -1130,7 +1131,7 @@ function makeAnchor(name, x, y, z, parentM = null, ry = 0) {
 }
 anchors.car = carAnchor;
 const CHAR_Y = 0.28; // podium top surface
-makeAnchor('character', PX, CHAR_Y, PZ);
+makeAnchor('character', PX, CHAR_Y, CHAR_Z);
 makeAnchor('pet', PetX, 0.09, PetZ);
 for (const [n, cy] of [['weapon_1', 0.68], ['weapon_2', 0.0], ['weapon_3', -0.68]]) makeAnchor(n, 0, cy, 0.24, W);
 const petMark = new THREE.Mesh(new THREE.OctahedronGeometry(0.1, 0), M_CYAN);
@@ -1399,7 +1400,7 @@ floor.castShadow = false;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7),
       new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
     m.rotation.x = -Math.PI / 2;
-    m.position.set(PX, 0.282, PZ);
+    m.position.set(PX, 0.282, CHAR_Z);
     m.renderOrder = 3;
     scene.add(m);
     return m;
@@ -1408,11 +1409,11 @@ floor.castShadow = false;
   // ---------- camera rig: the standalone framing ----------
   // fov 48 (68 on portrait), eye level 1.92 m, aimed slightly past the podium so
   // the hangar opening sits behind the character.
-  const camTarget = new THREE.Vector3(0, 1.92, 0.9);
+  const camTarget = new THREE.Vector3(0, 1.35, 4.4);
   // 12.1 is the standalone preview's distance; a menu also has an operative
   // standing on the podium, so the same rig sits a little closer and keeps the
   // turntable, rack and opening in frame. Portrait still pulls back for width.
-  const LOBBY_CAM_RADIUS = 9.8;
+  const LOBBY_CAM_RADIUS = 12.6;
   const state = { t: 0, fov: 0 };
   const proj = new THREE.Vector3();
 
@@ -1432,7 +1433,7 @@ floor.castShadow = false;
       el.style.left = ((proj.x + 1) * 50) + '%';
       el.style.top = ((1 - proj.y) * 50) + '%';
     };
-    if (lobby.localLabel) put(lobby.localLabel, PX, 0.28 + 1.98, PZ);
+    if (lobby.localLabel) put(lobby.localLabel, PX, 0.28 + 1.98, CHAR_Z);
     for (const g of lobby.guests || []) {
       const p = g.char.group.position;
       put(g.label, p.x, p.y + 1.45, p.z);
@@ -1449,11 +1450,11 @@ floor.castShadow = false;
     if (!lobby) return;
     if (lobby.char) {
       lobby.char.mixer.update(dt);
-      lobby.char.group.position.set(PX, CHAR_Y, PZ);
+      lobby.char.group.position.set(PX, CHAR_Y, CHAR_Z);
       lobby.char.group.rotation.y = 0; // model faces +Z, toward the camera
       lobby.char.group.scale.setScalar(1);
     }
-    shadow.position.set(PX, 0.282, PZ);
+    shadow.position.set(PX, 0.282, CHAR_Z);
     shadow.scale.setScalar(1);
     if (lobby.pet) {
       if (lobby.petBaseScale) lobby.pet.scale.copy(lobby.petBaseScale);
@@ -1464,16 +1465,16 @@ floor.castShadow = false;
     (lobby.guests || []).forEach((g, i) => {
       const side = i % 2 === 0 ? -1 : 1;
       const x = PX + side * 0.62 * Math.ceil((i + 1) / 2);
-      g.char.group.position.set(x, CHAR_Y, PZ);
+      g.char.group.position.set(x, CHAR_Y, CHAR_Z);
       g.char.group.rotation.y = 0;
       g.char.group.scale.setScalar(0.72);
       g.char.mixer.update(dt);
       if (g.pet) {
         if (lobby.petBaseScale) g.pet.scale.copy(lobby.petBaseScale).multiplyScalar(0.68);
-        g.pet.position.set(x + 0.32, 0.09, PZ + 0.52);
+        g.pet.position.set(x + 0.32, 0.09, CHAR_Z + 0.52);
         g.pet.rotation.y = Math.sin(t * 0.6 + i + 1) * 0.5;
       }
-      if (g.shadow) { g.shadow.position.set(x, 0.282, PZ); g.shadow.scale.setScalar(0.38); }
+      if (g.shadow) { g.shadow.position.set(x, 0.282, CHAR_Z); g.shadow.scale.setScalar(0.38); }
     });
     const cam = lobby.cam;
     if (cam) {
@@ -1482,7 +1483,7 @@ floor.castShadow = false;
       if (fov !== state.fov) { state.fov = fov; cam.fov = fov; cam.updateProjectionMatrix(); }
       const radius = LOBBY_CAM_RADIUS * (aspect < 1 ? 1 + (1 - aspect) * 0.9 : 1);
       const yaw = Math.sin(t * 0.12) * 0.06; // slow drift, the standalone's idle sway
-      const pitch = -0.008;
+      const pitch = 0.07;
       const cp = Math.cos(pitch);
       cam.position.set(
         camTarget.x + Math.sin(yaw) * cp * radius,
