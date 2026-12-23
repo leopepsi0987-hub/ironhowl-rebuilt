@@ -1409,11 +1409,11 @@ floor.castShadow = false;
   // ---------- camera rig: the standalone framing ----------
   // fov 48 (68 on portrait), eye level 1.92 m, aimed slightly past the podium so
   // the hangar opening sits behind the character.
-  const camTarget = new THREE.Vector3(0, 1.35, 4.4);
+  const camTarget = new THREE.Vector3(0, 1.15, 4.30);
   // 12.1 is the standalone preview's distance; a menu also has an operative
   // standing on the podium, so the same rig sits a little closer and keeps the
   // turntable, rack and opening in frame. Portrait still pulls back for width.
-  const LOBBY_CAM_RADIUS = 13.2; // max that keeps the camera inside the hangar floor; farther shows the floor void
+  const LOBBY_CAM_RADIUS = 5.15; // Fares's numbers 20:19 (radius 5.15, fov 80, pitch 0.075, target 1.15/4.30)
   const state = { t: 0, fov: 0 };
   const proj = new THREE.Vector3();
 
@@ -1480,11 +1480,11 @@ floor.castShadow = false;
     if (cam) {
       const aspect = cam.aspect || 1;
       const OC = window.__LOBBY_CAM;
-      const fov = OC ? OC.fov : (aspect < 0.95 ? 68 : 48);
+      const fov = OC ? OC.fov : 80;
       if (fov !== state.fov) { state.fov = fov; cam.fov = fov; cam.updateProjectionMatrix(); }
       const radius = (OC ? OC.radius : LOBBY_CAM_RADIUS) * (OC ? 1 : (aspect < 1 ? 1 + (1 - aspect) * 0.9 : 1));
       const yaw = Math.sin(t * 0.12) * 0.06; // slow drift, the standalone's idle sway
-      const pitch = OC ? OC.pitch : 0.07;
+      const pitch = OC ? OC.pitch : 0.075;
       const cp = Math.cos(pitch);
       const tgt = OC ? new THREE.Vector3(0, OC.ty, OC.tz) : camTarget;
       cam.position.set(
@@ -1555,7 +1555,7 @@ floor.castShadow = false;
 
 // ---- camera debug overlay: open the page with ?cam=1 ----
 if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('cam')) {
-  const cfg = { radius: 13.2, fov: 48, pitch: 0.07, ty: 1.35, tz: 4.4 };
+  const cfg = { radius: 5.15, fov: 80, pitch: 0.075, ty: 1.15, tz: 4.30 };
   window.__LOBBY_CAM = cfg;
   const mk = () => {
     const box = document.createElement('div');
