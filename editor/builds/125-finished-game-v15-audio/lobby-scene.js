@@ -1413,7 +1413,7 @@ floor.castShadow = false;
   // 12.1 is the standalone preview's distance; a menu also has an operative
   // standing on the podium, so the same rig sits a little closer and keeps the
   // turntable, rack and opening in frame. Portrait still pulls back for width.
-  const LOBBY_CAM_RADIUS = 13.2;
+  const LOBBY_CAM_RADIUS = 21.12; // 13.2 * 1.6 (Fares 19:56: camera farther by 60%)
   const state = { t: 0, fov: 0 };
   const proj = new THREE.Vector3();
 
