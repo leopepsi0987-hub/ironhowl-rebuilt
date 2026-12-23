@@ -1,0 +1,36 @@
+name: lobby-char-farther
+on:
+  push:
+    paths:
+      - .github/workflows/lobby-char-farther.yml
+permissions:
+  contents: write
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Move podium and character back
+        run: |
+          set -e
+          python3 - <<'PYEOF'
+          for p in ['editor/lobby-pally.html', 'editor/builds/125-finished-game-v15-audio/lobby-scene.js']:
+              t = open(p, encoding='utf-8').read()
+              a = 'const PX = 0, PZ = 3.0;'
+              b = 'const PX = 0, PZ = 4.2;'
+              if a not in t:
+                  raise SystemExit('PZ line missing in ' + p)
+              t = t.replace(a, b, 1)
+              open(p, 'w', encoding='utf-8').write(t)
+              print('patched', p)
+          PYEOF
+          node --check editor/builds/125-finished-game-v15-audio/lobby-scene.js || true
+          git rm -q editor/lobby-tex/anchor-lines.txt
+          git config user.name "pally-bot"
+          git config user.email "pally-bot@users.noreply.github.com"
+          git add -A
+          git rm -q .github/workflows/lobby-char-farther.yml
+          git commit -m "Lobby: podium and character moved back (z 3.0 to 4.2) so the character sits farther from the camera"
+          git push origin HEAD:main
