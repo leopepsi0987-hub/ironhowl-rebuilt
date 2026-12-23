@@ -983,8 +983,8 @@ addDecal(smallLabelCanvas('ARMORY'), 1.6, 0.4, 10.16, 4.15, -1.2, 0, -Math.PI / 
 const logoTex = new THREE.TextureLoader().setCrossOrigin('anonymous').load('./branding/logo.png');
 logoTex.colorSpace = THREE.SRGBColorSpace;
 logoTex.anisotropy = 4;
-const logoSign = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), new THREE.MeshBasicMaterial({ map: logoTex, transparent: true, toneMapped: false, depthWrite: false }));
-logoSign.position.set(-8.33, 4.55, -8.94);
+const logoSign = new THREE.Mesh(new THREE.PlaneGeometry(3.9, 3.9), new THREE.MeshBasicMaterial({ map: logoTex, transparent: true, toneMapped: false, depthWrite: false }));
+logoSign.position.set(-8.33, 4.15, -8.93);
 logoSign.renderOrder = 3;
 scene.add(logoSign);
 
