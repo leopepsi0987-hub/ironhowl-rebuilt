@@ -1616,7 +1616,21 @@ let brQueue=null, brDrop=null, playAttempt=null;
 const danceButton=document.getElementById('brdance');
 const danceWheel=document.getElementById('brdancewheel');
 const danceChoices=document.getElementById('brdancechoices');
-function closeBayDance(){danceWheel.hidden=true;danceButton.setAttribute('aria-expanded','false');}
+let dancePage=0;
+function closeBayDance(){danceWheel.hidden=true;dancePage=0;danceButton.style.zIndex='';danceButton.setAttribute('aria-expanded','false');}
+// Preload the 1MB pack when the queue opens so a tap inside the 5s dance
+// window never waits on the download (pally2 review, PR #84).
+let dancePackLoad=null;
+function loadDancePack(signal){
+  if(isLoaded('dance_pack'))return Promise.resolve(true);
+  dancePackLoad??=ensureKeys(['dance_pack'],{signal,silent:true,onProgress(){}})
+    .catch(()=>false)
+    .finally(()=>{if(!isLoaded('dance_pack'))dancePackLoad=null;});
+  return dancePackLoad;
+}
+// Fade a dance out instead of stopAllAction's hard cut; tickQueue's
+// playAnim then crossfades into the gait (pally2 review, PR #84).
+function stopDance(char){const a=char.actions[char.current];if(a)a.fadeOut(.18);char.current=null;}
 const DANCE_SLOTS=8;
 function dancePolar(a,r){return [50+r*Math.sin(a),50-r*Math.cos(a)];}
 function danceSector(a){
@@ -1627,7 +1641,6 @@ function danceSector(a){
 }
 function bayDanceAvailable(q) {return !!q&&G.state==='brQueue'&&q.elapsed<5;}
 const ALL_DANCE_IDS=[...BAY_DANCE_IDS,...DANCE_PACK_IDS];
-let dancePage=0;
 function showBayDance(){
   const q=brQueue;if(!bayDanceAvailable(q))return;
   // Tap again to page through all 16 dances (8 per wheel), then close.
@@ -1652,8 +1665,9 @@ function showBayDance(){
         const pack=DANCE_PACK_IDS.includes(id);
         const key=pack?'dance_pack':'bay_dance_'+id;
         let clip=A.danceClips.find(c=>c.name===id);
-        if(!clip&&await ensureKeys([key],{signal:q.controller.signal,silent:true,onProgress(){}}))clip=A.danceClips.find(c=>c.name===id)||A.gltf[key]?.animations.find(c=>c.name===id);
-        if(q!==brQueue||!bayDanceAvailable(q)||q.danceRequest!==request)return;
+        if(!clip&&await (pack?loadDancePack(q.controller.signal):ensureKeys([key],{signal:q.controller.signal,silent:true,onProgress(){}})))clip=A.danceClips.find(c=>c.name===id)||A.gltf[key]?.animations.find(c=>c.name===id);
+        if(q!==brQueue||q.danceRequest!==request)return;
+        if(!bayDanceAvailable(q)){ui.toast('DANCE WINDOW CLOSED.');return;}
         if(!clip){ui.toast('COULD NOT LOAD '+name.toUpperCase()+'. TRY AGAIN.');return;}
         playDance(q.avatar.char,clip);q.avatar.dancing=true;
       }catch(e){if(q===brQueue&&q.danceRequest===request&&!q.controller.signal.aborted)ui.toast('COULD NOT LOAD '+name.toUpperCase()+'. TRY AGAIN.');}
@@ -1661,10 +1675,10 @@ function showBayDance(){
     };
     danceChoices.append(b);
   }
-  danceWheel.hidden=false;danceButton.setAttribute('aria-expanded','true');
+  danceWheel.hidden=false;danceButton.style.zIndex='54';danceButton.setAttribute('aria-expanded','true');
 }
 danceButton.onclick=()=>{audioUnlock();showBayDance();};
-danceWheel.addEventListener('click',e=>{if(!e.target.closest('.brdancechoice'))closeBayDance();});
+danceWheel.addEventListener('click',e=>{if(e.target.closest('#brdance'))return;if(!e.target.closest('.brdancechoice'))closeBayDance();});
 const danceClose=document.getElementById('brdanceclose');
 danceClose.onclick=()=>{closeBayDance();if(!danceButton.hidden)danceButton.focus();};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!danceWheel.hidden){e.preventDefault();e.stopPropagation();closeBayDance();if(!danceButton.hidden)danceButton.focus();}});
@@ -1704,6 +1718,7 @@ async function enterBRQueue(mapKey=curMode().mapKey,keys=matchList(G.sel,mapKey)
     if(G.musicOn)musicStart();
     world.launchBay.step();world.launchBay.show({solo:BR_NO_BOTS});
     q.avatar=makeQueueAvatar(G.sel.op);G.state='brQueue';resetTouchModes();ui.hideLoading();ui.showHud(true);
+    loadDancePack(signal); // warm the pack before the 5s dance window
     showBRStage('PREPARING MAP', 'queue');
     const bay = world.launchBay;
     const bayKeys = ['arena_tex_concrete','arena_tex_bay-brick','arena_tex_bay-floor','arena_tex_bay-steel'];
@@ -1752,10 +1767,10 @@ function stepBRQueue(dt,rawDt,draw) {
   if(timing.cinematic)input.autoRun=false;
   if(IS_TOUCH)ui.touchModes(input.autoRun,false,false);
   if(timing.cinematic||acts){q.danceRequest=null;q.avatar.dancing=false;
-    if(acts&&q.avatar.char.current?.startsWith('dance:')){q.avatar.char.mixer.stopAllAction();q.avatar.char.current=null;}}
+    if(acts&&q.avatar.char.current?.startsWith('dance:'))stopDance(q.avatar.char);}
   if(timing.cinematic) {
     input.jumpPressed=false;
-    if(q.avatar.char.current?.startsWith('dance:')){q.avatar.char.mixer.stopAllAction();q.avatar.char.current=null;}
+    if(q.avatar.char.current?.startsWith('dance:'))stopDance(q.avatar.char);
     // Show just the shutter opening from inside. No avatar exit or fly-through.
     q.avatar.char.group.visible=false;
     bay.frameDoor(camera);
