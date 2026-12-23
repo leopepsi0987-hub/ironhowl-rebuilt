@@ -1479,18 +1479,20 @@ floor.castShadow = false;
     const cam = lobby.cam;
     if (cam) {
       const aspect = cam.aspect || 1;
-      const fov = aspect < 0.95 ? 68 : 48;
+      const OC = window.__LOBBY_CAM;
+      const fov = OC ? OC.fov : (aspect < 0.95 ? 68 : 48);
       if (fov !== state.fov) { state.fov = fov; cam.fov = fov; cam.updateProjectionMatrix(); }
-      const radius = LOBBY_CAM_RADIUS * (aspect < 1 ? 1 + (1 - aspect) * 0.9 : 1);
+      const radius = (OC ? OC.radius : LOBBY_CAM_RADIUS) * (OC ? 1 : (aspect < 1 ? 1 + (1 - aspect) * 0.9 : 1));
       const yaw = Math.sin(t * 0.12) * 0.06; // slow drift, the standalone's idle sway
-      const pitch = 0.07;
+      const pitch = OC ? OC.pitch : 0.07;
       const cp = Math.cos(pitch);
+      const tgt = OC ? new THREE.Vector3(0, OC.ty, OC.tz) : camTarget;
       cam.position.set(
-        camTarget.x + Math.sin(yaw) * cp * radius,
-        camTarget.y + Math.sin(pitch) * radius,
-        camTarget.z + Math.cos(yaw) * cp * radius
+        tgt.x + Math.sin(yaw) * cp * radius,
+        tgt.y + Math.sin(pitch) * radius,
+        tgt.z + Math.cos(yaw) * cp * radius
       );
-      cam.lookAt(camTarget);
+      cam.lookAt(tgt);
       cam.updateMatrixWorld();
       placeLabels(lobby, cam);
     }
@@ -1548,4 +1550,50 @@ floor.castShadow = false;
     petPad: { x: PetX, y: 0.09, z: PetZ },
     turntable: { x: TX, y: 0.415, z: TZ },
   };
+}
+
+
+// ---- camera debug overlay: open the page with ?cam=1 ----
+if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('cam')) {
+  const cfg = { radius: 13.2, fov: 48, pitch: 0.07, ty: 1.35, tz: 4.4 };
+  window.__LOBBY_CAM = cfg;
+  const mk = () => {
+    const box = document.createElement('div');
+    box.style.cssText = 'position:fixed;left:10px;top:120px;z-index:99999;background:rgba(0,0,0,.85);color:#eee;font:12px/1.4 monospace;padding:10px;border-radius:8px;width:240px';
+    box.innerHTML = '<div style="font-weight:700;margin-bottom:6px">CAM DEBUG - wheel zooms radius</div>';
+    const defs = [['radius', 4, 60, 0.05], ['fov', 20, 80, 1], ['pitch', -0.4, 0.5, 0.005], ['ty', 0, 4, 0.05], ['tz', 0, 14, 0.1]];
+    const outs = {};
+    let sync = () => {};
+    for (const [k, mn, mx, st] of defs) {
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;align-items:center;gap:6px;margin:3px 0';
+      const nm = document.createElement('span'); nm.textContent = k; nm.style.cssText = 'width:48px';
+      const sl = document.createElement('input'); sl.type = 'range'; sl.min = mn; sl.max = mx; sl.step = st; sl.value = cfg[k]; sl.style.cssText = 'flex:1';
+      const vl = document.createElement('span'); vl.style.cssText = 'width:44px;text-align:right';
+      vl.textContent = k === 'pitch' ? cfg[k].toFixed(3) : (+cfg[k]).toFixed(2);
+      sl.oninput = () => { cfg[k] = +sl.value; vl.textContent = k === 'pitch' ? cfg[k].toFixed(3) : (+cfg[k]).toFixed(2); sync(); };
+      row.append(nm, sl, vl); box.append(row);
+      outs[k] = sl;
+    }
+    const ta = document.createElement('textarea');
+    ta.readOnly = true;
+    ta.style.cssText = 'width:100%;height:44px;margin-top:6px;font:11px monospace;background:#111;color:#7f7;border:1px solid #444';
+    const btn = document.createElement('button');
+    btn.textContent = 'COPY NUMBERS';
+    btn.style.cssText = 'width:100%;margin-top:6px;padding:6px;font:700 12px monospace;background:#e2851f;color:#111;border:0;border-radius:5px';
+    sync = () => {
+      ta.value = 'radius=' + cfg.radius.toFixed(2) + ' fov=' + Math.round(cfg.fov) + ' pitch=' + cfg.pitch.toFixed(3) + ' ty=' + cfg.ty.toFixed(2) + ' tz=' + cfg.tz.toFixed(2);
+    };
+    btn.onclick = () => { ta.select(); try { navigator.clipboard.writeText(ta.value); } catch (e) {} btn.textContent = 'COPIED'; setTimeout(() => { btn.textContent = 'COPY NUMBERS'; }, 900); };
+    box.append(ta, btn);
+    document.body.append(box);
+    document.addEventListener('wheel', () => {}, { passive: true });
+    window.addEventListener('wheel', (e) => {
+      cfg.radius = clamp(cfg.radius + (e.deltaY > 0 ? 0.25 : -0.25), 4, 60);
+      outs.radius.value = cfg.radius;
+      sync();
+    }, { passive: true });
+    sync();
+  };
+  if (document.body) mk(); else document.addEventListener('DOMContentLoaded', mk);
 }
