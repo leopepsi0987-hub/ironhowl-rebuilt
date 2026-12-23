@@ -1200,12 +1200,12 @@ function streetSignCanvas(text, bg, fg) {
   return c;
 }
 const STREET_SIGNS = [
-  ['BAHNHOF', '#1d2a44', '#eef2f6', -5.4, 4.6, -13.5, 4.6],
-  ['AUSGANG', '#1d3a2a', '#eef6ee', 2.4, 5.3, -14.8, 3.6],
-  ['KAUFHAUT', '#7a1d1d', '#fff3e6', 6.6, 3.9, -12.6, 3.8],
-  ['APOTHEKE', '#1a4a3a', '#e8ffe8', -7.8, 3.2, -12.2, 3.4],
-  ['STRASSE 12', '#222222', '#f5f0e0', 0.6, 2.6, -11.4, 3.0],
-  ['CAFE', '#3a2a1a', '#ffe9c8', 8.8, 2.6, -11.0, 2.3],
+  ['BAHNHOF', '#1d2a44', '#eef3f6', -2.0, 5.0, -13.5, 3.8],
+  ['AUSGANG', '#1d3a2a', '#eef6ee', 2.2, 5.0, -14.8, 2.9],
+  ['APOTHEKE', '#1a4a3a', '#e8ffe8', -2.4, 3.9, -12.2, 3.0],
+  ['KAUFHAUS', '#7a1d1d', '#fff3e6', 1.6, 3.9, -12.6, 3.2],
+  ['STRASSE 12', '#222222', '#f5f0e0', -1.2, 2.9, -11.4, 2.6],
+  ['CAFE', '#3a2a1a', '#ffe9c8', 1.9, 2.9, -11.0, 1.7],
 ];
 for (const [txt, bgc, fg, sx, sy, sz, sw] of STREET_SIGNS) addDecal(streetSignCanvas(txt, bgc, fg), sw, sw * 0.25, sx, sy, sz);
 // ---------- lights: hard daylight key through the opening + warm practicals ----------
