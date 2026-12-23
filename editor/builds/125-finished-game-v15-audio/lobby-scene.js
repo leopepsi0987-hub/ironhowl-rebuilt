@@ -1022,7 +1022,7 @@ podiumTop.rotation.x = -Math.PI / 2; podiumTop.position.set(PX, 0.273, PZ); scen
 glowPlane(6.8, PX, PZ, 0x2f9be0, 0.22);
 
 // ---------- pet pad (beside podium) ----------
-const PetX = 2.28, PetZ = 4.7;
+const PetX = 1.2, PetZ = 7.1; // pet pad beside the operative on the wolf emblem
 lathe([[0, 0], [0.64, 0], [0.64, 0.045], [0.55, 0.08], [0, 0.08]], 32, PetX, 0, PetZ, M_STEEL_D);
 torus(0.585, 0.024, 5, 36, PetX, 0.075, PetZ, M_CYAN);
 const pawTop = new THREE.Mesh(new THREE.CircleGeometry(0.5, 32), new THREE.MeshStandardMaterial({

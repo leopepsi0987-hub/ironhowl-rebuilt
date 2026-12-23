@@ -1541,7 +1541,7 @@ function menuScene() {
         // armory wall rack slots: rack matrix (4.65, 2.44, 0.22) ry -0.42, slots local (0, +0.68/0/-0.68, 0.24)
         const rackSlots = [[4.552, 3.12, 0.439], [4.552, 2.44, 0.439], [4.552, 1.76, 0.439]];
         pivot.position.set(rackSlots[i][0], rackSlots[i][1], rackSlots[i][2]);
-        pivot.rotation.set(0, 1.1508, 0);
+        pivot.rotation.set(0, i === 1 ? 2.7216 : 1.1508, 0); // M4A1 model points along Z, turn it to lie along the rack like the AK
         pivot.scale.setScalar(1); // AWM is a full rifle, same length class as the AK/M4
         show.add(pivot);
         prepareApprovedSkin(skin).then((ok) => { if (ok) applyApprovedSkin(m, skin, id, lobby.cam); }).catch(() => {});
