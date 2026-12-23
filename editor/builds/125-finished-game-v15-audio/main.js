@@ -1542,6 +1542,7 @@ function menuScene() {
         const rackSlots = [[4.552, 3.12, 0.439], [4.552, 2.44, 0.439], [4.552, 1.76, 0.439]];
         pivot.position.set(rackSlots[i][0], rackSlots[i][1], rackSlots[i][2]);
         pivot.rotation.set(0, 1.1508, 0);
+        pivot.scale.setScalar(i === 2 ? 0.5 : 1); // deagle is a pistol: half length so it reads right
         show.add(pivot);
         prepareApprovedSkin(skin).then((ok) => { if (ok) applyApprovedSkin(m, skin, id, lobby.cam); }).catch(() => {});
       });
