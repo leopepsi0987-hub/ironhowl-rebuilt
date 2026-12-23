@@ -1165,8 +1165,8 @@ function applyVistaPhoto(hdr) {
   const crop = hdr.clone();
   crop.mapping = THREE.UVMapping;
   crop.wrapS = crop.wrapT = THREE.ClampToEdgeWrapping;
-  crop.repeat.set(0.36, -0.189);
-  crop.offset.set(0.2, 0.55);
+  crop.repeat.set(0.36, 0.189);
+  crop.offset.set(0.2, 0.361);
   crop.needsUpdate = true;
   vistaMat.map = crop;
   vistaMat.color.setRGB(1.08, 1.08, 1.08);
