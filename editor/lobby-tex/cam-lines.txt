@@ -1,0 +1,64 @@
+== lobby-scene.js camera ==
+11:// What stayed behind is only the page shell: its own renderer, camera controls
+14:// camera and the render.
+1226:sunL.shadow.camera.left = -18; sunL.shadow.camera.right = 18; sunL.shadow.camera.top = 18; sunL.shadow.camera.bottom = -18;
+1227:sunL.shadow.camera.near = 1; sunL.shadow.camera.far = 70;
+1228:sunL.shadow.bias = -0.0006; sunL.shadow.normalBias = 0.02; sunL.shadow.radius = 3;
+1408:  // ---------- camera rig: the standalone framing ----------
+1409:  // fov 48 (68 on portrait), eye level 1.92 m, aimed slightly past the podium so
+1415:  const LOBBY_CAM_RADIUS = 9.8;
+1416:  const state = { t: 0, fov: 0 };
+1442:  // One menu frame: scene life, characters, petals on anchors, camera, render.
+1453:      lobby.char.group.rotation.y = 0; // model faces +Z, toward the camera
+1481:      const fov = aspect < 0.95 ? 68 : 48;
+1482:      if (fov !== state.fov) { state.fov = fov; cam.fov = fov; cam.updateProjectionMatrix(); }
+1483:      const radius = LOBBY_CAM_RADIUS * (aspect < 1 ? 1 + (1 - aspect) * 0.9 : 1);
+1487:      cam.position.set(
+1488:        camTarget.x + Math.sin(yaw) * cp * radius,
+1489:        camTarget.y + Math.sin(pitch) * radius,
+1490:        camTarget.z + Math.cos(yaw) * cp * radius
+1492:      cam.lookAt(camTarget);
+== main.js lobby cam ==
+  }
+}
+
+// ---------- lobby scene (original-style dark studio + character + pet) ----------
+const lobby = { scene: null, cam: null, char: null, pet: null, petBaseY: 0, guests:[], project:new THREE.Vector3(), stage: null };
+// menu scene = the Frostline Bay hangar from editor/lobby-pally.html, built by
+// lobby-scene.js. If that stage ever fails to build, the old backdrop takes over.
+function buildLobbyScene() {
+  const s = new THREE.Scene();
+  lobby.scene = s;
+  lobby.cam = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.08, 340);
+  try {
+    lobby.stage = createLobbyStage(s, { renderer });
+    // the stage's contact shade doubles as the party guests' shadow source
+    lobby.partyShadow = lobby.stage.shadow;
+  } catch (err) {
+    console.warn('[lobby] hangar stage failed to build, using the old menu backdrop', err);
+    lobby.stage = null;
+    buildLobbyBackdrop(s);
+  }
+}
+
+// the pre-hangar menu backdrop (jungle photo, falling leaves, studio lights)
+function buildLobbyBackdrop(s) {
+  s.background = new THREE.Color(0x0d1a10);
+  // his picked background: jungle clearing (static) + falling-leaf sprites
+  new THREE.TextureLoader().load('art/lobby-bg.webp', (tex) => {
+    tex.colorSpace = THREE.SRGBColorSpace;
+    lobby.bgTex = tex;
+    s.background = tex;
+    fitLobbyBg();
+  });
+  lobby.leaves = buildLeaves(s);
+  s.fog = null;
+  // soft shadow blob under the character so he grounds on the image's grass
+  const shC = document.createElement('canvas'); shC.width = shC.height = 128;
+  const shG = shC.getContext('2d');
+  const rad = shG.createRadialGradient(64, 64, 4, 64, 64, 62);
+  rad.addColorStop(0, 'rgba(5,15,5,0.42)');
+  rad.addColorStop(0.7, 'rgba(5,15,5,0.18)');
+  rad.addColorStop(1, 'rgba(5,15,5,0)');
+== main.js frame call ==
+1547:  if (lobby.stage) { lobby.stage.frame(dt, { lobby, G, renderer }); return; }
