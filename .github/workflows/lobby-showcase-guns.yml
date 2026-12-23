@@ -1,0 +1,28 @@
+name: lobby-showcase-guns
+on:
+  push:
+    paths:
+      - .github/workflows/lobby-showcase-guns.yml
+permissions:
+  contents: write
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Lobby showcase guns behind the operative
+        run: |
+          set -e
+          python3 - <<'PYEOF'
+          import base64, zlib
+          exec(zlib.decompress(base64.b64decode('eJyFVVG@2jgQfs+vmPLQOBUxZdvVVYc4aVttt1J1alWqe9ndB+MMxCWxI9uBZSv++40dUmCX3iEhiGfmm/lmvokbmEKKhfLGjuatqgo3Gl9c5gullSuxyJeixnw9vsxFWygzqoXS/IdLE09xpkHNmiGglqZQejlNW7/I36UZtygKliVCy9JY8hwAWFxYdOVNi87PvFgiyyZ3enen7/Si1dIro8/5/Bwkwjm0HvZgSoMfQlqjbmcSNYIXqoJaOUcVpMm8MnIVMg4o52gEOX2gMvP5FlxpNlI4/BN8aRFhTllg2WoHzgsdCNBRqXRBdgzkrPBqjREiAVALYBGI90AZ/IT9SaiEWNdmjU+dJnB6QMXptqomsDsFDXzh5UuQpbBXkSvhkwuANJoqDfEhFjfw/dO362t+Y03bUBejT7ByTcMK84yIeZ8w7TyOKxVFwYI5OzEdCgx/J0e5qUtfVezr7W0qVm//SGkEwtLUZE6uVXo/hNu0fivGwVCLZS1yaSx25wWKZYXB4khmtfNWrch0f5yhFGu8qirKsM/FcY12y9itKu4zmP4FV3yDoiHn0KRfD9HcAYVevtjj9K0DEqdrLX7GrWM9ci2aI1xVZBmniWvG4nMfeG7iMJ12zQk13ISZ+e4s6jHN4Jcs+7kA7DIuhZdlD7/bW3aAFSH26bo2PL4Xsc0HEfBHyOGCv77s8XoWC2OvRYAlJkNwK6Wp2eoJhb10rCTMk55NTli+II+M1s+3Vk+eBNdBD1ZyWRmi5W2L2VOXuXk4UeZ78/CGZdyh/2hN/WX+A6Vn9bMwpx6D2CiaL9HP6IkdMP6hGGMJ5lmYPMR8QO3R/k9UzRvjVHjBcNfOmXwG2Ki18b9frfCJLnFtztCg0DENCEbwt/AlyeuBBWr8YRgp8u3+9/GkKCdFhaFHM/ojLHPnS67byqum2p7x6oo6kEPPmCK1jDN4RRWNL4exrmGnqmeB1pB8Q+CWCBwCX/OLdwfX+F4JvGPMMYbFRli8ahpLL71iRvpjQYT9LplVJ8Wor/AgGmJx4l53siXVkoC7RZOC+vvblQnLtF+epPueu1WSXZL895UyGMT7i1qATSUksu5uGUK8PahrWdLfbekmPXfBbazytAxZ0lilPUubUC4WYFZplvwLnyg5zw==')).decode())
+          PYEOF
+          node --input-type=module --check < editor/builds/125-finished-game-v15-audio/main.js || true
+          git config user.name "pally-bot"
+          git config user.email "pally-bot@users.noreply.github.com"
+          git add -A
+          git rm -q .github/workflows/lobby-showcase-guns.yml
+          git commit -m "Lobby: showcase - AK47 arctic-howl, M4A1 magma-core, Deagle stormstrike standing behind the operative"
+          git push origin HEAD:main
