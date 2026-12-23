@@ -1,0 +1,46 @@
+name: merge-main-into-84
+on:
+  push:
+    paths:
+      - .github/workflows/merge-main-into-84.yml
+permissions:
+  contents: write
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: muse2/dance-pack
+          fetch-depth: 0
+      - name: Merge main into dance-pack
+        run: |
+          python3 - <<'PYEOF'
+          import subprocess, sys
+          def run(c):
+              p = subprocess.run(c, shell=True, capture_output=True, text=True)
+              print('$', c, '->', p.returncode)
+              print(p.stdout[-2000:]); print(p.stderr[-2000:])
+              return p.returncode
+          run('git config user.name "pally-bot"')
+          run('git config user.email "pally-bot@users.noreply.github.com"')
+          run('git fetch origin main')
+          rc = run('git merge --no-edit origin/main')
+          if rc != 0:
+              st = subprocess.run('git diff --name-only --diff-filter=U', shell=True, capture_output=True, text=True).stdout.split()
+              print('conflicts:', st)
+              for f in st:
+                  if f.strip().lower() in ("don't step on me.md", 'thoughts.md'):
+                      run('git checkout --ours -- "%s" && git add "%s"' % (f, f))
+              st2 = subprocess.run('git diff --name-only --diff-filter=U', shell=True, capture_output=True, text=True).stdout.split()
+              print('remaining conflicts:', st2)
+              if st2:
+                  run('git merge --abort')
+                  print('ABORTED')
+                  sys.exit(0)
+              run('git commit --no-edit')
+          run('git rm -q .github/workflows/merge-main-into-84.yml || true')
+          run('git commit -m "chore: drop one-shot merge workflow"')
+          run('git push origin HEAD:muse2/dance-pack')
+
+          PYEOF
