@@ -1,0 +1,74 @@
+name: lobby-ktx2
+on:
+  push:
+    paths:
+      - .github/workflows/lobby-ktx2.yml
+permissions:
+  contents: write
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: pally/ktx2
+      - name: Convert lobby textures to KTX2
+        run: |
+          set -e
+          curl -sL -o /tmp/ktx.tar.bz2 https://github.com/KhronosGroup/KTX-Software/releases/download/v4.4.2/KTX-Software-4.4.2-Linux-x86_64.tar.bz2
+          tar -xjf /tmp/ktx.tar.bz2 -C /tmp
+          export PATH="/tmp/KTX-Software-4.4.2-Linux-x86_64/bin:$PATH"
+          toktx --version || true
+          pip install --quiet pillow
+          python3 - <<'PY'
+          import os, subprocess, glob
+          from PIL import Image
+          rows = []
+          for jpg in sorted(glob.glob('editor/lobby-tex/*.jpg')):
+              base = jpg[:-4]
+              ktx = base + '.ktx2'
+              name = os.path.basename(base)
+              nor = name.endswith('_nor')
+              rough = name.endswith('_rough')
+              cmd = ['toktx', '--t2', '--genmipmap']
+              if nor:
+                  cmd += ['--encode', 'uastc', '--uastc_quality', '2', '--zcmp', '9', '--normal_mode', '--assign_oetf', 'linear']
+              else:
+                  cmd += ['--encode', 'etc1s', '--clevel', '4', '--qlevel', '128', '--assign_oetf', 'linear' if rough else 'srgb']
+              cmd += [ktx, jpg]
+              r = subprocess.run(cmd, capture_output=True, text=True)
+              if r.returncode != 0:
+                  print('FAIL', name, r.stderr[-500:]); raise SystemExit(1)
+              w, h = Image.open(jpg).size
+              js = os.path.getsize(jpg); ks = os.path.getsize(ktx)
+              rows.append((name, w, h, js, ks))
+          print('%-16s %5s %5s %10s %10s %8s' % ('name','w','h','jpg','ktx2','ratio'))
+          tj = tk = 0
+          for n,w,h,js,ks in rows:
+              tj += js; tk += ks
+              print('%-16s %5d %5d %10d %10d %7.2fx' % (n,w,h,js,ks,js/max(ks,1)))
+          print('TOTAL jpg %d  ktx2 %d  (%.1f%% of jpg)' % (tj, tk, 100.0*tk/tj))
+          # VRAM estimates: RGBA8+mips uncompressed vs BC7 (8bpp)+mips
+          vraw = sum(w*h*4*1.333 for _,w,h,_,_ in rows) / 1048576.0
+          vbc7 = sum(w*h*8/8*1.333 for _,w,h,_,_ in rows) / 1048576.0
+          print('VRAM raw RGBA8+mips: %.1f MB' % vraw)
+          print('VRAM compressed BC7/ETC2-class +mips: %.1f MB' % vbc7)
+          with open('editor/lobby-tex/SIZES.md','w') as f:
+              f.write('# Lobby texture sizes: JPG vs KTX2\n\n')
+              f.write('| map | px | jpg | ktx2 | jpg/ktx2 |\n|---|---|---|---|---|\n')
+              for n,w,h,js,ks in rows:
+                  f.write('| %s | %dx%d | %d | %d | %.2fx |\n' % (n,w,h,js,ks,js/max(ks,1)))
+              f.write('\nTotal jpg: %d bytes, ktx2: %d bytes (%.1f%% of jpg)\n' % (tj, tk, 100.0*tk/tj))
+              f.write('\nVRAM, uncompressed RGBA8 + mips: %.1f MB\n' % vraw)
+              f.write('VRAM, GPU-compressed (KTX2 transcode to BC7/ASTC/ETC2) + mips: %.1f MB\n' % vbc7)
+          PY
+          ls -la editor/lobby-tex | head -40
+      - name: Commit
+        run: |
+          set -e
+          git config user.name "pally-bot"
+          git config user.email "pally-bot@users.noreply.github.com"
+          git add -A
+          git rm -q .github/workflows/lobby-ktx2.yml
+          git commit -m "Lobby textures: KTX2 (Basis) versions of the 15 photo maps + SIZES.md report"
+          git push origin HEAD:pally/ktx2
