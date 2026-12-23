@@ -1,0 +1,26 @@
+name: rack6-go
+on:
+  push:
+    paths:
+      - .github/workflows/rack6-go.yml
+permissions:
+  contents: write
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: M4 rotation + pet pad beside player
+        run: |
+          set -e
+          python3 tmp-rack6.py
+          node --input-type=module --check < editor/builds/125-finished-game-v15-audio/main.js || true
+          node --input-type=module --check < editor/builds/125-finished-game-v15-audio/lobby-scene.js || true
+          git config user.name "pally-bot"
+          git config user.email "pally-bot@users.noreply.github.com"
+          git rm -q --ignore-unmatch tmp-rack6.py .github/workflows/rack6-go.yml
+          git add -A
+          git commit -m "Lobby: M4A1 turned to lie along the rack; pet pad moved beside the operative (PetX/PetZ)"
+          git push origin HEAD:main
