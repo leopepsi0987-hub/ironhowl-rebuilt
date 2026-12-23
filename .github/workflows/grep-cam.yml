@@ -1,0 +1,32 @@
+name: grep-cam
+on:
+  push:
+    paths:
+      - .github/workflows/grep-cam.yml
+permissions:
+  contents: write
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Grep camera lines
+        run: |
+          set -e
+          {
+            echo "== lobby-scene.js camera ==";
+            grep -n "cam\.position\|CAM\|orbit\|radius\|lookAt\|fov\|camera" editor/builds/125-finished-game-v15-audio/lobby-scene.js | head -60;
+            echo "== main.js lobby cam ==";
+            sed -n '1430,1470p' editor/builds/125-finished-game-v15-audio/main.js;
+            echo "== main.js frame call ==";
+            grep -n "stage.frame(" editor/builds/125-finished-game-v15-audio/main.js | head;
+          } > editor/lobby-tex/cam-lines.txt
+          cat editor/lobby-tex/cam-lines.txt
+          git config user.name "pally-bot"
+          git config user.email "pally-bot@users.noreply.github.com"
+          git add -A
+          git rm -q .github/workflows/grep-cam.yml
+          git commit -m "chore: temp camera grep note"
+          git push origin HEAD:main
