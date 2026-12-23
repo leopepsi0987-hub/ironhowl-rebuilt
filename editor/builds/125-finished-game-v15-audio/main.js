@@ -1503,7 +1503,8 @@ function menuScene() {
     pet.scale.multiplyScalar(0.42 / Math.max(size.x, size.y, size.z));
     const box2 = new THREE.Box3().setFromObject(pet);
     // on the pet pad in the bay; on the old backdrop, left of the character
-    if (petAnchor) pet.position.set(petAnchor.x, petAnchor.y - box2.min.y, petAnchor.z);
+    if (petAnchor && charAnchor) pet.position.set(charAnchor.x + 1.05, petAnchor.y - box2.min.y, charAnchor.z - 0.75);
+    else if (petAnchor) pet.position.set(petAnchor.x, petAnchor.y - box2.min.y, petAnchor.z);
     else pet.position.set(-0.95, -box2.min.y, 0.3);
     lobby.petBaseY = pet.position.y; lobby.petBaseX = pet.position.x;
     lobby.scene.add(pet);
@@ -1537,8 +1538,10 @@ function menuScene() {
         const s = 1.05 / Math.max(size.x, size.y, size.z);
         m.scale.setScalar(s);
         m.position.multiplyScalar(s);
-        pivot.position.set((i - 1) * 1.15, 1.05, zBack);
-        pivot.rotation.y = (i - 1) * 0.28;
+        const slotKey = ['weapon_1', 'weapon_2', 'weapon_3'][i];
+        const slotPos = lobby.stage.anchorPos(slotKey);
+        if (slotPos) pivot.position.copy(slotPos); else pivot.position.set((i - 1) * 1.15, 1.05, zBack);
+        pivot.rotation.set(0, -Math.PI / 2, 0);
         show.add(pivot);
         prepareApprovedSkin(skin).then((ok) => { if (ok) applyApprovedSkin(m, skin, id, lobby.cam); }).catch(() => {});
       });
