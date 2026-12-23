@@ -1,4 +1,5 @@
 import { APPROVED_SKINS } from './approved-weapon-skins.js';
+import { CAR_SKINS_BY_CAR, selectedCarSkin, setCarSkin } from './car-skins.js';
 import { hudArt, gunArt, hudIcon, nadeIconName, swapHudState } from './hud-art.js';
 // HUD + lobby.
 import { OPERATIVES, resolveOperative, WEAPONS, PETS, MODES, PACKS, DAMAGE, SQUAD_ECON } from './config.js';
@@ -531,7 +532,15 @@ export const ui = {
       } else if (sec === 'CARS') {
         const cars = CATALOG.car.filter(c => owns('car', c.id));
         if (!cars.length) { box.insertAdjacentHTML('beforeend', '<p style="color:#9ca3af;font-size:13px">No cars yet — get one in the SHOP.</p>'); }
-        cardGrid(box, cars.map(c => ({ img: c.img, title: c.name, sub: c.sub, tag: 'OWNED' })));
+        cardGrid(box, cars.map(c => { const skin=(CAR_SKINS_BY_CAR[c.id]||[]).find(k=>k.id===selectedCarSkin(c.id));
+          return { img: c.img, title: c.name, sub: skin?skin.name+' · '+skin.finish:c.sub, tag: 'TAP FOR SKINS',
+            onPick: () => sheet(c.name+' — SKINS', (panel) => {
+              const cur=selectedCarSkin(c.id);
+              cardGrid(panel, [{ title:'STOCK', sub:'Factory paint', sel:!cur, tag:!cur?'EQUIPPED':'',
+                  onPick:()=>{ setCarSkin(c.id,null); this.openPanel('backpack', sel, actions, 'CARS'); } },
+                ...(CAR_SKINS_BY_CAR[c.id]||[]).map(k=>({ title:k.name, sub:k.finish, sel:cur===k.id, tag:cur===k.id?'EQUIPPED':'',
+                  onPick:()=>{ setCarSkin(c.id,k.id); ui.toast(k.name+' EQUIPPED ON '+c.name); this.openPanel('backpack', sel, actions, 'CARS'); } }))]);
+            }) }; }));
       } else if (sec === 'SKINS') {
         cardGrid(box,CATALOG.skin.map(s=>({img:s.img,title:s.name,sub:s.sub,
           tag:sel.skinByWeapon?.[s.wep]===s.id?'EQUIPPED':'TRY IN ARMOURY',
