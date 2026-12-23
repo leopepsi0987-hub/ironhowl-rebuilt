@@ -1409,11 +1409,11 @@ floor.castShadow = false;
   // ---------- camera rig: the standalone framing ----------
   // fov 48 (68 on portrait), eye level 1.92 m, aimed slightly past the podium so
   // the hangar opening sits behind the character.
-  const camTarget = new THREE.Vector3(0, 1.45, CHAR_Z);
+  const camTarget = new THREE.Vector3(0, 1.35, 4.4);
   // 12.1 is the standalone preview's distance; a menu also has an operative
   // standing on the podium, so the same rig sits a little closer and keeps the
   // turntable, rack and opening in frame. Portrait still pulls back for width.
-  const LOBBY_CAM_RADIUS = 15.0; // Fares 19:58: closer to the character (after the 21.12 far try)
+  const LOBBY_CAM_RADIUS = 13.2; // max that keeps the camera inside the hangar floor; farther shows the floor void
   const state = { t: 0, fov: 0 };
   const proj = new THREE.Vector3();
 
