@@ -1,0 +1,29 @@
+name: lobby-rack-sed
+on:
+  push:
+    paths:
+      - .github/workflows/lobby-rack-sed.yml
+permissions:
+  contents: write
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Preload rack guns in lobbyList (sed) and clean up
+        run: |
+          set -e
+          f=editor/builds/125-finished-game-v15-audio/assets.js
+          cp "$f" /tmp/before.js
+          sed -i "s/'snf_click'\]/'snf_click','ak47','m4a1','deagle']/" "$f"
+          if cmp -s "$f" /tmp/before.js; then echo "NO CHANGE"; exit 1; fi
+          grep -o "lobbyList" -m1 "$f" >/dev/null
+          grep -n "snf_click','ak47'" "$f"
+          git config user.name "pally-bot"
+          git config user.email "pally-bot@users.noreply.github.com"
+          git rm -q --ignore-unmatch tmp-showcase-preload.py tmp-showcase-preload2.py tmp-showcase-fix.py .github/workflows/lobby-showcase-preload2.yml .github/workflows/lobby-rack-sed.yml
+          git add -A
+          git commit -m "Lobby: preload the three showcase guns with the lobby (ak47, m4a1, deagle) in lobbyList"
+          git push origin HEAD:main
