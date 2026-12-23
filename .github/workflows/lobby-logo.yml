@@ -1,0 +1,57 @@
+name: lobby-logo
+on:
+  push:
+    paths:
+      - .github/workflows/lobby-logo.yml
+permissions:
+  contents: write
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: pally/lobby-real
+      - name: Drop the logo in
+        run: |
+          set -e
+          mkdir -p editor/branding
+          gh release download logo-temp --repo "$GITHUB_REPOSITORY" --pattern logo-v1.png --dir editor/branding
+          mv editor/branding/logo-v1.png editor/branding/logo.png
+          ls -la editor/branding
+          python3 - <<'PY'
+          INS = """// ---------- game logo sign on the back wall (editor/branding/logo.png) ----------
+          const logoTex = new THREE.TextureLoader().setCrossOrigin('anonymous').load('./branding/logo.png');
+          logoTex.colorSpace = THREE.SRGBColorSpace;
+          logoTex.anisotropy = 4;
+          const logoSign = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), new THREE.MeshBasicMaterial({ map: logoTex, transparent: true, toneMapped: false, depthWrite: false }));
+          logoSign.position.set(-8.33, 4.55, -8.94);
+          logoSign.renderOrder = 3;
+          scene.add(logoSign);
+          """
+          for p in ['editor/lobby-pally.html', 'editor/builds/125-finished-game-v15-audio/lobby-scene.js']:
+              lines = open(p, encoding='utf-8').read().split('\n')
+              out = []
+              dropped = 0
+              for ln in lines:
+                  st = ln.strip()
+                  if st.startswith('emblemPart(['):
+                      dropped += 1; continue
+                  if 'addDecal(textCanvas(' in ln and '-8.33' in ln:
+                      dropped += 1; continue
+                  out.append(ln)
+                  if 'back wall identity decals' in ln:
+                      out.extend(INS.split('\n'))
+              open(p, 'w', encoding='utf-8').write('\n'.join(out))
+              if dropped < 3:
+                  print(p, 'dropped', dropped)
+              print(p, 'dropped', dropped)
+          PY
+          git config user.name "pally-bot"
+          git config user.email "pally-bot@users.noreply.github.com"
+          git add -A
+          git rm -q .github/workflows/lobby-logo.yml
+          git commit -m "Lobby: real IRONHOWL game logo on the back wall (editor/branding/logo.png), 3D placeholder crest retired"
+          git push origin HEAD:pally/lobby-real
