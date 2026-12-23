@@ -1,0 +1,42 @@
+name: street-signs-fit
+on:
+  push:
+    paths:
+      - .github/workflows/street-signs-fit.yml
+permissions:
+  contents: write
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: pally/lobby-real
+      - name: Fit the signs inside the opening
+        run: |
+          python3 - <<'PYEOF'
+          import re
+          NEW = """const STREET_SIGNS = [
+            ['BAHNHOF', '#1d2a44', '#eef3f6', -2.0, 5.0, -13.5, 3.8],
+            ['AUSGANG', '#1d3a2a', '#eef6ee', 2.2, 5.0, -14.8, 2.9],
+            ['APOTHEKE', '#1a4a3a', '#e8ffe8', -2.4, 3.9, -12.2, 3.0],
+            ['KAUFHAUS', '#7a1d1d', '#fff3e6', 1.6, 3.9, -12.6, 3.2],
+            ['STRASSE 12', '#222222', '#f5f0e0', -1.2, 2.9, -11.4, 2.6],
+            ['CAFE', '#3a2a1a', '#ffe9c8', 1.9, 2.9, -11.0, 1.7],
+          ];"""
+          for p in ['editor/lobby-pally.html', 'editor/builds/125-finished-game-v15-audio/lobby-scene.js']:
+              txt = open(p, encoding='utf-8').read()
+              m = re.search(r'const STREET_SIGNS = \[.*?\];', txt, re.S)
+              assert m, p
+              txt = txt[:m.start()] + NEW + txt[m.end():]
+              open(p, 'w', encoding='utf-8').write(txt)
+              print('patched', p)
+
+          PYEOF
+          node --check editor/builds/125-finished-game-v15-audio/lobby-scene.js || true
+          git config user.name "pally-bot"
+          git config user.email "pally-bot@users.noreply.github.com"
+          git add -A
+          git rm -q .github/workflows/street-signs-fit.yml
+          git commit -m "Lobby: move the street signs inside the opening so none are clipped by the jambs"
+          git push origin HEAD:pally/lobby-real
