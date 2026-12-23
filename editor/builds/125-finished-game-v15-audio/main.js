@@ -1520,7 +1520,7 @@ function menuScene() {
     const haveAll = gunPick.every(([id]) => A.weapons && A.weapons[id]);
     if (!haveAll) {
       ensureKeys(gunPick.map(([id]) => id)).then(() => {
-        if (lobby.showcase === show && G.state === 'menu') menuScene();
+        if (lobby.showcase === show) menuScene();
       }).catch(() => {});
     } else {
       const zBack = charAnchor.z - 2.05;
