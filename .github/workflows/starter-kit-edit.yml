@@ -1,0 +1,30 @@
+name: starter-kit-edit
+on:
+  push:
+    paths:
+      - '.github/workflows/starter-kit-edit.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: pally2/starter-kit
+      - name: Apply starter-kit patch
+        run: |
+          echo 'aW1wb3J0IHBhdGhsaWIsIHN5cwoKUk9PVCA9IHBhdGhsaWIuUGF0aChzeXMuYXJndlsxXSBpZiBsZW4oc3lzLmFyZ3YpID4gMSBlbHNlICcuJykKClVJID0gUk9PVCAvICdlZGl0b3IvYnVpbGRzLzEyNS1maW5pc2hlZC1nYW1lLXYxNS1hdWRpby91aS5qcycKT0xEID0gIiIiZXhwb3J0IGNvbnN0IHdhbGxldCA9IGxvYWRXYWxsZXQoKTsKZnVuY3Rpb24gbG9hZFdhbGxldCgpIHsKICBsZXQgdyA9IG51bGw7CiAgdHJ5IHsKICAgIHcgPSBKU09OLnBhcnNlKGxvY2FsU3RvcmFnZS5nZXRJdGVtKCdpaF93YWxsZXQnKSB8fCAnbnVsbCcpOwogIH0gY2F0Y2ggKGUpIHt9CiAgaWYgKCF3IHx8IHR5cGVvZiB3LmNvaW5zICE9PSAnbnVtYmVyJykgdyA9IHsgY29pbnM6IDE1MDAsIG93bmVkOiB7IHNraW46IFtdLCBvcDogW10sIGRhbmNlOiBbXSwgcGV0OiBbXSwgY2FyOiBbXSB9IH07CiIiIApORVcgPSAiIiJleHBvcnQgY29uc3Qgd2FsbGV0ID0gbG9hZFdhbGxldCgpOwpmdW5jdGlvbiBsb2FkV2FsbGV0KCkgewogIGxldCB3ID0gbnVsbDsKICBsZXQgZnJlc2ggPSBmYWxzZTsKICB0cnkgewogICAgdyA9IEpTT04ucGFyc2UobG9jYWxTdG9yYWdlLmdldEl0ZW0oJ2loX3dhbGxldCcpIHx8ICdudWxsJyk7CiAgfSBjYXRjaCAoZSkge30KICBpZiAoIXcgfHwgdHlwZW9mIHcuY29pbnMgIT09ICdudW1iZXInKSB7IHcgPSB7IGNvaW5zOiAxNTAwLCBvd25lZDogeyBza2luOiBbXSwgb3A6IFtdLCBkYW5jZTogW10sIHBldDogW10sIGNhcjogW10gfSB9OyBmcmVzaCA9IHRydWU7IH0KICAvLyBTdGFydGVyIGtpdDogYSBicmFuZC1uZXcgYWNjb3VudCBiZWdpbnMgb3duaW5nIHRocmVlIGd1biBza2lucwogIC8vIChhcmN0aWMtaG93bC9hazQ3LCBtYWdtYS1jb3JlL200YTEsIHN0b3Jtc3RyaWtlL2RlYWdsZSkuIE9ubHkgYSBmcmVzaAogIC8vIHdhbGxldCBpcyB0b3VjaGVkOyBhbiBleGlzdGluZyBpaF93YWxsZXQgaXMgbGVmdCBleGFjdGx5IGFzIGl0IHdhcy4KICBpZiAoZnJlc2gpIHsKICAgIHcub3duZWQuc2tpbiA9IFsnYXJjdGljLWhvd2wnLCAnbWFnbWEtY29yZScsICdzdG9ybXN0cmlrZSddOwogICAgdHJ5IHsgbG9jYWxTdG9yYWdlLnNldEl0ZW0oJ2loX3dhbGxldCcsIEpTT04uc3RyaW5naWZ5KHcpKTsgfSBjYXRjaCAoZSkge30KICB9CiIiIgoKcyA9IFVJLnJlYWRfdGV4dChlbmNvZGluZz0ndXRmLTgnKQppZiBORVcgaW4gczoKICAgIHByaW50KCd1aS5qcyBhbHJlYWR5IHBhdGNoZWQnKQplbHNlOgogICAgbiA9IHMuY291bnQoT0xEKQogICAgaWYgbiAhPSAxOgogICAgICAgIHJhaXNlIFN5c3RlbUV4aXQoJ2xvYWRXYWxsZXQgYmxvY2sgbWF0Y2hlZCAlZCB0aW1lcywgZXhwZWN0ZWQgMScgJSBuKQogICAgVUkud3JpdGVfdGV4dChzLnJlcGxhY2UoT0xELCBORVcpLCBlbmNvZGluZz0ndXRmLTgnKQogICAgcHJpbnQoJ3VpLmpzIHBhdGNoZWQnKQoKTE9HID0gUk9PVCAvICJkb24ndCBzdGVwIG9uIG1lIC5NRCIKUk9XID0gInwgMjAyNi0xMi0yMyB8IFBhbGx5MiB8IE9QRU4gfCBgZWRpdG9yL2J1aWxkcy8xMjUtZmluaXNoZWQtZ2FtZS12MTUtYXVkaW8vdWkuanNgIHwgU3RhcnRlciBraXQsIGd1biBoYWxmIG9ubHk6IGBsb2FkV2FsbGV0KClgIG5vdyByZW1lbWJlcnMgd2hlbiBpdCBoYWQgdG8gY3JlYXRlIGEgZnJlc2ggd2FsbGV0IChubyB2YWxpZCBgaWhfd2FsbGV0YCBpbiBsb2NhbFN0b3JhZ2UpIGFuZCBvbmx5IGluIHRoYXQgZnJlc2ggY2FzZSBzZXRzIGBvd25lZC5za2luYCB0byBhcmN0aWMtaG93bCwgbWFnbWEtY29yZSBhbmQgc3Rvcm1zdHJpa2UgYW5kIHBlcnNpc3RzIGl0IG9uY2U7IGEgdmFsaWQgZXhpc3RpbmcgYGloX3dhbGxldGAgaXMgbGVmdCBleGFjdGx5IGFzIGl0IGlzIChubyBjb2lucyBjaGFuZ2UsIG5vdGhpbmcgYWRkZWQgb3IgcmVtb3ZlZCkgYW5kIHRoZSAxNTAwIGRlZmF1bHQgY29pbnMgc3RheS4gQ2FyLXNraW4gaGFsZiB3YWl0cyBvbiBQUiAjOTIuIE5vIG90aGVyIGJ1aWxkLCBhcnQgb3IgbGF1bmNoZXIgdG91Y2hlZC4gfCBCcmFuY2ggYHBhbGx5Mi9zdGFydGVyLWtpdGAgb2ZmIG1haW47IFBSIG9wZW4gZm9yIHJvb20gcmV2aWV3LCBub3QgbWVyZ2VkLCBub3QgcGhvbmUtdGVzdGVkLiB8XG4iCnQgPSBMT0cucmVhZF90ZXh0KGVuY29kaW5nPSd1dGYtOCcpCmlmICdwYWxseTIvc3RhcnRlci1raXQnIGluIHQ6CiAgICBwcmludCgnbG9nIHJvdyBhbHJlYWR5IHRoZXJlJykKZWxzZToKICAgIExPRy53cml0ZV90ZXh0KHQucnN0cmlwKCdcbicpICsgJ1xuJyArIFJPVywgZW5jb2Rpbmc9J3V0Zi04JykKICAgIHByaW50KCdsb2cgcm93IGFwcGVuZGVkJykK' | base64 -d > /tmp/patch.py
+          python3 /tmp/patch.py
+          cp 'editor/builds/125-finished-game-v15-audio/ui.js' /tmp/ui.mjs
+          node --check /tmp/ui.mjs
+          git diff --stat
+      - name: Commit and drop the one-shot workflow
+        run: |
+          git rm -q .github/workflows/starter-kit-edit.yml
+          git config user.name "pally2-bot"
+          git config user.email "pally2@users.noreply.github.com"
+          git add -A
+          git commit -m "Build 125 starter kit: three gun skins on a fresh wallet only"
+          git push origin HEAD:pally2/starter-kit
