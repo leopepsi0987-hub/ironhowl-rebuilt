@@ -1517,7 +1517,7 @@ function menuScene() {
     show.name = 'lobby-showcase';
     lobby.scene.add(show);
     lobby.showcase = show;
-    const gunPick = [['ak47', 'arctic-howl'], ['m4a1', 'magma-core'], ['deagle', 'stormstrike']];
+    const gunPick = [['ak47', 'arctic-howl'], ['m4a1', 'magma-core'], ['awm', '']];
     const haveAll = gunPick.every(([id]) => A.weapons && A.weapons[id]);
     if (!haveAll) {
       ensureKeys(gunPick.map(([id]) => id), { silent: true }).then(() => {
@@ -1542,7 +1542,7 @@ function menuScene() {
         const rackSlots = [[4.552, 3.12, 0.439], [4.552, 2.44, 0.439], [4.552, 1.76, 0.439]];
         pivot.position.set(rackSlots[i][0], rackSlots[i][1], rackSlots[i][2]);
         pivot.rotation.set(0, 1.1508, 0);
-        pivot.scale.setScalar(i === 2 ? 0.5 : 1); // deagle is a pistol: half length so it reads right
+        pivot.scale.setScalar(1); // AWM is a full rifle, same length class as the AK/M4
         show.add(pivot);
         prepareApprovedSkin(skin).then((ok) => { if (ok) applyApprovedSkin(m, skin, id, lobby.cam); }).catch(() => {});
       });

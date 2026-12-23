@@ -68,7 +68,7 @@ const PET_KEY = { carrot: 'pet_carrot', leminha: 'pet_leminha', puppy: 'pet_pupp
 
 // bundle lists (keys into DEFS)
 export function lobbyList(sel) {
-  const l = [DEFAULT_OP, 'anims', 'music', 'snd_click', 'ak47', 'm4a1', 'deagle'];
+  const l = [DEFAULT_OP, 'anims', 'music', 'snd_click', 'ak47', 'm4a1', 'awm'];
   const pk = PET_KEY[sel.pet || 'carrot'];
   if (pk) l.push(pk);
   return l;
