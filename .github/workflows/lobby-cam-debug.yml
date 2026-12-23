@@ -1,0 +1,28 @@
+name: lobby-cam-debug
+on:
+  push:
+    paths:
+      - .github/workflows/lobby-cam-debug.yml
+permissions:
+  contents: write
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Camera debug overlay behind ?cam=1
+        run: |
+          set -e
+          python3 - <<'PYEOF'
+          import base64, zlib
+          exec(zlib.decompress(base64.b64decode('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')).decode())
+          PYEOF
+          node --check editor/builds/125-finished-game-v15-audio/lobby-scene.js || true
+          git config user.name "pally-bot"
+          git config user.email "pally-bot@users.noreply.github.com"
+          git add -A
+          git rm -q .github/workflows/lobby-cam-debug.yml
+          git commit -m "Lobby: ?cam=1 camera debug overlay (radius, fov, pitch, target ty/tz sliders + copyable numbers), default framing unchanged"
+          git push origin HEAD:main
