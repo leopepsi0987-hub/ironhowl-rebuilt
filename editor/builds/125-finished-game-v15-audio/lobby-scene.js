@@ -1353,6 +1353,7 @@ const textureReady = (async () => {
     const comp = (baseCan, tiles) => {
       const c = document.createElement('canvas'); c.width = c.height = baseCan.width;
       const g = c.getContext('2d'); const s = c.width / tiles;
+      if (!(plate.diff.image instanceof HTMLImageElement) && !(plate.diff.image instanceof HTMLCanvasElement)) return baseCan;
       for (let y = 0; y < tiles; y++) for (let x = 0; x < tiles; x++) g.drawImage(plate.diff.image, x * s, y * s, s, s);
       g.save(); g.globalCompositeOperation = 'screen'; g.globalAlpha = 1.0; g.drawImage(baseCan, 0, 0, c.width, c.height); g.restore();
       return c;

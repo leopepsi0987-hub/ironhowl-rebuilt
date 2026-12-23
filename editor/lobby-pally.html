@@ -731,6 +731,7 @@ function metalComposite(baseCan, tiles) {
   if (!PHOTO.plate || !PHOTO.plate.diff || !PHOTO.plate.diff.image) return baseCan;
   const c = document.createElement('canvas'); c.width = c.height = baseCan.width;
   const g = c.getContext('2d'); const img = PHOTO.plate.diff.image; const s = c.width / tiles;
+  if (!(img instanceof HTMLImageElement) && !(img instanceof HTMLCanvasElement)) return baseCan;
   for (let y = 0; y < tiles; y++) for (let x = 0; x < tiles; x++) g.drawImage(img, x * s, y * s, s, s);
   g.save(); g.globalCompositeOperation = 'screen'; g.globalAlpha = 1.0; g.drawImage(baseCan, 0, 0, c.width, c.height); g.restore();
   return c;
