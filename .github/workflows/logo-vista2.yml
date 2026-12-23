@@ -1,0 +1,66 @@
+name: logo-vista2
+on:
+  push:
+    paths:
+      - .github/workflows/logo-vista2.yml
+permissions:
+  contents: write
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: pally/lobby-real
+      - name: Logo in the opening
+        run: |
+          python3 - <<'PYEOF'
+          import re
+          INS = '''{i}// ---------- game logo fills the opening vista (editor/branding/logo.png) ----------
+          {i}(function () {{
+          {i}  const TL = new THREE.TextureLoader().setCrossOrigin('anonymous');
+          {i}  TL.load('./branding/logo.png', (tex) => {{
+          {i}    tex.colorSpace = THREE.SRGBColorSpace;
+          {i}    tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+          {i}    tex.anisotropy = ANISO;
+          {i}    tex.needsUpdate = true;
+          {i}    vista.geometry.dispose();
+          {i}    vista.geometry = new THREE.PlaneGeometry(10.6, 10.6);
+          {i}    vista.position.set(0, 3.8, -30);
+          {i}    vistaMat.map = tex;
+          {i}    vistaMat.color.setRGB(1.5, 1.5, 1.5);
+          {i}    vistaMat.needsUpdate = true;
+          {i}    scene.background = new THREE.Color(0x0b0d0c);
+          {i}  }});
+          {i}}})();
+          '''
+          for p in ['editor/lobby-pally.html', 'editor/builds/125-finished-game-v15-audio/lobby-scene.js']:
+              txt = open(p, encoding='utf-8').read()
+              out = []
+              commented = removed = 0
+              for ln in txt.split('\n'):
+                  st = ln.strip()
+                  if 'vistaMat.map = crop;' in ln:
+                      out.append(ln.replace('vistaMat.map = crop;', '/* vista shows the game logo instead */'))
+                      commented += 1
+                      continue
+                  if st.startswith('const logoTex =') or st.startswith('logoTex.') or st.startswith('const logoSign =') or st.startswith('logoSign.') or st.startswith('scene.add(logoSign);'):
+                      removed += 1
+                      continue
+                  out.append(ln)
+              txt = '\n'.join(out)
+              m2 = re.search(r'^( *)// ---------- lights', txt, re.M)
+              assert m2, ('no lights banner', p)
+              ind2 = m2.group(1)
+              txt = txt[:m2.start()] + INS.format(i=ind2) + txt[m2.start():]
+              open(p, 'w', encoding='utf-8').write(txt)
+              print(p, 'commented', commented, 'removed', removed, 'ind', repr(ind2))
+
+          PYEOF
+          node --check editor/builds/125-finished-game-v15-audio/lobby-scene.js || true
+          git config user.name "pally-bot"
+          git config user.email "pally-bot@users.noreply.github.com"
+          git add -A
+          git rm -q .github/workflows/logo-vista2.yml
+          git commit -m "Lobby: game logo fills the opening vista, wall plate removed"
+          git push origin HEAD:pally/lobby-real
