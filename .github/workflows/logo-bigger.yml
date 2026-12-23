@@ -1,0 +1,30 @@
+name: logo-bigger
+on:
+  push:
+    paths:
+      - .github/workflows/logo-bigger.yml
+permissions:
+  contents: write
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: pally/lobby-real
+      - name: Enlarge and lower the sign
+        run: |
+          python3 - <<'PY'
+          for p in ['editor/lobby-pally.html', 'editor/builds/125-finished-game-v15-audio/lobby-scene.js']:
+              s = open(p, encoding='utf-8').read()
+              s2 = s.replace('new THREE.PlaneGeometry(3.2, 3.2), new THREE.MeshBasicMaterial({ map: logoTex', 'new THREE.PlaneGeometry(3.9, 3.9), new THREE.MeshBasicMaterial({ map: logoTex')
+              s2 = s2.replace('logoSign.position.set(-8.33, 4.55, -8.94);', 'logoSign.position.set(-8.33, 4.15, -8.93);')
+              open(p, 'w', encoding='utf-8').write(s2)
+              print(p, 'changed' if s2 != s else 'NO MATCH')
+          PY
+          git config user.name "pally-bot"
+          git config user.email "pally-bot@users.noreply.github.com"
+          git add -A
+          git rm -q .github/workflows/logo-bigger.yml
+          git commit -m "Lobby: logo sign bigger and clear of the ceiling beam"
+          git push origin HEAD:pally/lobby-real
