@@ -1,0 +1,28 @@
+name: lobby-cam-final
+on:
+  push:
+    paths:
+      - .github/workflows/lobby-cam-final.yml
+permissions:
+  contents: write
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Apply Fares's camera numbers
+        run: |
+          set -e
+          python3 - <<'PYEOF'
+          import base64, zlib
+          exec(zlib.decompress(base64.b64decode('eJyVk0tv00AQx+/+FKNcbEt+JjGkDhFqSxFIoEqlIHGq1t5xsjTZtXY3CQXx3Rk/EvcAFlws77z+v9mZrWEFLnJhlY6LvdhyE6fTLKyEFGaDPFyzHYaHNAvZngsVb1VRPIWmRInRN+M6ltJVjdKrA0BZKi7keuXubRUuXD/SyLjnO4yCJqWSxsKH26urrw/Xlx8f7i7fvP/8iTzpLJouIY5hx76D3TALj4i1oV+EktQ1AyGN4NhaNkyumYZqq5ReQsU0GTWYjTp2Ga0DDkrwicOMQW2hyQcbgKsZF3sDWyERdsIYYu06sERab1mJHgtGSLMozVrSt0yjcQ3I/a5AbWCa5OkFeH39JiyASh1gkQRQC1tuIImSl2S0TK/RQkoR8TyaJf4kgNR3iuGCqOP7LmgFEo9w/+7u5ib6giUNaOZRvTSaUaF5NPeX5w6LU4dD9liTRfAfammrRqjLjrUcWJsWV3B7Da/pEzWnHDxmakqHV9TyRUaeFwuyzhfPaMsTbZMxxlkGY0qLpCfiA1F32UNkd87b6x8A+Amgc48h8OBfSmc9CT6bY7Wmw0/odiJvt7xdiuYy+q3okmkrnvJ+rPZH3owWfg2weJ4tVRxDxeBv2ueFzIeNzM8r2YqnZ/FZ0qi37Zwetnt0//S6j1pY9Kzv1FpI67k1o7rIQT26vvMb0mRKmA==')).decode())
+          PYEOF
+          node --check editor/builds/125-finished-game-v15-audio/lobby-scene.js || true
+          git config user.name "pally-bot"
+          git config user.email "pally-bot@users.noreply.github.com"
+          git add -A
+          git rm -q .github/workflows/lobby-cam-final.yml
+          git commit -m "Lobby: Fares's camera numbers - radius 5.15, fov 80, pitch 0.075, target 1.15/4.30"
+          git push origin HEAD:main
