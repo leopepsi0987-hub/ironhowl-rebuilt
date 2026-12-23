@@ -1,0 +1,101 @@
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(PX, 0.282, PZ);
+    m.renderOrder = 3;
+    scene.add(m);
+    return m;
+  })();
+
+  // ---------- camera rig: the standalone framing ----------
+  // fov 48 (68 on portrait), eye level 1.92 m, aimed slightly past the podium so
+  // the hangar opening sits behind the character.
+  const camTarget = new THREE.Vector3(0, 1.92, 0.9);
+  // 12.1 is the standalone preview's distance; a menu also has an operative
+  // standing on the podium, so the same rig sits a little closer and keeps the
+  // turntable, rack and opening in frame. Portrait still pulls back for width.
+  const LOBBY_CAM_RADIUS = 9.8;
+  const state = { t: 0, fov: 0 };
+  const proj = new THREE.Vector3();
+
+  function update(dt) {
+    state.t += dt;
+    const t = state.t;
+    spin.rotation.y = t * 0.1;
+    petMark.rotation.y = t * 1.1;
+    petMark.rotation.x = Math.sin(t * 0.7) * 0.25;
+    petMark.position.y = 0.6 + Math.sin(t * 1.8) * 0.045;
+  }
+
+  function placeLabels(lobby, cam) {
+    const put = (el, x, y, z) => {
+      if (!el) return;
+      proj.set(x, y, z).project(cam);
+      el.style.left = ((proj.x + 1) * 50) + '%';
+      el.style.top = ((1 - proj.y) * 50) + '%';
+    };
+    if (lobby.localLabel) put(lobby.localLabel, PX, 0.28 + 1.98, PZ);
+    for (const g of lobby.guests || []) {
+      const p = g.char.group.position;
+      put(g.label, p.x, p.y + 1.45, p.z);
+    }
+  }
+
+  // One menu frame: scene life, characters, petals on anchors, camera, render.
+  // Everything it needs from the game comes in `ctx` so the module stays free
+  // of game state.
+  function frame(dt, ctx) {
+    update(dt);
+    const t = state.t;
+    const lobby = ctx && ctx.lobby;
+    if (!lobby) return;
+    if (lobby.char) {
+      lobby.char.mixer.update(dt);
+      lobby.char.group.position.set(PX, CHAR_Y, PZ);
+      lobby.char.group.rotation.y = 0; // model faces +Z, toward the camera
+      lobby.char.group.scale.setScalar(1);
+    }
+    shadow.position.set(PX, 0.282, PZ);
+    shadow.scale.setScalar(1);
+    if (lobby.pet) {
+      if (lobby.petBaseScale) lobby.pet.scale.copy(lobby.petBaseScale);
+      lobby.pet.position.set(PetX, lobby.petBaseY + Math.sin(t * 2.2) * 0.02, PetZ);
+      lobby.pet.rotation.y = Math.sin(t * 0.6) * 0.5;
+    }
+    // party guests stand on the same podium, flanking the local operative
+    (lobby.guests || []).forEach((g, i) => {
+      const side = i % 2 === 0 ? -1 : 1;
+      const x = PX + side * 0.62 * Math.ceil((i + 1) / 2);
+      g.char.group.position.set(x, CHAR_Y, PZ);
+      g.char.group.rotation.y = 0;
+      g.char.group.scale.setScalar(0.72);
+      g.char.mixer.update(dt);
+      if (g.pet) {
+        if (lobby.petBaseScale) g.pet.scale.copy(lobby.petBaseScale).multiplyScalar(0.68);
+        g.pet.position.set(x + 0.32, 0.09, PZ + 0.52);
+        g.pet.rotation.y = Math.sin(t * 0.6 + i + 1) * 0.5;
+      }
+      if (g.shadow) { g.shadow.position.set(x, 0.282, PZ); g.shadow.scale.setScalar(0.38); }
+    });
+    const cam = lobby.cam;
+    if (cam) {
+      const aspect = cam.aspect || 1;
+      const fov = aspect < 0.95 ? 68 : 48;
+      if (fov !== state.fov) { state.fov = fov; cam.fov = fov; cam.updateProjectionMatrix(); }
+      const radius = LOBBY_CAM_RADIUS * (aspect < 1 ? 1 + (1 - aspect) * 0.9 : 1);
+      const yaw = Math.sin(t * 0.12) * 0.06; // slow drift, the standalone's idle sway
+      const pitch = -0.008;
+      const cp = Math.cos(pitch);
+      cam.position.set(
+        camTarget.x + Math.sin(yaw) * cp * radius,
+        camTarget.y + Math.sin(pitch) * radius,
+        camTarget.z + Math.cos(yaw) * cp * radius
+      );
+      cam.lookAt(camTarget);
+      cam.updateMatrixWorld();
+      placeLabels(lobby, cam);
+    }
+    const view = (ctx && ctx.renderer) || renderer;
+    if (view && lobby.scene && cam) view.render(lobby.scene, cam);
+  }
+
+  function dispose() {
