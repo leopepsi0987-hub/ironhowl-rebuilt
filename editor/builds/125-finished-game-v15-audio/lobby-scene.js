@@ -1143,6 +1143,7 @@ const vistaMat = new THREE.MeshBasicMaterial({ map: skyTex, fog: false, toneMapp
 const vista = new THREE.Mesh(new THREE.PlaneGeometry(58, 15), vistaMat);
 vista.position.set(0, 3.4, -30);
 scene.add(vista);
+vista.visible = false;
 vistaMat.color.setRGB(1.08, 1.08, 1.08);
 vistaMat.needsUpdate = true;
 const PHOTO_URL = 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/german_town_street_2k.hdr';
@@ -1168,6 +1169,7 @@ function applyVistaPhoto(hdr) {
   }
   photoLoaded = true;
 }
+if (scene.environment == null && skyTex) { skyTex.mapping = THREE.EquirectangularReflectionMapping; scene.environment = skyTex; }
 function loadPhotoWithTimeout(url, timeoutMs) {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
