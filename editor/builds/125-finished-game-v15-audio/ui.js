@@ -63,10 +63,18 @@ const CATALOG = {
 export const wallet = loadWallet();
 function loadWallet() {
   let w = null;
+  let fresh = false;
   try {
     w = JSON.parse(localStorage.getItem('ih_wallet') || 'null');
   } catch (e) {}
-  if (!w || typeof w.coins !== 'number') w = { coins: 1500, owned: { skin: [], op: [], dance: [], pet: [], car: [] } };
+  if (!w || typeof w.coins !== 'number') { w = { coins: 1500, owned: { skin: [], op: [], dance: [], pet: [], car: [] } }; fresh = true; }
+  // Starter kit: a brand-new account begins owning three gun skins
+  // (arctic-howl/ak47, magma-core/m4a1, stormstrike/deagle). Only a fresh
+  // wallet is touched; an existing ih_wallet is left exactly as it was.
+  if (fresh) {
+    w.owned.skin = ['arctic-howl', 'magma-core', 'stormstrike'];
+    try { localStorage.setItem('ih_wallet', JSON.stringify(w)); } catch (e) {}
+  }
   // Promised shop-testing balance (Fares, Dec 12: 99,999,999 test coins, his
   // balance only). ?testcash grants once and persists; owned items are kept.
   if (new URLSearchParams(location.search).has('testcash')) {
