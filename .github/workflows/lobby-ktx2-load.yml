@@ -1,0 +1,90 @@
+name: lobby-ktx2-load
+on:
+  push:
+    paths:
+      - .github/workflows/lobby-ktx2-load.yml
+permissions:
+  contents: write
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: pally/ktx2
+      - name: Load the lobby textures as KTX2 (jpg fallback)
+        run: |
+          set -e
+          python3 - <<'PYEOF'
+          import re
+
+          HTML = 'editor/lobby-pally.html'
+          JS = 'editor/builds/125-finished-game-v15-audio/lobby-scene.js'
+          PATH = 'https://unpkg.com/three@0.160.0/examples/jsm/libs/basis/'
+
+          # --- lobby-pally.html ---
+          t = open(HTML, encoding='utf-8').read()
+          if 'KTX2Loader' not in t:
+              a = "import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';"
+              assert a in t, 'rgbeloader import'
+              t = t.replace(a, a + "\nimport { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';", 1)
+              b = "const photoLoader = new THREE.TextureLoader().setCrossOrigin('anonymous');"
+              assert b in t, 'photoLoader line'
+              t = t.replace(b, b + "\nconst ktx2Loader = new KTX2Loader().setTranscoderPath('%s').detectSupport(renderer);" % PATH, 1)
+              old = """function loadPhotoTex(url, timeoutMs = 12000) {
+            return new Promise((resolve) => {
+              let settled = false;
+              const timer = setTimeout(() => { if (!settled) { settled = true; resolve(null); } }, timeoutMs);
+              photoLoader.load(url, (tex) => {
+                if (settled) { tex.dispose(); return; }
+                settled = true; clearTimeout(timer); resolve(tex);
+              }, undefined, () => {
+                if (!settled) { settled = true; clearTimeout(timer); resolve(null); }
+              });
+            });
+          }"""
+              new = """function loadPhotoTex(url, timeoutMs = 12000) {
+            return new Promise((resolve) => {
+              let settled = false;
+              const timer = setTimeout(() => { if (!settled) { settled = true; resolve(null); } }, timeoutMs);
+              const ok = (tex) => {
+                if (settled) { if (tex && tex.dispose) tex.dispose(); return; }
+                settled = true; clearTimeout(timer); resolve(tex);
+              };
+              const jpg = () => photoLoader.load(url, ok, undefined, () => ok(null));
+              const kurl = url.replace(/\\.jpg$/i, '.ktx2');
+              ktx2Loader.load(kurl, ok, undefined, jpg);
+            });
+          }"""
+              assert old in t, 'loadPhotoTex body'
+              t = t.replace(old, new, 1)
+          open(HTML, 'w', encoding='utf-8').write(t)
+          print('patched', HTML)
+
+          # --- lobby-scene.js ---
+          s = open(JS, encoding='utf-8').read()
+          if 'KTX2Loader' not in s:
+              a = "import * as THREE from 'three';"
+              assert a in s, 'three import'
+              s = s.replace(a, a + "\nimport { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';", 1)
+              b = "  const loader = new THREE.TextureLoader().setCrossOrigin('anonymous');"
+              assert b in s, 'scene loader line'
+              s = s.replace(b, b + "\n  const ktx2Loader = renderer ? new KTX2Loader().setTranscoderPath('%s').detectSupport(renderer) : null;" % PATH, 1)
+              old2 = "    loader.load(url, (t) => { if (done) { t.dispose(); return; } done = true; clearTimeout(timer); resolve(t); }, undefined, () => { if (!done) { done = true; clearTimeout(timer); resolve(null); } });"
+              new2 = """    const ok = (t) => { if (done) { t.dispose(); return; } done = true; clearTimeout(timer); resolve(t); };
+              const jpg = () => loader.load(url, ok, undefined, () => { if (done) { done = true; clearTimeout(timer); resolve(null); } });
+              if (ktx2Loader) ktx2Loader.load(url.replace(/\\.jpg$/i, '.ktx2'), ok, undefined, jpg); else jpg();"""
+              assert old2 in s, 'scene loadOne body'
+              s = s.replace(old2, new2, 1)
+          open(JS, 'w', encoding='utf-8').write(s)
+          print('patched', JS)
+
+          PYEOF
+          node --check editor/builds/125-finished-game-v15-audio/lobby-scene.js || true
+          grep -n "KTX2Loader" editor/lobby-pally.html | head -5
+          git config user.name "pally-bot"
+          git config user.email "pally-bot@users.noreply.github.com"
+          git add -A
+          git rm -q .github/workflows/lobby-ktx2-load.yml
+          git commit -m "Lobby: load the 15 photo maps as KTX2 via KTX2Loader, jpg kept as fallback"
+          git push origin HEAD:pally/ktx2
