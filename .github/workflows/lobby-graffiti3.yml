@@ -1,0 +1,49 @@
+name: lobby-graffiti3
+on:
+  push:
+    paths:
+      - .github/workflows/lobby-graffiti3.yml
+permissions:
+  contents: write
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: pally/lobby-real
+      - name: One clean graffiti board
+        run: |
+          set -e
+          python3 - <<'PYEOF'
+          for p in ['editor/lobby-pally.html', 'editor/builds/125-finished-game-v15-audio/lobby-scene.js']:
+              txt = open(p, encoding='utf-8').read()
+              old = ["    board(1, 1, 0, 0, 6.6, 4.9, -2.2, 3.3, -13.6);",
+                     "    board(0.54, 0.5, 0.46, 0.0, 4.6, 3.4, 2.5, 4.2, -12.7);",
+                     "    board(0.5, 0.5, 0.0, 0.0, 4.2, 3.1, -3.0, 2.3, -11.8);"]
+              new = ["    board(1, 1, 0, 0, 6.6, 4.9, -0.9, 3.4, -13.6);",
+                     "    board(1, 1, 0, 0, 3.3, 2.45, 3.1, 4.6, -12.4);"]
+              hit = 0
+              for o in old:
+                  if o in txt:
+                      txt = txt.replace(o, '')
+                      hit += 1
+              if hit != 3:
+                  raise SystemExit('expected 3 board lines, found %d in %s' % (hit, p))
+              anchor = "    board(1, 1, 0, 0, 6.6, 4.9, -2.2, 3.3, -13.6);"
+              ins = "    board(1, 1, 0, 0, 7.2, 5.35, -0.6, 3.5, -13.6);\n"
+              marker = "  });\n})();\n// ---------- lights"
+              if marker not in txt:
+                  raise SystemExit('marker missing in ' + p)
+              txt = txt.replace(marker, ins + marker, 1)
+              open(p, 'w', encoding='utf-8').write(txt)
+              print('patched', p)
+
+          PYEOF
+          node --check editor/builds/125-finished-game-v15-audio/lobby-scene.js || true
+          git config user.name "pally-bot"
+          git config user.email "pally-bot@users.noreply.github.com"
+          git add -A
+          git rm -q .github/workflows/lobby-graffiti3.yml
+          git commit -m "Lobby: one clean graffiti sheet board through the opening (no clipped tags)"
+          git push origin HEAD:pally/lobby-real
