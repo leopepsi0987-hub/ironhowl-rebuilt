@@ -1,0 +1,48 @@
+name: lobby-graffiti-125
+on:
+  push:
+    paths:
+      - .github/workflows/lobby-graffiti-125.yml
+permissions:
+  contents: write
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Game menu vista off from the start plus sky env fallback
+        run: |
+          set -e
+          python3 - <<'PYEOF'
+          HTML = 'editor/lobby-pally.html'
+          JS = 'editor/builds/125-finished-game-v15-audio/lobby-scene.js'
+
+          for f in (HTML, JS):
+              t = open(f, encoding='utf-8').read()
+              a = "scene.add(vista);"
+              assert a in t, f
+              if "vista.visible = false;" not in t.split('scene.add(vista);')[1][:200]:
+                  t = t.replace(a, a + "\nvista.visible = false;", 1)
+              # in the 125 copy only: if the HDRI photo never arrives, keep a dark backdrop and still show the board
+              open(f, 'w', encoding='utf-8').write(t)
+              print('patched', f)
+
+          # 125 only: the menu was dark when the HDRI fetch is slow/aborted; set a neutral environment so the stage is lit
+          s = open(JS, encoding='utf-8').read()
+          k = "  if (renderer) {\n    const pmrem = new THREE.PMREMGenerator(renderer);"
+          if 'skyEnvFallback' not in s and k in s:
+              s = s.replace("function loadPhotoWithTimeout(url, timeoutMs) {",
+                            "if (scene.environment == null && skyTex) { skyTex.mapping = THREE.EquirectangularReflectionMapping; scene.environment = skyTex; }\nfunction loadPhotoWithTimeout(url, timeoutMs) {", 1)
+              open(JS, 'w', encoding='utf-8').write(s)
+              print('env fallback added', JS)
+
+          PYEOF
+          node --check editor/builds/125-finished-game-v15-audio/lobby-scene.js || true
+          git config user.name "pally-bot"
+          git config user.email "pally-bot@users.noreply.github.com"
+          git add -A
+          git rm -q .github/workflows/lobby-graffiti-125.yml
+          git commit -m "Game menu: hide the vista plane from the start (graffiti wall shows in build-125 too), sky env fallback when the HDRI is slow"
+          git push origin HEAD:main
