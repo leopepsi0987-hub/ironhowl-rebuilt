@@ -1160,8 +1160,8 @@ vista.position.set(0, 3.4, -30);
 scene.add(vista);
 vistaMat.color.setRGB(1.08, 1.08, 1.08);
 vistaMat.needsUpdate = true;
-const PHOTO_URL = 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/lago_disola_2k.hdr';
-const PHOTO_FALLBACK_URL = 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/lago_disola_2k.hdr';
+const PHOTO_URL = 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/kloofendal_48d_partly_cloudy_2k.hdr';
+const PHOTO_FALLBACK_URL = 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/kloofendal_48d_partly_cloudy_2k.hdr';
 const PHOTO_TIMEOUT_MS = 12000;
 function applyVistaPhoto(hdr) {
   hdr.mapping = THREE.EquirectangularReflectionMapping;
