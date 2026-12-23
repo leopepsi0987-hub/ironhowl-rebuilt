@@ -979,6 +979,15 @@ for (const z of [-2.4, 6.2]) box(0.05, 2.1, 0.09, 10.16, 2.75, z, M_STEEL_L);
 addDecal(smallLabelCanvas('ARMORY'), 1.6, 0.4, 10.16, 4.15, -1.2, 0, -Math.PI / 2);
 
 // ---------- back wall identity decals ----------
+// ---------- game logo sign on the back wall (editor/branding/logo.png) ----------
+const logoTex = new THREE.TextureLoader().setCrossOrigin('anonymous').load('./branding/logo.png');
+logoTex.colorSpace = THREE.SRGBColorSpace;
+logoTex.anisotropy = 4;
+const logoSign = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), new THREE.MeshBasicMaterial({ map: logoTex, transparent: true, toneMapped: false, depthWrite: false }));
+logoSign.position.set(-8.33, 4.55, -8.94);
+logoSign.renderOrder = 3;
+scene.add(logoSign);
+
 // bevelled Ironhowl wolf crest (real 3D emblem on back wall)
 function emblemPart(pts, depth, bevel, mat, z) {
   const sh = new THREE.Shape();
@@ -991,24 +1000,6 @@ function emblemPart(pts, depth, bevel, mat, z) {
   geo.translate(0, 0, -depth / 2);
   addGeo(geo, mat, lm(-8.33, 5.28, z));
 }
-emblemPart([[256, 34], [452, 122], [452, 392], [256, 478], [60, 392], [60, 122]], 0.1, 0.04, M_STEEL_D, -8.93);
-emblemPart([[256, 68], [424, 141], [424, 373], [256, 444], [88, 373], [88, 141]], 0.05, 0.02, M_STEEL_M, -8.85);
-emblemPart([[154, 126], [200, 192], [134, 208]], 0.05, 0.015, M_STEEL_L, -8.84);
-emblemPart([[358, 126], [312, 192], [378, 208]], 0.05, 0.015, M_STEEL_L, -8.84);
-emblemPart([[170, 152], [198, 188], [160, 196]], 0.02, 0.006, M_STEEL_L, -8.81);
-emblemPart([[342, 152], [314, 188], [352, 196]], 0.02, 0.006, M_STEEL_L, -8.81);
-emblemPart([[256, 178], [204, 196], [160, 252], [200, 236], [256, 250], [312, 236], [352, 252], [308, 196]], 0.05, 0.015, M_STEEL_L, -8.83);
-emblemPart([[160, 252], [184, 326], [238, 388], [256, 420], [274, 388], [328, 326], [352, 252], [312, 236], [256, 250], [200, 236]], 0.05, 0.015, M_ICE, -8.82);
-emblemPart([[160, 252], [122, 288], [176, 302]], 0.04, 0.012, M_STEEL_L, -8.83);
-emblemPart([[352, 252], [390, 288], [336, 302]], 0.04, 0.012, M_STEEL_L, -8.83);
-emblemPart([[238, 388], [210, 434], [256, 406]], 0.04, 0.012, M_ICE, -8.83);
-emblemPart([[274, 388], [302, 434], [256, 406]], 0.04, 0.012, M_ICE, -8.83);
-emblemPart([[256, 308], [232, 352], [256, 402], [280, 352]], 0.05, 0.012, M_STEEL_M, -8.79);
-emblemPart([[244, 350], [268, 350], [256, 372]], 0.02, 0.005, M_STEEL_D, -8.76);
-emblemPart([[192, 276], [236, 268], [230, 288], [198, 294]], 0.015, 0.004, M_EMBER, -8.755);
-emblemPart([[320, 276], [276, 268], [282, 288], [314, 294]], 0.015, 0.004, M_EMBER, -8.755);
-addDecal(textCanvas('IRONHOWL', 'FROSTLINE BAY 02 // ARCTIC DEFENSE'), 3.5, 0.875, -8.33, 3.85, -8.96);
-addDecal(textCanvas('FROSTLINE', 'FROZEN FRONTIER DIVISION'), 3.3, 0.825, -8.33, 2.95, -8.96);
 addDecal(textCanvas('FROSTLINE', 'FROZEN FRONTIER DIVISION'), 3.5, 0.875, 8.35, 4.7, -8.96);
 const backHaz = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 0.26), chevMat(9, 1));
 backHaz.position.set(8.35, 4.05, -8.96); scene.add(backHaz);
