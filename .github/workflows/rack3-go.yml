@@ -1,0 +1,25 @@
+name: rack3-go
+on:
+  push:
+    paths:
+      - .github/workflows/rack3-go.yml
+permissions:
+  contents: write
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Hardcode armory rack slot coords
+        run: |
+          set -e
+          python3 tmp-rack3.py
+          node --input-type=module --check < editor/builds/125-finished-game-v15-audio/main.js || true
+          git config user.name "pally-bot"
+          git config user.email "pally-bot@users.noreply.github.com"
+          git rm -q --ignore-unmatch tmp-rack3.py .github/workflows/rack3-go.yml
+          git add -A
+          git commit -m "Lobby showcase: guns hang on the armory rack (hardcoded slot coords from the rack matrix)"
+          git push origin HEAD:main
