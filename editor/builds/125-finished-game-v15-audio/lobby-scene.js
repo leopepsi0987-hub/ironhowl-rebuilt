@@ -17,6 +17,7 @@
 //   stage.frame(dt, { lobby, renderer });
 //
 import * as THREE from 'three';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -1313,10 +1314,13 @@ const PHOTO_BASE = opts.texBase || new URL('../../lobby-tex/', import.meta.url).
 const textureState = { loaded: 0, total: 5, failed: [] };
 const textureReady = (async () => {
   const loader = new THREE.TextureLoader().setCrossOrigin('anonymous');
+  const ktx2Loader = renderer ? new KTX2Loader().setTranscoderPath('https://unpkg.com/three@0.160.0/examples/jsm/libs/basis/').detectSupport(renderer) : null;
   const loadOne = (url) => new Promise((resolve) => {
     let done = false;
     const timer = setTimeout(() => { if (!done) { done = true; resolve(null); } }, 12000);
-    loader.load(url, (t) => { if (done) { t.dispose(); return; } done = true; clearTimeout(timer); resolve(t); }, undefined, () => { if (!done) { done = true; clearTimeout(timer); resolve(null); } });
+    const ok = (t) => { if (done) { t.dispose(); return; } done = true; clearTimeout(timer); resolve(t); };
+    const jpg = () => loader.load(url, ok, undefined, () => { if (done) { done = true; clearTimeout(timer); resolve(null); } });
+    if (ktx2Loader) ktx2Loader.load(url.replace(/\.jpg$/i, '.ktx2'), ok, undefined, jpg); else jpg();
   });
   const prep = (t, rx, ry, srgb) => {
     if (!t) return null;
