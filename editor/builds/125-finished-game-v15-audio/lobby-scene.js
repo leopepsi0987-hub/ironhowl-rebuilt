@@ -1207,9 +1207,10 @@ photoReady = (async () => {
       scene.add(m);
       return m;
     };
-    board(1, 1, 0, 0, 6.6, 4.9, -2.2, 3.3, -13.6);
-    board(0.54, 0.5, 0.46, 0.0, 4.6, 3.4, 2.5, 4.2, -12.7);
-    board(0.5, 0.5, 0.0, 0.0, 4.2, 3.1, -3.0, 2.3, -11.8);
+
+
+
+    board(1, 1, 0, 0, 7.2, 5.35, -0.6, 3.5, -13.6);
   });
 })();
 // ---------- lights: hard daylight key through the opening + warm practicals ----------
