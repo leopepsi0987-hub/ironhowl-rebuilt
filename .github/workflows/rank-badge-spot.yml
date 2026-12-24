@@ -1,0 +1,45 @@
+name: rank-badge-spot
+on:
+  push:
+    paths:
+      - .github/workflows/rank-badge-spot.yml
+permissions:
+  contents: write
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Put the podium rank badge on the podium's right-hand rim
+        run: |
+          set -e
+          python3 - <<'PYEOF'
+          p = 'editor/builds/125-finished-game-v15-audio/main.js'
+          s = open(p, encoding='utf-8').read()
+          old1 = "const RANK_BADGE_HEIGHT = 1.25; // metres tall, standing on the podium top"
+          new1 = (
+            "const RANK_BADGE_HEIGHT = 1.0; // metres tall, standing on the podium top\n"
+            "// The operative stands about 1.4 m in front of the menu camera and covers the\n"
+            "// middle of the podium from the default framing, so the badge stands on the\n"
+            "// podium's right-hand rim instead of dead centre. The camera numbers are not\n"
+            "// touched; RANK_BADGE_SPOT is the only knob (x is metres right of the podium\n"
+            "// centre, z is metres toward the camera).\n"
+            "const RANK_BADGE_SPOT = { x: 1.15, z: 0 };"
+          )
+          old2 = "  root.position.x += pod.x - c.x;\n  root.position.z += pod.z - c.z;"
+          new2 = "  root.position.x += pod.x - c.x + RANK_BADGE_SPOT.x;\n  root.position.z += pod.z - c.z + RANK_BADGE_SPOT.z;"
+          assert s.count(old1) == 1, 'height constant not found once'
+          assert s.count(old2) == 1, 'placement lines not found once'
+          s = s.replace(old1, new1).replace(old2, new2)
+          open(p, 'w', encoding='utf-8').write(s)
+          print('patched')
+          PYEOF
+          node --input-type=module --check < editor/builds/125-finished-game-v15-audio/main.js
+          git config user.name "pally-bot"
+          git config user.email "pally-bot@users.noreply.github.com"
+          git add -A
+          git rm -q .github/workflows/rank-badge-spot.yml
+          git commit -m "Lobby: podium rank badge stands on the podium's right rim, clear of the operative (1.0 m tall, camera untouched)"
+          git push origin HEAD:main
