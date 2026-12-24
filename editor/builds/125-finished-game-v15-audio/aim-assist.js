@@ -5,21 +5,39 @@
 // FIRE, occlusion check, scoped sensitivity path, FF reticle and a zoomed
 // reticle for scope mode. The #78 ?debug readout is dropped (Build 125 has no
 // ?debug state to read).
+// Review pass (24 Dec): the acquire/release test is a true angular cone (dot of
+// unit vectors, so it stays a real cone at any pitch), occlusion samples head /
+// torso / lower body so a head over cover still counts, scoped lock has its own
+// friction constant (wired in main.js), and the reticle plus lock ring are
+// small and tight instead of the old 58px circle. Exported API unchanged.
 import * as THREE from 'three';
 import { rayHit } from './world.js';
 
 export const AIM = {
   hip: 0.0028, scope: 0.00155, cone: 0.105, release: 0.19,
-  friction: 0.7, pull: 15, liftMax: 0.30, liftDamp: 3.5, range: 50, interval: 0.11,
+  friction: 0.7, scopeFriction: 0.5, pull: 15, liftMax: 0.30, liftDamp: 3.5, range: 50, interval: 0.11,
 };
 
+const COS_CONE = Math.cos(AIM.cone);
+const COS_RELEASE = Math.cos(AIM.release);
 const PITCH_LIMIT = 1.45;
 const TORSO = 0.55;
+// visible-test samples as a fraction of the fighter's height: head, upper torso, lower body
+const VIS_SAMPLES = [0.92, TORSO, 0.35];
 const _origin = new THREE.Vector3();
-const _torso = new THREE.Vector3();
+const _aim = new THREE.Vector3();
 const _dir = new THREE.Vector3();
 
 function angDelta(a, b) { return Math.atan2(Math.sin(a - b), Math.cos(a - b)); }
+
+// Camera aim direction from yaw/pitch, exactly as main.js builds the camera
+// (camera.rotation.set(0,0,0); camera.rotateY(yaw); camera.rotateX(pitch)): the
+// -Z forward axis maps to (-sin(yaw)cos(pitch), sin(pitch), -cos(yaw)cos(pitch)).
+// Same convention as shotDir (-sin(yaw), 0, -cos(yaw)) and atan2(-dx, -dz).
+function aimDir(yaw, pitch, out) {
+  const cp = Math.cos(pitch);
+  return out.set(-Math.sin(yaw) * cp, Math.sin(pitch), -Math.cos(yaw) * cp);
+}
 
 export function createAimAssist() {
   const state = { locked: null, lift: 0, visible: false };
@@ -43,26 +61,37 @@ export function createAimAssist() {
     return [w, h];
   }
 
-  // Angles from the camera's aim origin to a fighter's torso.
+  // Angles from the camera's aim origin to a fighter's torso (for the pull).
   function anglesTo(f) {
     const h = f.height || 1.8;
-    _torso.set(f.pos.x, f.pos.y + h * TORSO, f.pos.z);
-    const dx = _torso.x - _origin.x, dy = _torso.y - _origin.y, dz = _torso.z - _origin.z;
-    const flat = Math.hypot(dx, dz) || 1e-6;
-    const dist = Math.hypot(dx, dy, dz) || 1e-6;
-    return { yawT: Math.atan2(-dx, -dz), pitchT: Math.atan2(dy, flat), dist };
+    const tx = f.pos.x - _origin.x, ty = f.pos.y + h * TORSO - _origin.y, tz = f.pos.z - _origin.z;
+    const flat = Math.hypot(tx, tz) || 1e-6;
+    const dist = Math.hypot(tx, ty, tz) || 1e-6;
+    return { yawT: Math.atan2(-tx, -tz), pitchT: Math.atan2(ty, flat), dist };
   }
 
-  function angErr(a, yaw, pitch) {
-    return Math.hypot(angDelta(a.yawT, yaw), a.pitchT - pitch);
+  // cos of the real angle between the aim direction and the direction to the
+  // fighter's torso: 1 = dead on. Comparing this against cos(cone) / cos(release)
+  // makes the acquisition cone a true cone at any pitch.
+  function aimCos(f, yaw, pitch) {
+    const h = f.height || 1.8;
+    const tx = f.pos.x - _origin.x, ty = f.pos.y + h * TORSO - _origin.y, tz = f.pos.z - _origin.z;
+    const dist = Math.hypot(tx, ty, tz) || 1e-6;
+    aimDir(yaw, pitch, _aim);
+    return (_aim.x * tx + _aim.y * ty + _aim.z * tz) / dist;
   }
 
-  // World occlusion check along the line to the torso (torso already in _torso).
-  function visibleTo() {
-    const dx = _torso.x - _origin.x, dy = _torso.y - _origin.y, dz = _torso.z - _origin.z;
-    const d = Math.hypot(dx, dy, dz) || 1;
-    _dir.set(dx / d, dy / d, dz / d);
-    return !rayHit(_origin, _dir, Math.max(0, d - 0.6));
+  // World occlusion check: visible if ANY sample (head over cover, upper torso,
+  // lower body) is clear, each along its own line with the same d - 0.6 margin.
+  function visibleTo(f) {
+    const h = f.height || 1.8;
+    for (const s of VIS_SAMPLES) {
+      const dx = f.pos.x - _origin.x, dy = f.pos.y + h * s - _origin.y, dz = f.pos.z - _origin.z;
+      const d = Math.hypot(dx, dy, dz) || 1;
+      _dir.set(dx / d, dy / d, dz / d);
+      if (!rayHit(_origin, _dir, Math.max(0, d - 0.6))) return true;
+    }
+    return false;
   }
 
   function addLift(v) {
@@ -83,8 +112,8 @@ export function createAimAssist() {
       const f = state.locked;
       if (f.alive && !f.downed) {
         const a = anglesTo(f);
-        const e = angErr(a, p.yaw, p.pitch + state.lift);
-        const vis = e < AIM.release && a.dist <= AIM.range && visibleTo();
+        const c = aimCos(f, p.yaw, p.pitch + state.lift);
+        const vis = c >= COS_RELEASE && a.dist <= AIM.range && visibleTo(f);
         state.visible = vis;
         if (vis) locked = f;
       }
@@ -95,10 +124,10 @@ export function createAimAssist() {
         if (!f || f === p || !f.alive || f.downed || f.team === p.team) continue;
         const a = anglesTo(f);
         if (a.dist > AIM.range) continue;
-        const e = angErr(a, p.yaw, p.pitch + state.lift);
-        if (e >= AIM.cone) continue;
-        if (!visibleTo()) continue;
-        if (!best || e < best.e) best = { f, e };
+        const c = aimCos(f, p.yaw, p.pitch + state.lift);
+        if (c < COS_CONE) continue;
+        if (!visibleTo(f)) continue;
+        if (!best || c > best.c) best = { f, c };
       }
       if (best) { locked = best.f; state.visible = true; }
       else if (!locked) state.visible = false;
@@ -121,24 +150,26 @@ export function createAimAssist() {
     if (canvas) canvas.style.display = 'none';
   }
 
+  // Small, tight FF reticle: nothing like the old 58px circle that swallowed the
+  // target. Base scale 1 is a 14px outer ring, 18px faint halo, 8-14px ticks and
+  // a 1.8px dot; the scope/sniper scales are capped so it never grows big again.
   function drawReticle(W, H, col, alpha, scale, lock) {
     const cx = W / 2, cy = H / 2;
     g.save();
     g.globalAlpha = alpha;
-    // outer soft ring + halo
-    g.beginPath(); g.arc(cx, cy, 58 * scale, 0, Math.PI * 2); g.strokeStyle = col; g.lineWidth = 2.5 * scale; g.stroke();
-    g.beginPath(); g.arc(cx, cy, 66 * scale, 0, Math.PI * 2); g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 1.5 * scale; g.stroke();
-    // inner ring
-    g.beginPath(); g.arc(cx, cy, 22 * scale, 0, Math.PI * 2); g.strokeStyle = col; g.lineWidth = 2 * scale; g.stroke();
-    // 4 ticks
+    // faint halo just outside the ring
+    g.beginPath(); g.arc(cx, cy, 18 * scale, 0, Math.PI * 2); g.strokeStyle = 'rgba(255,255,255,.16)'; g.lineWidth = 1 * scale; g.stroke();
+    // outer ring
+    g.beginPath(); g.arc(cx, cy, 14 * scale, 0, Math.PI * 2); g.strokeStyle = col; g.lineWidth = 1.6 * scale; g.stroke();
+    // 4 short ticks
     for (const a of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
       g.beginPath();
-      g.moveTo(cx + Math.sin(a) * 30 * scale, cy - Math.cos(a) * 30 * scale);
-      g.lineTo(cx + Math.sin(a) * 50 * scale, cy - Math.cos(a) * 50 * scale);
-      g.strokeStyle = col; g.lineWidth = 3 * scale; g.stroke();
+      g.moveTo(cx + Math.sin(a) * 8 * scale, cy - Math.cos(a) * 8 * scale);
+      g.lineTo(cx + Math.sin(a) * 14 * scale, cy - Math.cos(a) * 14 * scale);
+      g.strokeStyle = col; g.lineWidth = 1.6 * scale; g.stroke();
     }
     // centre dot
-    g.beginPath(); g.arc(cx, cy, 2.6 * scale, 0, Math.PI * 2); g.fillStyle = lock ? '#ffc440' : '#fff'; g.fill();
+    g.beginPath(); g.arc(cx, cy, 1.8 * scale, 0, Math.PI * 2); g.fillStyle = lock ? '#ffc440' : '#fff'; g.fill();
     g.restore();
   }
 
@@ -152,10 +183,11 @@ export function createAimAssist() {
     if (bodyPx < 2) return;
     const cx = W / 2 + (feet.x) * W / 2;
     const cy = H / 2 - ((feet.y + head.y) / 2) * H / 2;
-    const r = Math.max(10, bodyPx * 0.42);
+    // the target's own projected body radius, but kept small and thin
+    const r = THREE.MathUtils.clamp(bodyPx * 0.42, 8, 26);
     g.save();
     g.strokeStyle = 'rgba(255,196,64,.9)';
-    g.lineWidth = 2;
+    g.lineWidth = 1.5;
     g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
     g.restore();
   }
@@ -173,13 +205,13 @@ export function createAimAssist() {
     if (o.scopeOn) {
       // scoped reticle, zoomed for scope mode
       const zoom = o.p?.weapon?.def.zoom || 1;
-      const scale = Math.min(2.4, Math.max(1.3, zoom * 0.55));
+      const scale = Math.min(1.55, Math.max(1.05, zoom * 0.35)); // outer ring tops out at ~22px
       drawReticle(W, H, col, alpha, scale, lock);
     } else if (!o.sniper) {
       drawReticle(W, H, col, alpha, 1, lock);
     } else {
       // bolt-action sniper outside scope keeps a minimal FF dot ring
-      drawReticle(W, H, col, alpha, 0.6, lock);
+      drawReticle(W, H, col, alpha, 0.8, lock);
     }
     if (lock) drawLockRing(W, H, state.locked, o.camera);
   }
