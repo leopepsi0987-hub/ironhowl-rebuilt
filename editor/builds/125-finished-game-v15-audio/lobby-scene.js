@@ -858,10 +858,15 @@ box(4.6, WALL_H, 0.5, 7.9, WALL_H / 2, FAR_Z - 0.25, M_WALL);
 box(11.2, 1.6, 0.5, 0, OPEN_H + 0.8, FAR_Z - 0.25, M_WALL);
 box(22.4, 0.5, ROOM_LEN, 0, CEIL_Y + 0.40, ROOM_MID, M_WALL);
 // wall ribs, rails, skirting
+// Fares 24 Dec 15:19: z-fighting at the bottom of the side walls. The skirting
+// board and the five ribs per side put their room-facing face on the same
+// plane (x = +-9.91, 0 mm apart, y 0-0.4 at every rib); the rail and the two
+// bay-door posts also shared x = +-9.96 at y 2.5. Skirting now stands 12 cm
+// proud of the ribs (front 9.79); the rail is 4 cm off the posts (front 10.0).
 for (const s of [-1, 1]) {
   for (const z of [-3.4, 0.2, 3.8, 7.4, 11.0]) box(0.28, WALL_H - 0.02, 0.5, s * 10.05, (WALL_H - 0.02) / 2, z, M_STEEL_M);
-  box(0.2, 0.32, 18.1, s * 10.06, 2.5, ROOM_MID, M_STEEL_M);
-  box(0.26, 0.4, 18.5, s * 10.04, 0.2, ROOM_MID, M_STEEL_D);
+  box(0.16, 0.32, 18.1, s * 10.08, 2.5, ROOM_MID, M_STEEL_M);
+  box(0.26, 0.4, 18.5, s * 9.92, 0.2, ROOM_MID, M_STEEL_D);
 }
 // ---------- ceiling: panelled deck, steel trusses, purlins, duct, conduit, hanging downlights ----------
 const ceilDeck = new THREE.Mesh(new THREE.PlaneGeometry(22.4, ROOM_LEN), M_DECK);

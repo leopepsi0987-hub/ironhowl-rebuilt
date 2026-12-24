@@ -163,3 +163,28 @@ builds, anchors report character (0, 0.28, 8), pet (1.2, 0.09, 7.1), podium
 (0, 0.28, 4.2), turntable (-4.95, 0.415, 0.55). Framing of the closer rack, the
 taller ceiling and any remaining flicker on his phone await his screen.
 
+## 2026-12-24 - Pally - The side-wall base strips were on the same plane as the ribs
+
+Fares on the live Build 125, 15:19: "There's still z fighting on the sides
+walls" then "At the buttom". This one was exact coplanarity, not thin parallel
+skins: the skirting board (box 0.26 x 0.4 x 18.5 centred at x 10.04) and the
+five wall ribs per side (box 0.28 x 8.33 x 0.5 centred at x 10.05, z -3.4, 0.2,
+3.8, 7.4, 11.0) both put their room-facing face at x 9.91, 0 mm apart, so each
+rib base (0.5 m wide, 0.4 m tall) was a coplanar patch of two steel tones
+(M_STEEL_M vs M_STEEL_D) on both side walls. The same class on the left wall:
+the rail (front x 9.96 at y 2.5) and the two bay-door posts (front x 9.96)
+were flush.
+
+Fix: skirting moved out to x 9.92 (front 9.79, 12 cm proud of the ribs; back
+10.05, 15 cm off the wall, so the floor-edge hazard strip tucks under its
+front instead of leaving a gap). Rail is 0.16 wide at x 10.08 (front 10.0,
+4 cm behind the door posts, 4 cm off the wall). The side wall-base grime
+planes stay at x 10.15 (5 cm off the wall; behind the skirting below y 0.4,
+clear above it). The rest of the 14:41 pass is untouched: badge 1.8/0.95 at
+PZ 4.2, car, pet pad, operative z=8.0, rack 3.0, camera numbers.
+
+Not verified by eye: no screenshot (captures capped to 28 Dec). node --check on
+lobby-scene.js and main.js plus a static face check of every box and plane in
+the side-wall bottom band (skirting, ribs, rail, bay door, wall-base grime):
+no visible face pair within 3 cm; what remains at 0-1 cm is box backs against
+the wall face or the rib backs, all single-sided and culled.
