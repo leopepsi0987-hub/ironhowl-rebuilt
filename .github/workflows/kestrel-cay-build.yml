@@ -29,7 +29,9 @@ jobs:
           open('editor/builds/125-finished-game-v15-audio/kestrel-world.js', 'w').write(files['kestrel-world.js'])
           PYEOF
           rm -f editor/models/kestrel/tools/payload.part*.b64
-          python3 editor/models/kestrel/tools/build_kestrel.py --root .
+          python3 editor/models/kestrel/tools/reanchor.py > /tmp/kestrel-stats.json
+          head -30 /tmp/kestrel-stats.json
+          rm -f editor/models/kestrel/tools/reanchor.py
           cd editor/builds/125-finished-game-v15-audio
           for f in main.js world.js assets.js config.js window-crossing.js precomputed-spawns.js kestrel-world.js kestrel-manifest.js delivery-inventory.js; do node --input-type=module --check < $f; done
           cd ../../..
