@@ -15,9 +15,9 @@
 import * as THREE from 'three';
 export const CAR_SKINS_BY_CAR = {
   corvette: [
-    { id:'vette-01-midnight-flake', name:'MIDNIGHT FLAKE', finish:'metallic flake', pattern:'flake', base:'#101318', accent:'#3a4356', roughness:0.32, metallic:0.65 },
-    { id:'vette-02-crimson-carbon', name:'CRIMSON CARBON', finish:'carbon weave', pattern:'carbon', base:'#6d1019', accent:'#1a1a1e', roughness:0.38, metallic:0.45 },
-    { id:'vette-03-arctic-stripe', name:'ARCTIC STRIPE', finish:'gloss stripe', pattern:'stripes', base:'#dfe6ea', accent:'#1d4e79', roughness:0.28, metallic:0.35 },
+    { id:'vette-01-midnight-flake', name:'MIDNIGHT FLAKE', finish:'metallic flake', pattern:'flake', base:'#101318', accent:'#3a4356', roughness:0.32, metallic:0.65, aliases:['midnight'] },
+    { id:'vette-02-crimson-carbon', name:'CRIMSON CARBON', finish:'carbon weave', pattern:'carbon', base:'#6d1019', accent:'#1a1a1e', roughness:0.38, metallic:0.45, aliases:['crimson'] },
+    { id:'vette-03-arctic-stripe', name:'ARCTIC STRIPE', finish:'gloss stripe', pattern:'stripes', base:'#dfe6ea', accent:'#1d4e79', roughness:0.28, metallic:0.35, aliases:['arctic'] },
     { id:'vette-04-solar-gold', name:'SOLAR GOLD', finish:'metallic flake', pattern:'flake', base:'#a87b14', accent:'#ffe9a8', roughness:0.3, metallic:0.8 },
     { id:'vette-05-violet-hex', name:'VIOLET HEX', finish:'satin hex', pattern:'hex', base:'#2c1e4f', accent:'#7a5fc0', roughness:0.42, metallic:0.4 },
     { id:'vette-06-racing-green', name:'RACING GREEN', finish:'gloss band', pattern:'band', base:'#0e3d2c', accent:'#c8b26a', roughness:0.3, metallic:0.4 },
@@ -63,12 +63,12 @@ export const CAR_SKINS_BY_CAR = {
     { id:'truck-10-cherry-gloss', name:'CHERRY GLOSS', finish:'gloss flake', pattern:'flake', base:'#5e0f18', accent:'#d95d6a', roughness:0.3, metallic:0.5 },
   ],
 };
-const SAVE_KEY='ih_car_skins';
-export function selectedCarSkin(carId){
-  try{const s=JSON.parse(localStorage.getItem(SAVE_KEY)||'{}');return CAR_SKINS_BY_CAR[carId]?.some(k=>k.id===s[carId])?s[carId]:null;}catch(e){return null;}
-}
-export function setCarSkin(carId,skinId){
-  try{const s=JSON.parse(localStorage.getItem(SAVE_KEY)||'{}');if(skinId)s[carId]=skinId;else delete s[carId];localStorage.setItem(SAVE_KEY,JSON.stringify(s));return true;}catch(e){return false;}
+// One store now: the saved selection (G.sel.carSkin in ih_sel). This only
+// resolves a skin id (or a legacy alias like 'midnight') for a given car.
+export function resolveCarSkin(carId,value){
+  const v=String(value||'').toLowerCase().trim();
+  if(!v)return null;
+  return (CAR_SKINS_BY_CAR[carId]||[]).find(k=>k.id.toLowerCase()===v||(k.aliases||[]).includes(v))||null;
 }
 const texCache=new Map();
 function skinTexture(skin){
@@ -115,9 +115,9 @@ function paintedClone(stock,skin,tex){
   n.transparent=false;n.opacity=1;n.needsUpdate=true;
   bySkin.set(skin.id,n);return n;
 }
-export function applyCarSkin(root,carId,skinId=selectedCarSkin(carId)){
+export function applyCarSkin(root,carId,skinId=null){
   if(!root)return 0;
-  const skin=CAR_SKINS_BY_CAR[carId]?.find(k=>k.id===skinId)||null;
+  const skin=resolveCarSkin(carId,skinId);
   const tex=skin?skinTexture(skin):null;let painted=0;
   root.traverse(o=>{
     if(!o.isMesh)return;

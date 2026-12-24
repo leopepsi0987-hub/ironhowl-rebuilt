@@ -7,7 +7,7 @@ import { stepPeekPose, stepPeekBoom, clampPeekBoom } from './garage-peek.js';
 import { br2WithHiddenActorsSkipped } from './br2-hidden-visuals.js';
 import { friendWeatherChoices } from './friend-weather.js';
 import { MUSE_DANCES } from './muse-dances.js';
-import { applyCarSkin } from './car-skins.js';
+import { applyCarSkin, resolveCarSkin } from './car-skins.js';
 import { BAY_DANCE_ICONS } from "./bay-dance-icons.js";
 // Ironhowl Rebuilt — main game orchestration.
 import * as THREE from 'three';
@@ -32,7 +32,7 @@ import { CLASH, isLone, isArena, LONE_WEAPONS, CLASH_GOODS, makeArena, wallet, c
 import { showBuyView, closeBuyView, tickBuyView } from './clash-shop.js';
 import { composeBr2World } from './br2-water-preview.js';
 import { createLobbyStage } from './lobby-scene.js';
-import { makeLobbyCar, resolveStarterCarSkin } from './lobby-car.js';
+import { makeLobbyCar } from './lobby-car.js';
 import { resolveRank } from './ranks.js';
 
 import { bodyPoint, trackBody } from './br-target.js';
@@ -1543,8 +1543,8 @@ function ownedLobbyCarId() {
   return owned.length ? owned[0].id : 'corvette';
 }
 function lobbyCarSkinId() {
-  const wanted = LOBBY_CAR_SKIN_QUERY || G.sel.carSkin || lobby.carSkin || null;
-  return resolveStarterCarSkin(wanted).id;
+  const wanted = LOBBY_CAR_SKIN_QUERY || G.sel.carSkin || null;
+  return resolveCarSkin(ownedLobbyCarId(), wanted)?.id || 'stock';
 }
 
 function menuScene() {
@@ -1772,11 +1772,11 @@ async function callOwnedCar(id){
       }
     }
     if(!spot){ui.toast('NO ROOM TO CALL YOUR CAR. MOVE TO OPEN GROUND.',2000);return;}
-    if(calledCar?.key===key){calledCar.yaw=spot.yaw;calledCar.speed=0;calledCar.mesh.position.copy(spot.dest);applyCarSkin(calledCar.mesh,id);}
+    if(calledCar?.key===key){calledCar.yaw=spot.yaw;calledCar.speed=0;calledCar.mesh.position.copy(spot.dest);applyCarSkin(calledCar.mesh,id,G.sel.carSkin);}
     else{
       const next=makeCar(source,spot.dest,spot.yaw,key);
       if(calledCar){disposeParkedVisual(calledCar);calledCar.mesh.removeFromParent();const i=brCars.indexOf(calledCar);if(i>=0)brCars.splice(i,1);}
-      applyCarSkin(next.mesh,id);calledCar=next;brCars.push(next);
+      applyCarSkin(next.mesh,id,G.sel.carSkin);calledCar=next;brCars.push(next);
     }
     setCarFooting(calledCar,spot.footing);ui.toast('CAR CALLED',1300);
   } finally {if(carCallRequest===request)carCallRequest=null;}
@@ -1794,7 +1794,7 @@ function spawnBRCars(){
       const y=groundAt(next.x,next.z,p.y+2,6);
       return y!=null&&Math.abs(y-p.y)<1.8&&!rayHit(orig,d,6)&&!rayHit(orig,d.clone().negate(),3)&&(foot=carFooting(p.x,p.z,p.y,a));
     });
-    if(yaw!==undefined){const key=models[brCars.length%models.length];const car=makeCar(A.gltf[key].scene,p,yaw,key);applyCarSkin(car.mesh,key.slice(4));setCarFooting(car,foot);if(world.mapId==='br2'){car.parkedVisual=buildParkedVisual(car);showParkedVisual(car,true);}brCars.push(car);}
+    if(yaw!==undefined){const key=models[brCars.length%models.length];const car=makeCar(A.gltf[key].scene,p,yaw,key);applyCarSkin(car.mesh,key.slice(4),G.sel.carSkin);setCarFooting(car,foot);if(world.mapId==='br2'){car.parkedVisual=buildParkedVisual(car);showParkedVisual(car,true);}brCars.push(car);}
   }
 }
 const lastHowlHud=setupLastHowlHud({cars:ownedCars,canUse:canUseLastHowlControl,pause:()=>togglePause(true),settings:()=>{togglePause(true);G.settingsHook?.();},dance:()=>{audioUnlock();showBayDance(true);},call:callOwnedCar,toast:(...a)=>ui.toast(...a),rank:()=>ui.rankTier});
@@ -2048,13 +2048,13 @@ let dancePackLoad=null;
 function loadDancePack(signal){
   const keys=MUSE_DANCES.map(([id])=>'bay_dance_'+id).filter(k=>!isLoaded(k));
   if(!keys.length)return Promise.resolve(true);
-  dancePackLoad??=ensureKeys(keys,{signal,silent:true,onProgress(){}})
+  dancePackLoad??=ensureKeys(keys,{signal,silent:true})
     .catch(()=>false)
     .finally(()=>{if(keys.some(k=>!isLoaded(k)))dancePackLoad=null;});
   return dancePackLoad;
 }
 // Fade a dance out instead of stopAllAction's hard cut (PR #84).
-function stopDance(char){const a=char.actions[char.current];if(a)a.fadeOut(.18);char.current=null;}
+function stopDance(char){const name=char.current;if(!name)return;char.current=null;const a=char.actions[name];if(!a)return;a.fadeOut(.18);setTimeout(()=>{if(char.current!==name)a.stop();},200);}
 function dancePolar(a,r){return [50+r*Math.sin(a),50-r*Math.cos(a)];}
 function danceSector(a,count,inset,outset){
   const half=Math.PI/count-.014,points=[];
@@ -2313,6 +2313,15 @@ const DEFS_PET_OK = (k) => PET_KEYS.has(k);
       localStorage.setItem('ih_sel',JSON.stringify({...stored,...choices,...(chosenMode?{mode:chosenMode}:{})}));
     } catch(e){ui.toast('SELECTION COULD NOT BE SAVED',2400);}
   };
+  // One car-skin store: fold the old per-car ih_car_skins value for the turntable
+  // car into G.sel.carSkin (saved in ih_sel), then drop the old key.
+  try {
+    const legacy=JSON.parse(localStorage.getItem('ih_car_skins')||'null');
+    if (legacy && typeof legacy==='object') {
+      if (!G.sel.carSkin && legacy[ownedLobbyCarId()]) { G.sel.carSkin=legacy[ownedLobbyCarId()]; saveSel(); }
+      localStorage.removeItem('ih_car_skins');
+    }
+  } catch(e) {}
   // a retired saved character id stays in storage until something else writes;
   // persist the normalized Gold selection once, keeping unrelated saved fields
   if (savedSel.op && savedSel.op !== G.sel.op) saveSel();
@@ -2366,6 +2375,10 @@ const DEFS_PET_OK = (k) => PET_KEYS.has(k);
         if (!ok) { G.sel.pet = lastPet; ui.buildLobby(G.sel, lobbyActions); return; }
       }
       lastPet = G.sel.pet; saveSel(); if (G.state === 'menu') menuScene();
+    },
+    onCarSkin: () => {
+      saveSel(); playSound('select', 0.55);
+      if (G.state === 'menu') menuScene();
     },
     onPack: async () => {
       const choice=G.sel.pack;
