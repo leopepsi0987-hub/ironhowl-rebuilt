@@ -36,3 +36,14 @@
 #sheetbox:has(> .ih-arm){height:min(640px,91vh);border:1px solid #31475d;border-radius:10px;}
 .ih-arm{height:100%;}
 @media(max-height:450px){.ih-arm nav{gap:3px;padding:6px}.ih-arm nav button{min-height:31px;padding:4px 6px}}
+
+/* Rank badge pictures by the player's name (profile card, team list, Last Howl
+   roster). The lobby profile-button rule in mode-picker.css
+   (#menu #profilebtn img) otherwise stretches the badge to the avatar size, so
+   this selector is deliberately more specific than it. */
+#menu #profilebtn .rankbadge{margin-left:2px;gap:0;background:none;border:0;padding:0;border-radius:0;vertical-align:middle;}
+#menu #profilebtn .rankbadge img{width:18px;height:18px;min-width:0;max-width:none;max-height:none;border-radius:0;object-fit:contain;}
+#menu #profilebtn .rankbadge b{font-size:9px;line-height:1;}
+#menu #profilebtn .rankbadge .ranktier{font-size:9px;}
+#teamlist .tm .rankbadge img{width:18px;height:18px;border-radius:0;object-fit:contain;}
+#teamlist .tm .rankbadge{margin-right:4px;}
