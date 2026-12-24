@@ -1438,7 +1438,7 @@ const lobby = { scene: null, cam: null, char: null, pet: null, petBaseY: 0, gues
 function buildLobbyScene() {
   const s = new THREE.Scene();
   lobby.scene = s;
-  lobby.cam = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.08, 340);
+  lobby.cam = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.25, 340);
   try {
     lobby.stage = createLobbyStage(s, { renderer });
     // the stage's contact shade doubles as the party guests' shadow source
@@ -1626,7 +1626,8 @@ function menuScene() {
         m.scale.setScalar(s);
         m.position.multiplyScalar(s);
         // armory wall rack slots: rack matrix (4.65, 2.44, 0.22) ry -0.42, slots local (0, +0.68/0/-0.68, 0.24)
-        const rackSlots = [[4.552, 3.12, 0.439], [4.552, 2.44, 0.439], [4.552, 1.76, 0.439]];
+        // rack matrix now (4.65, 2.44, 3.0) ry -0.42 (rack pulled 2.78 m closer)
+        const rackSlots = [[4.552, 3.12, 3.219], [4.552, 2.44, 3.219], [4.552, 1.76, 3.219]];
         pivot.position.set(rackSlots[i][0], rackSlots[i][1], rackSlots[i][2]);
         pivot.rotation.set(0, i === 1 ? 2.7216 : 1.1508, 0); // M4A1 model points along Z, turn it to lie along the rack like the AK
         pivot.scale.setScalar(1); // AWM is a full rifle, same length class as the AK/M4

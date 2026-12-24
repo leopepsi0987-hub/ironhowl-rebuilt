@@ -136,3 +136,30 @@ What is still missing:
   pad as the starter/default car. Buying another car then re-entering the menu
   swaps the model in (quiet load).
 - Cost: the corvette GLB is 2.25 MB and now rides the lobby bundle at boot.
+
+## 2026-12-24 - Pally - The bay was too long, the rack too far, and the tops were 2 mm apart
+
+Fares on the live Build 125: z-fighting in the studio, room too long, weapons
+too far away. No two boxes were exactly coplanar; what fought were thin parallel
+skins 1-3 mm apart that a phone depth buffer cannot separate at 10-19 m: deck
+plane 6.79 vs roof slab underside 6.80; podium top disc 0.273 vs podium lathe
+top 0.270; pet pad paw 0.082 vs lathe top 0.080; turntable top 0.417 vs plate
+cap 0.415; purlins flush with the deck at 6.79; hatch plate frame strips 1 mm
+under the plate top; floor chevrons 0.013 vs glow planes 0.014; wall-base strip
+1 cm off the far wall. All now 1-2 cm clear; camera near 0.08 -> 0.25 adds ~3x
+depth precision.
+
+Shorter and taller: far wall -9.0 -> -4.0, room 23.2 -> 18.1 m, ceiling 6.79 ->
+8.2 (walls 8.35), ceiling rig lifted as one block with push/pop, opening
+5.2 -> 6.75 with frame and apron following the wall. Rack 2.78 m closer (z 0.22
+-> 3.0) with its arm, glow, ARMORY decal and the three gun slots in main.js
+(0.439 -> 3.219); stopped at 3.0 so its right corner stays inside a 16:9 frame.
+Also fixed a 2.0 depth on the left rack divider (twin is 0.2) that poked a 2 m
+bar toward the camera.
+
+Not verified: no screenshot (captures capped to 28 Dec). Checked with node
+--check and a headless build of lobby-scene.js against a stub three: stage
+builds, anchors report character (0, 0.28, 8), pet (1.2, 0.09, 7.1), podium
+(0, 0.28, 4.2), turntable (-4.95, 0.415, 0.55). Framing of the closer rack, the
+taller ceiling and any remaining flicker on his phone await his screen.
+

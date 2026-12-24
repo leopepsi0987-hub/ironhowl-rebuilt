@@ -804,25 +804,38 @@ function glowPlane(size, x, z, color, opacity) {
   const mm = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({
     map: glowTex, color: 0xffc796, transparent: true, opacity: opacity * 0.34, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false
   }));
-  mm.rotation.x = -Math.PI / 2; mm.position.set(x, 0.014, z); mm.renderOrder = 1;
+  mm.rotation.x = -Math.PI / 2; mm.position.set(x, 0.028, z); mm.renderOrder = 1;
   scene.add(mm);
   return mm;
 }
 
 // ---------- floor & room shell ----------
-const floor = new THREE.Mesh(new THREE.PlaneGeometry(22.4, 23.2), M_FLOOR);
-floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, 2.0); scene.add(floor);
+// Fares 24 Dec: studio too long, rack too far. Far wall 5 m closer, room
+// shorter, ceiling 1.41 m taller, rack 2.78 m closer; anchors, podium, pet
+// pad, turntable, operative z=8.0 and the camera numbers untouched.
+const FAR_Z = -4.0;
+const BACK_Z = 13.6;
+const ROOM_LEN = BACK_Z - (FAR_Z - 0.5);
+const ROOM_MID = (BACK_Z + FAR_Z - 0.5) / 2;
+const WALL_H = 8.35;
+const CEIL_Y = 8.2;
+const CEIL_DY = CEIL_Y - 6.79;
+const OPEN_H = WALL_H - 1.6;
+const RACK_Z = 3.0;
+const RACK_DZ = RACK_Z - 0.22;
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(22.4, ROOM_LEN), M_FLOOR);
+floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, ROOM_MID); scene.add(floor);
 
 const chevMat = (rx, ry) => new THREE.MeshBasicMaterial({ map: T(chevCan, rx, ry) });
 function chevStrip(w, h, x, z, rx, ry) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), chevMat(rx, ry));
-  m.rotation.x = -Math.PI / 2; m.position.set(x, 0.013, z); scene.add(m);
+  m.rotation.x = -Math.PI / 2; m.position.set(x, 0.022, z); scene.add(m);
   return m;
 }
-chevStrip(11.0, 0.55, 0, -8.35, 12, 1);      // opening threshold
-chevStrip(0.42, 13.4, -3.65, -1.2, 1, 16);   // left hazard lane
-chevStrip(0.42, 13.4, 3.65, -1.2, 1, 16);    // right hazard lane
-chevStrip(0.4, 12.0, -9.7, 3.0, 1, 14);      // wall edge left (past the bay door)
+chevStrip(11.0, 0.55, 0, FAR_Z + 0.65, 12, 1);      // opening threshold
+chevStrip(0.42, 9.4, -3.65, 0.8, 1, 16);   // left hazard lane
+chevStrip(0.42, 9.4, 3.65, 0.8, 1, 16);    // right hazard lane
+chevStrip(0.4, 10.0, -9.7, 2.2, 1, 14);      // wall edge left (past the bay door)
 chevStrip(0.4, 16.0, 9.7, 1.5, 1, 18);       // wall edge right
 // ribbed deck hatch plates
 const plates = [[7.9, 3.4, 2.9, 2.3], [7.9, 6.4, 2.9, 2.3], [-8.6, 7.4, 2.4, 2.6], [5.2, 9.2, 3.2, 2.0]];
@@ -830,36 +843,38 @@ for (const [x, z, w, d] of plates) {
   box(w, 0.03, d, x, 0.016, z, M_STEEL_M);
   const n = Math.max(3, Math.round(d / 0.44));
   for (let i = 0; i < n; i++) box(w * 0.86, 0.024, 0.075, x, 0.038, z - d / 2 + (i + 0.5) * (d / n), M_STEEL_D);
-  box(w + 0.14, 0.02, 0.1, x, 0.02, z - d / 2, M_STEEL_D);
-  box(w + 0.14, 0.02, 0.1, x, 0.02, z + d / 2, M_STEEL_D);
-  box(0.1, 0.02, d, x - w / 2, 0.02, z, M_STEEL_D);
-  box(0.1, 0.02, d, x + w / 2, 0.02, z, M_STEEL_D);
+  box(w + 0.14, 0.02, 0.1, x, 0.011, z - d / 2 - 0.04, M_STEEL_D);
+  box(w + 0.14, 0.02, 0.1, x, 0.011, z + d / 2 + 0.04, M_STEEL_D);
+  box(0.1, 0.02, d, x - w / 2 - 0.04, 0.011, z, M_STEEL_D);
+  box(0.1, 0.02, d, x + w / 2 + 0.04, 0.011, z, M_STEEL_D);
 }
 
 // walls
 const WALL_X = 10.5;
-box(0.6, 7.0, 23.2, -WALL_X, 3.5, 2.0, M_WALL);
-box(0.6, 7.0, 23.2, WALL_X, 3.5, 2.0, M_WALL);
-box(4.6, 6.8, 0.5, -7.9, 3.4, -9.25, M_WALL);
-box(4.6, 6.8, 0.5, 7.9, 3.4, -9.25, M_WALL);
-box(11.2, 1.6, 0.5, 0, 6.0, -9.25, M_WALL);
-box(22.4, 0.5, 23.2, 0, 7.05, 2.0, M_WALL);
+box(0.6, WALL_H, ROOM_LEN, -WALL_X, WALL_H / 2, ROOM_MID, M_WALL);
+box(0.6, WALL_H, ROOM_LEN, WALL_X, WALL_H / 2, ROOM_MID, M_WALL);
+box(4.6, WALL_H, 0.5, -7.9, WALL_H / 2, FAR_Z - 0.25, M_WALL);
+box(4.6, WALL_H, 0.5, 7.9, WALL_H / 2, FAR_Z - 0.25, M_WALL);
+box(11.2, 1.6, 0.5, 0, OPEN_H + 0.8, FAR_Z - 0.25, M_WALL);
+box(22.4, 0.5, ROOM_LEN, 0, CEIL_Y + 0.40, ROOM_MID, M_WALL);
 // wall ribs, rails, skirting
 for (const s of [-1, 1]) {
-  for (const z of [-7.0, -3.4, 0.2, 3.8, 7.4, 11.0]) box(0.28, 6.8, 0.5, s * 10.05, 3.4, z, M_STEEL_M);
-  box(0.2, 0.32, 22.4, s * 10.06, 2.5, 2.0, M_STEEL_M);
-  box(0.26, 0.4, 22.8, s * 10.04, 0.2, 2.0, M_STEEL_D);
+  for (const z of [-3.4, 0.2, 3.8, 7.4, 11.0]) box(0.28, WALL_H - 0.02, 0.5, s * 10.05, (WALL_H - 0.02) / 2, z, M_STEEL_M);
+  box(0.2, 0.32, 18.1, s * 10.06, 2.5, ROOM_MID, M_STEEL_M);
+  box(0.26, 0.4, 18.5, s * 10.04, 0.2, ROOM_MID, M_STEEL_D);
 }
 // ---------- ceiling: panelled deck, steel trusses, purlins, duct, conduit, hanging downlights ----------
-const ceilDeck = new THREE.Mesh(new THREE.PlaneGeometry(22.4, 23.2), M_DECK);
-ceilDeck.rotation.x = Math.PI / 2; ceilDeck.position.set(0, 6.79, 2.0); scene.add(ceilDeck);
+const ceilDeck = new THREE.Mesh(new THREE.PlaneGeometry(22.4, ROOM_LEN), M_DECK);
+ceilDeck.rotation.x = Math.PI / 2; ceilDeck.position.set(0, CEIL_Y, ROOM_MID); scene.add(ceilDeck);
 
-const TRUSS_Z = [-7.0, -3.4, 0.2, 3.8, 7.4, 11.0];
+// ceiling rig rides this lift and keeps its local numbers
+push(lm(0, CEIL_DY, 0));
+const TRUSS_Z = [-3.4, 0.2, 3.8, 7.4, 11.0];
 // longitudinal purlins running front-to-back under the deck (small I-section)
 for (const x of [-8.4, -5.6, -2.8, 0, 2.8, 5.6, 8.4]) {
-  box(0.15, 0.03, 22.4, x, 6.775, 2.0, M_STEEL_M);
-  box(0.045, 0.10, 22.4, x, 6.71, 2.0, M_STEEL_D);
-  box(0.15, 0.03, 22.4, x, 6.645, 2.0, M_STEEL_M);
+  box(0.15, 0.03, 18.0, x, 6.755, 4.5, M_STEEL_M);
+  box(0.045, 0.10, 18.0, x, 6.69, 4.5, M_STEEL_D);
+  box(0.15, 0.03, 18.0, x, 6.625, 4.5, M_STEEL_M);
 }
 // cross trusses: I-beam profile, web stiffeners, wall gussets, bolt rows
 for (const z of TRUSS_Z) {
@@ -880,7 +895,7 @@ for (const z of TRUSS_Z) {
   for (const x of [-8.4, -5.6, -2.8, 0, 2.8, 5.6, 8.4]) cyl(0.042, 0.042, 0.02, 6, x, 6.267, z, M_STEEL_L);
 }
 // horizontal tie-rod X bracing between alternating trusses
-for (const b of [0, 2, 4]) {
+for (const b of [0, 2]) {
   const z0 = TRUSS_Z[b], z1 = TRUSS_Z[b + 1];
   for (const s of [-1, 1]) {
     beam([s * 8.4, 6.49, z0], [s * 5.6, 6.49, z1], 0.028, M_STEEL_D, 5);
@@ -888,22 +903,22 @@ for (const b of [0, 2, 4]) {
   }
 }
 // rectangular HVAC duct on the left: flanges, hanger rods, slatted vents
-box(0.92, 0.44, 20.4, -8.3, 5.92, 2.0, M_STEEL_L);
-for (const z of [-7.6, -5.2, -2.8, -0.4, 2.0, 4.4, 6.8, 9.2, 11.6]) {
+box(0.92, 0.44, 17.2, -8.3, 5.92, 4.5, M_STEEL_L);
+for (const z of [-2.8, -0.4, 2.0, 4.4, 6.8, 9.2, 11.6]) {
   box(1.0, 0.5, 0.06, -8.3, 5.92, z, M_STEEL_M);
   for (const dx of [-0.34, 0.34]) cyl(0.018, 0.018, 0.46, 5, -8.3 + dx, 6.36, z, M_STEEL_D);
 }
-for (const z of [-5.8, 1.2, 8.2]) {
+for (const z of [1.2, 8.2]) {
   box(0.64, 0.035, 0.72, -8.3, 5.69, z, M_DEEP);
   for (let i = 0; i < 4; i++) box(0.64, 0.018, 0.05, -8.3, 5.665, z - 0.27 + i * 0.18, M_STEEL_D);
 }
 // round duct and conduit bundle on the right, with clamps and a junction box
-cyl(0.17, 0.17, 19.6, 10, 7.9, 6.08, 2.0, M_STEEL_M, Math.PI / 2, 0, 0);
+cyl(0.17, 0.17, 17.4, 10, 7.9, 6.08, 4.5, M_STEEL_M, Math.PI / 2, 0, 0);
 for (const z of TRUSS_Z) {
   box(0.46, 0.05, 0.08, 7.9, 6.26, z, M_STEEL_D);
   cyl(0.19, 0.19, 0.05, 10, 7.9, 6.08, z + 1.1, M_STEEL_D, Math.PI / 2, 0, 0);
 }
-for (const [x, r] of [[6.55, 0.032], [6.64, 0.026], [6.73, 0.04], [6.84, 0.024]]) cyl(r, r, 22.0, 6, x, 6.10, 2.0, M_STEEL_D, Math.PI / 2, 0, 0);
+for (const [x, r] of [[6.55, 0.032], [6.64, 0.026], [6.73, 0.04], [6.84, 0.024]]) cyl(r, r, 17.4, 6, x, 6.10, 4.5, M_STEEL_D, Math.PI / 2, 0, 0);
 for (const z of TRUSS_Z) {
   box(0.46, 0.03, 0.06, 6.7, 6.05, z, M_STEEL_M);
   cyl(0.012, 0.012, 0.22, 4, 6.5, 6.17, z, M_STEEL_D);
@@ -911,7 +926,7 @@ for (const z of TRUSS_Z) {
 }
 box(0.34, 0.26, 0.5, 6.7, 6.16, 3.8, M_STEEL_M);
 box(0.28, 0.03, 0.44, 6.7, 6.3, 3.8, M_STEEL_D);
-for (const [x, r] of [[-3.15, 0.03], [-3.05, 0.024]]) cyl(r, r, 22.4, 6, x, 6.12, 2.0, M_STEEL_D, Math.PI / 2, 0, 0);
+for (const [x, r] of [[-3.15, 0.03], [-3.05, 0.024]]) cyl(r, r, 17.6, 6, x, 6.12, 4.6, M_STEEL_D, Math.PI / 2, 0, 0);
 for (const z of TRUSS_Z) {
   box(0.3, 0.03, 0.05, -3.1, 6.07, z, M_STEEL_M);
   cyl(0.01, 0.01, 0.22, 4, -3.1, 6.18, z, M_STEEL_D);
@@ -919,9 +934,9 @@ for (const z of TRUSS_Z) {
 // hanging warm downlights (shade, bulb, rod, ceiling rose)
 function pendant(x, z, bulbY) {
   const rimY = bulbY - 0.06, shadeTop = rimY + 0.25;
-  const rodLen = 6.76 - shadeTop;
+  const rodLen = 6.73 - shadeTop;
   cyl(0.016, 0.016, rodLen, 5, x, shadeTop + rodLen / 2, z, M_STEEL_D);
-  cyl(0.085, 0.085, 0.05, 10, x, 6.765, z, M_STEEL_D);
+  cyl(0.085, 0.085, 0.05, 10, x, 6.75, z, M_STEEL_D);
   lathe([[0.02, 0.25], [0.065, 0.25], [0.08, 0.21], [0.33, 0.02], [0.355, 0.0], [0.345, 0.0], [0.09, 0.20], [0.07, 0.235], [0.02, 0.235]], 20, x, rimY, z, M_LAMP_SHADE);
   torus(0.35, 0.012, 5, 20, x, rimY + 0.005, z, M_STEEL_D, Math.PI / 2, 0, 0);
   addGeo(new THREE.SphereGeometry(0.06, 10, 8), M_COOL, lm(x, bulbY, z));
@@ -929,33 +944,35 @@ function pendant(x, z, bulbY) {
 }
 pendant(0, 2.5, 5.8);
 pendant(-6.5, 6.0, 5.4);
-pendant(6.5, -4.0, 5.0);
-pendant(-3.0, -5.6, 5.95);
+pendant(6.5, -1.6, 5.0);
+pendant(-3.0, -1.0, 5.95);
 pendant(4.6, 8.6, 5.7);
+pop();
 
-// hangar opening frame
+// hangar opening frame rides the far wall; opening 1.55 m taller
+const OPEN_DY = OPEN_H - 5.2;
 for (const s of [-1, 1]) {
-  box(0.85, 5.9, 0.95, s * 6.02, 2.95, -9.08, M_STEEL_D);
-  box(1.0, 0.28, 1.05, s * 6.02, 5.72, -9.08, M_STEEL_M);
-  box(0.95, 0.22, 1.0, s * 6.02, 0.11, -9.08, M_STEEL_M);
-  box(0.08, 1.05, 0.09, s * 5.56, 2.7, -8.97, s < 0 ? M_EMBER : M_CYAN);
-  box(0.16, 5.3, 0.14, s * 5.68, 2.7, -8.9, M_STEEL_L);
-  box(0.7, 0.7, 0.97, s * 5.38, 5.02, -9.08, M_STEEL_D, 0, 0, s * Math.PI / 4);
+  box(0.85, 5.9 + OPEN_DY, 0.95, s * 6.02, (5.9 + OPEN_DY) / 2, FAR_Z - 0.08, M_STEEL_D);
+  box(1.0, 0.28, 1.05, s * 6.02, 5.72 + OPEN_DY, FAR_Z - 0.08, M_STEEL_M);
+  box(0.95, 0.22, 1.0, s * 6.02, 0.11, FAR_Z - 0.08, M_STEEL_M);
+  box(0.08, 1.05, 0.09, s * 5.56, 2.7, FAR_Z + 0.03, s < 0 ? M_EMBER : M_CYAN);
+  box(0.16, 5.3 + OPEN_DY, 0.14, s * 5.68, (5.3 + OPEN_DY) / 2, FAR_Z + 0.1, M_STEEL_L);
+  box(0.7, 0.7, 0.97, s * 5.38, 5.02 + OPEN_DY, FAR_Z - 0.08, M_STEEL_D, 0, 0, s * Math.PI / 4);
 }
-box(12.9, 0.72, 0.95, 0, 5.84, -9.08, M_STEEL_D);
-box(12.5, 0.3, 1.02, 0, 5.58, -9.06, M_STEEL_M);
+box(12.9, 0.72, 0.95, 0, 5.84 + OPEN_DY, FAR_Z - 0.08, M_STEEL_D);
+box(12.5, 0.3, 1.02, 0, 5.58 + OPEN_DY, FAR_Z - 0.06, M_STEEL_M);
 // launch apron outside the opening
-box(11.4, 0.7, 0.35, 0, -0.36, -9.65, M_STEEL_D);
-box(11.2, 0.12, 1.55, 0, -0.06, -10.6, M_STEEL_M);
-box(11.2, 0.045, 0.09, 0, 0.03, -11.3, M_STEEL_L);
+box(11.4, 0.7, 0.35, 0, -0.36, FAR_Z - 0.65, M_STEEL_D);
+box(11.2, 0.12, 1.55, 0, -0.06, FAR_Z - 1.6, M_STEEL_M);
+box(11.2, 0.045, 0.09, 0, 0.03, FAR_Z - 2.3, M_STEEL_L);
 // back wall accent bands
 for (const s of [-1, 1]) {
-  box(4.6, 0.16, 0.1, s * 7.9, 2.2, -8.97, M_STEEL_M);
-  box(4.6, 0.5, 0.14, s * 7.9, 0.38, -8.95, M_STEEL_D);
+  box(4.6, 0.16, 0.1, s * 7.9, 2.2, FAR_Z + 0.03, M_STEEL_M);
+  box(4.6, 0.5, 0.14, s * 7.9, 0.38, FAR_Z + 0.05, M_STEEL_D);
 }
-box(1.1, 0.06, 0.06, -8.35, 2.2, -8.9, M_EMBER);
-box(1.1, 0.06, 0.06, 8.35, 2.2, -8.9, M_STEEL_L);
-glowPlane(4.0, -6.2, -5.8, 0xff7a35, 0.2);
+box(1.1, 0.06, 0.06, -8.35, 2.2, FAR_Z + 0.1, M_EMBER);
+box(1.1, 0.06, 0.06, 8.35, 2.2, FAR_Z + 0.1, M_STEEL_L);
+glowPlane(4.0, -6.2, -2.6, 0xff7a35, 0.2);
 
 // ---------- left wall: ember bay door ----------
 {
@@ -977,7 +994,7 @@ glowPlane(4.0, -6.2, -5.8, 0xff7a35, 0.2);
 for (const [y, r] of [[4.9, 0.09], [4.62, 0.07], [5.2, 0.06]]) cyl(r, r, 18.5, 8, 9.9, y, 2.6, M_STEEL_M, Math.PI / 2, 0, 0);
 for (const z of [-5.0, -1.2, 2.6, 6.4, 10.2]) box(0.2, 0.44, 0.2, 9.88, 4.76, z, M_STEEL_D);
 for (const z of [-2.4, 6.2]) box(0.05, 2.1, 0.09, 10.16, 2.75, z, M_STEEL_L);
-addDecal(smallLabelCanvas('ARMORY'), 1.6, 0.4, 10.16, 4.15, -1.2, 0, -Math.PI / 2);
+addDecal(smallLabelCanvas('ARMORY'), 1.6, 0.4, 10.16, 4.15, -1.2 + RACK_DZ, 0, -Math.PI / 2);
 
 // ---------- back wall identity decals ----------
 // ---------- game logo sign on the back wall (editor/branding/logo.png) ----------
@@ -994,15 +1011,15 @@ function emblemPart(pts, depth, bevel, mat, z) {
   geo.translate(0, 0, -depth / 2);
   addGeo(geo, mat, lm(-8.33, 5.28, z));
 }
-addDecal(textCanvas('FROSTLINE', 'FROZEN FRONTIER DIVISION'), 3.5, 0.875, 8.35, 4.7, -8.96);
+addDecal(textCanvas('FROSTLINE', 'FROZEN FRONTIER DIVISION'), 3.5, 0.875, 8.35, 4.7, FAR_Z + 0.04);
 const backHaz = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 0.26), chevMat(9, 1));
-backHaz.position.set(8.35, 4.05, -8.96); scene.add(backHaz);
-addDecal(floorEmblemCanvas(), 4.6, 4.6, 0, 0.024, 8.0, -Math.PI / 2, 0, { opacity: 0.86 });
+backHaz.position.set(8.35, 4.05, FAR_Z + 0.04); scene.add(backHaz);
+addDecal(floorEmblemCanvas(), 4.6, 4.6, 0, 0.034, 8.0, -Math.PI / 2, 0, { opacity: 0.86 });
 
 // ---------- character podium (centre) ----------
 const PX = 0, PZ = 4.2;
 const CHAR_Z = 8.0; // character stands on the floor wolf emblem; the podium (PZ) stays free for the rank display
-lathe([[0, 0], [1.92, 0], [1.92, 0.1], [1.82, 0.2], [1.5, 0.255], [0.7, 0.27], [0, 0.27]], 48, PX, 0, PZ, M_STEEL_D);
+lathe([[0, 0], [1.92, 0], [1.92, 0.1], [1.82, 0.2], [1.5, 0.255], [0.7, 0.255], [0, 0.255]], 48, PX, 0, PZ, M_STEEL_D);
 torus(1.88, 0.05, 6, 56, PX, 0.13, PZ, M_STEEL_L);
 torus(1.71, 0.03, 6, 56, PX, 0.235, PZ, M_CYAN);
 torus(1.9, 0.028, 5, 56, PX, 0.03, PZ, M_STEEL_D);
@@ -1023,7 +1040,7 @@ glowPlane(6.8, PX, PZ, 0x2f9be0, 0.22);
 
 // ---------- pet pad (beside podium) ----------
 const PetX = 1.2, PetZ = 7.1; // pet pad beside the operative on the wolf emblem
-lathe([[0, 0], [0.64, 0], [0.64, 0.045], [0.55, 0.08], [0, 0.08]], 32, PetX, 0, PetZ, M_STEEL_D);
+lathe([[0, 0], [0.64, 0], [0.64, 0.045], [0.55, 0.068], [0, 0.068]], 32, PetX, 0, PetZ, M_STEEL_D);
 torus(0.585, 0.024, 5, 36, PetX, 0.075, PetZ, M_CYAN);
 const pawTop = new THREE.Mesh(new THREE.CircleGeometry(0.5, 32), new THREE.MeshStandardMaterial({
   map: T(pawCanvas(), 1, 1, true), roughness: 0.45, metalness: 0.3, emissive: 0x20221c, emissiveIntensity: 0.3
@@ -1047,15 +1064,15 @@ box(1.15, 0.13, 0.5, TX, 0.065, TZ + 2.72, M_STEEL_M);
 box(1.0, 0.045, 0.06, TX, 0.14, TZ + 2.47, M_STEEL_L);
 glowPlane(8.4, TX, TZ, 0x2f6fe8, 0.26);
 const spin = new THREE.Group(); spin.position.set(TX, 0.415, TZ); scene.add(spin);
-const plateMesh = new THREE.Mesh(new THREE.CylinderGeometry(1.96, 2.0, 0.07, 48), M_STEEL_M);
-plateMesh.position.y = -0.035; spin.add(plateMesh);
+const plateMesh = new THREE.Mesh(new THREE.CylinderGeometry(1.96, 2.0, 0.06, 48), M_STEEL_M);
+plateMesh.position.y = -0.04; spin.add(plateMesh);
 const ttTop = new THREE.Mesh(new THREE.CircleGeometry(1.9, 48), new THREE.MeshStandardMaterial({ map: turntableTex, roughness: 0.44, metalness: 0.45 }));
 ttTop.rotation.x = -Math.PI / 2; ttTop.position.y = 0.002; spin.add(ttTop);
 const carAnchor = new THREE.Object3D(); carAnchor.name = 'anchor_car'; carAnchor.position.set(0, 0.02, 0); spin.add(carAnchor);
 
 // ---------- weapon rack + arm (right) ----------
 const W = new THREE.Matrix4().compose(
-  new THREE.Vector3(4.65, 2.44, 0.22),
+  new THREE.Vector3(4.65, 2.44, RACK_Z),
   new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -0.42, 0)),
   new THREE.Vector3(1, 1, 1)
 );
@@ -1087,7 +1104,7 @@ for (const [, cy] of [[1, 0.68], [2, 0], [3, -0.68]]) {
   box(2.05, 0.075, 0.2, 0, cy - 0.27, 0.07, M_STEEL_D);
   box(1.4, 0.045, 0.05, 0, cy - 0.27, 0.18, M_STEEL_M);
   box(0.36, 0.03, 0.03, 0, cy - 0.27, 0.205, M_STEEL_L);
-  box(0.12, 0.22, 2.0, -0.78, cy - 0.2, 0.08, M_STEEL_M);
+  box(0.12, 0.22, 0.2, -0.78, cy - 0.2, 0.08, M_STEEL_M);
   box(0.12, 0.22, 0.2, 0.78, cy - 0.2, 0.08, M_STEEL_M);
 }
 for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
@@ -1104,21 +1121,21 @@ box(0.06, 0.42, 0.05, 1.6, -0.5, 0.13, M_EMBER);
 pop();
 
 // rack arm from the right wall
-const elbow = new THREE.Vector3(7.55, 3.62, 0.05);
+const elbow = new THREE.Vector3(7.55, 3.62, 0.05 + RACK_DZ);
 const cornerHi = new THREE.Vector3(1.05, 0.92, -0.12).applyMatrix4(W);
 const cornerLo = new THREE.Vector3(1.05, -0.9, -0.12).applyMatrix4(W);
-cyl(0.42, 0.42, 0.5, 12, 9.95, 3.35, -0.5, M_STEEL_D, 0, 0, Math.PI / 2);
-torus(0.34, 0.06, 6, 24, 9.7, 3.35, -0.5, M_STEEL_M, 0, Math.PI / 2, 0);
-beam([9.55, 3.4, -0.42], [7.85, 3.6, -0.05], 0.2, M_STEEL_M, 8);
-beam([9.55, 3.1, -0.18], [7.85, 3.38, 0.16], 0.12, M_STEEL_D, 8);
+cyl(0.42, 0.42, 0.5, 12, 9.95, 3.35, -0.5 + RACK_DZ, M_STEEL_D, 0, 0, Math.PI / 2);
+torus(0.34, 0.06, 6, 24, 9.7, 3.35, -0.5 + RACK_DZ, M_STEEL_M, 0, Math.PI / 2, 0);
+beam([9.55, 3.4, -0.42 + RACK_DZ], [7.85, 3.6, -0.05 + RACK_DZ], 0.2, M_STEEL_M, 8);
+beam([9.55, 3.1, -0.18 + RACK_DZ], [7.85, 3.38, 0.16 + RACK_DZ], 0.12, M_STEEL_D, 8);
 cyl(0.34, 0.34, 0.5, 12, elbow.x, elbow.y, elbow.z, M_STEEL_D, Math.PI / 2, 0, 0);
 torus(0.36, 0.045, 6, 24, elbow.x, elbow.y + 0.02, elbow.z + 0.25, M_STEEL_L, 0, 0, 0);
-beam([7.45, 3.55, 0.12], [cornerHi.x + 0.1, cornerHi.y, cornerHi.z], 0.16, M_STEEL_M, 8);
-beam([7.5, 3.85, 0.0], [cornerHi.x, cornerHi.y + 0.15, cornerHi.z - 0.05], 0.09, M_STEEL_D, 8);
-beam([9.75, 1.85, 0.4], [cornerLo.x + 0.1, cornerLo.y, cornerLo.z], 0.11, M_STEEL_D, 8);
-cyl(0.22, 0.22, 0.34, 10, 9.8, 1.8, 0.45, M_STEEL_D, 0, 0, Math.PI / 2);
-torus(0.24, 0.045, 6, 20, 9.62, 1.8, 0.45, M_STEEL_L, 0, Math.PI / 2, 0);
-glowPlane(4.6, 4.65, 0.6, 0x27b9e8, 0.14);
+beam([7.45, 3.55, 0.12 + RACK_DZ], [cornerHi.x + 0.1, cornerHi.y, cornerHi.z], 0.16, M_STEEL_M, 8);
+beam([7.5, 3.85, 0.0 + RACK_DZ], [cornerHi.x, cornerHi.y + 0.15, cornerHi.z - 0.05], 0.09, M_STEEL_D, 8);
+beam([9.75, 1.85, 0.4 + RACK_DZ], [cornerLo.x + 0.1, cornerLo.y, cornerLo.z], 0.11, M_STEEL_D, 8);
+cyl(0.22, 0.22, 0.34, 10, 9.8, 1.8, 0.45 + RACK_DZ, M_STEEL_D, 0, 0, Math.PI / 2);
+torus(0.24, 0.045, 6, 20, 9.62, 1.8, 0.45 + RACK_DZ, M_STEEL_L, 0, Math.PI / 2, 0);
+glowPlane(4.6, 4.65, 0.6 + RACK_DZ, 0x27b9e8, 0.14);
 
 // ---------- anchors ----------
 const anchors = {};
@@ -1233,16 +1250,16 @@ fillL.position.set(3, 6, 12); fillL.target.position.set(0, 1.2, 0); scene.add(fi
 scene.add(new THREE.HemisphereLight(0xdfe8ef, 0x242826, 0.25));
 scene.add(new THREE.AmbientLight(0xdce6ea, 0.03));
 // soft daylight spill from the hangar opening so the eye is pulled outside
-const openL = new THREE.PointLight(0xdbe9ff, 5, 24, 2); openL.position.set(0, 3.4, -7.6); scene.add(openL);
-const lamp1 = new THREE.PointLight(0xffd2a0, 7, 14, 2); lamp1.position.set(0, 5.8, 2.5); scene.add(lamp1);
-const lamp2 = new THREE.PointLight(0xffd2a0, 6, 12, 2); lamp2.position.set(-6.5, 5.4, 6.0); scene.add(lamp2);
-const lamp3 = new THREE.PointLight(0xffd2a0, 6, 12, 2); lamp3.position.set(6.5, 5.0, -4.0); scene.add(lamp3);
+const openL = new THREE.PointLight(0xdbe9ff, 5, 24, 2); openL.position.set(0, 4.2, FAR_Z + 1.4); scene.add(openL);
+const lamp1 = new THREE.PointLight(0xffd2a0, 7, 14, 2); lamp1.position.set(0, 5.8 + CEIL_DY, 2.5); scene.add(lamp1);
+const lamp2 = new THREE.PointLight(0xffd2a0, 6, 12, 2); lamp2.position.set(-6.5, 5.4 + CEIL_DY, 6.0); scene.add(lamp2);
+const lamp3 = new THREE.PointLight(0xffd2a0, 6, 12, 2); lamp3.position.set(6.5, 5.0 + CEIL_DY, -1.6); scene.add(lamp3);
 const bayLamp = new THREE.PointLight(0xffb877, 7, 9, 2); bayLamp.position.set(-9.2, 2.3, 1.9); scene.add(bayLamp);
 // warm pendant pools on the floor
 const pool = new THREE.SpotLight(0xffc58a, 68, 20, 0.62, 0.8, 2);
-pool.position.set(0, 5.72, 2.5); pool.target.position.set(0, 0, 2.5); scene.add(pool, pool.target);
+pool.position.set(0, 5.72 + CEIL_DY, 2.5); pool.target.position.set(0, 0, 2.5); scene.add(pool, pool.target);
 const pool2 = new THREE.SpotLight(0xffc58a, 30, 16, 0.55, 0.85, 2);
-pool2.position.set(-6.5, 5.32, 6.0); pool2.target.position.set(-6.5, 0, 6.0); scene.add(pool2, pool2.target);
+pool2.position.set(-6.5, 5.32 + CEIL_DY, 6.0); pool2.target.position.set(-6.5, 0, 6.0); scene.add(pool2, pool2.target);
 
 // ---------- contact shading: soft discs under props, grime at wall base, floor oil and wet patches ----------
 function shadowCanvas() {
@@ -1256,7 +1273,7 @@ function shadowCanvas() {
 const shadowTex = T(shadowCanvas(), 1, 1, true);
 function contactShadow(size, x, z, opacity) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity, depthWrite: false, toneMapped: false }));
-  m.rotation.x = -Math.PI / 2; m.position.set(x, 0.011, z); m.renderOrder = 0;
+  m.rotation.x = -Math.PI / 2; m.position.set(x, 0.024, z); m.renderOrder = 0;
   scene.add(m);
   return m;
 }
@@ -1276,10 +1293,10 @@ function wallBase(w, x, y, z, ry) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 1.35), new THREE.MeshBasicMaterial({ map: wallBaseTex, transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false }));
   m.position.set(x, y, z); m.rotation.y = ry; m.renderOrder = 1; scene.add(m); return m;
 }
-wallBase(23.0, -10.17, 0.67, 2.0, Math.PI / 2);
-wallBase(23.0, 10.17, 0.67, 2.0, -Math.PI / 2);
-wallBase(4.6, -7.9, 0.67, -8.99, 0);
-wallBase(4.6, 7.9, 0.67, -8.99, 0);
+wallBase(17.7, -10.15, 0.67, ROOM_MID, Math.PI / 2);
+wallBase(17.7, 10.15, 0.67, ROOM_MID, -Math.PI / 2);
+wallBase(4.6, -7.9, 0.67, FAR_Z + 0.03, 0);
+wallBase(4.6, 7.9, 0.67, FAR_Z + 0.03, 0);
 function floorGrimeCanvas() {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 1024;
   const g = c.getContext('2d'); const r = mulberry(91);
@@ -1307,8 +1324,8 @@ function floorGrimeCanvas() {
   return c;
 }
 const grimeTex = T(floorGrimeCanvas(), 1, 1, true);
-const grime = new THREE.Mesh(new THREE.PlaneGeometry(22.3, 23.1), new THREE.MeshBasicMaterial({ map: grimeTex, transparent: true, depthWrite: false, toneMapped: false }));
-grime.rotation.x = -Math.PI / 2; grime.position.set(0, 0.007, 2.0); grime.renderOrder = 0; scene.add(grime);
+const grime = new THREE.Mesh(new THREE.PlaneGeometry(22.3, ROOM_LEN - 0.1), new THREE.MeshBasicMaterial({ map: grimeTex, transparent: true, depthWrite: false, toneMapped: false }));
+grime.rotation.x = -Math.PI / 2; grime.position.set(0, 0.008, ROOM_MID); grime.renderOrder = 0; scene.add(grime);
 
 // ---------- real CC0 photo textures (Poly Haven; editor/lobby-tex/SOURCES.md) ----------
 // Swap the hand-painted canvases for real photo PBR sets once they arrive; the
