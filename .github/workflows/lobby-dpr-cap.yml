@@ -1,0 +1,33 @@
+name: lobby-dpr-cap
+on:
+  push:
+    paths:
+      - .github/workflows/lobby-dpr-cap.yml
+permissions:
+  contents: write
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: pally/lobby-phone-perf
+      - name: Raise touch lobby DPR cap from 1 to 1.25
+        run: |
+          set -e
+          python3 - <<'PYEOF'
+          p = 'editor/builds/125-finished-game-v15-audio/main.js'
+          s = open(p, encoding='utf-8').read()
+          old = "  const cap = IS_TOUCH && !inMatch ? 1 : 2;\n"
+          new = "  const cap = IS_TOUCH && !inMatch ? 1.25 : 2;\n"
+          assert s.count(old) == 1, s.count(old)
+          open(p, 'w', encoding='utf-8').write(s.replace(old, new))
+          print('dpr cap raised')
+          PYEOF
+          node --input-type=module --check < editor/builds/125-finished-game-v15-audio/main.js
+          git config user.name "pally-bot"
+          git config user.email "pally-bot@users.noreply.github.com"
+          git add -A
+          git rm -q .github/workflows/lobby-dpr-cap.yml
+          git commit -m "Build 125 lobby phone: raise touch lobby DPR cap to 1.25"
+          git push origin HEAD:pally/lobby-phone-perf
