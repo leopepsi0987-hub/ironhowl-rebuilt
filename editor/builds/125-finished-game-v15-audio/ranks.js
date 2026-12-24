@@ -1,1 +1,90 @@
-Ly8gSXJvbmhvd2wg4oCUIHJhbmsgdGllcnMsIHRoZSBwbGF5ZXIncyBwZXItbW9kZSByYW5rcyBhbmQgdGhlIGJhZGdlIHJlc29sdmVyLgovLwovLyBSYW5rcyBhcmUgcGVyIG1vZGUgKEZhcmVzLCAyNCBEZWMpOiB0aGUgNHY0IC8gQlIgdHJhY2sgaGFzIGl0cyBvd24gcmFuaywKLy8gTGFzdCBIb3dsIGhhcyBpdHMgb3duLCBhbmQgMnYyIHNob3dzIHRoZSBwbGF5ZXIncyBISUdIRVNUIHJhbmsuIFRoZSBsb2JieQovLyBwb2RpdW0gYmFkZ2UgYW5kIHRoZSBIVUQgYmFkZ2UgYnkgdGhlIHBsYXllcidzIG5hbWUgYm90aCBjb21lIGZyb20KLy8gcmVzb2x2ZVJhbmsoKSBmb3IgdGhlIG1vZGUgdGhlIHBsYXllciBoYXMgc2VsZWN0ZWQuCi8vCi8vIENoYW5nZSB0aGUgcGxheWVyJ3MgYmFkZ2VzIGluIFJBTktTLiBUZXN0IG92ZXJyaWRlczoKLy8gICA/cmFuaz08dGllcj4gICAgICAgICAgICAgICAgICBmb3JjZSBhIGJhZGdlIChicm9uemUgc2lsdmVyIGdvbGQgZGlhbW9uZCByb3lhbCBjcmltc29uIGNlbGVzdGlhbCBsZWdlbmQpCi8vICAgP21vZGU9bGFzdF9ob3dsIHwgNHY0IHwgMnYyICAgcGljayB0aGUgbW9kZSBhdCBib290CgpleHBvcnQgY29uc3QgUkFOS19USUVSUyA9IFsnYnJvbnplJywgJ3NpbHZlcicsICdnb2xkJywgJ2RpYW1vbmQnLCAncm95YWwnLCAnY3JpbXNvbicsICdjZWxlc3RpYWwnLCAnbGVnZW5kJ107CgovLyBUaGUgcGxheWVyJ3MgcmFua3MsIGtleWVkIGJ5IHJhbmsgdHJhY2suCmV4cG9ydCBjb25zdCBSQU5LUyA9IHsKICBicjogJ2dvbGQnLCAgICAgICAgICAvLyA0djQgKENsYXNoIFNxdWFkKSAvIEJSIHRyYWNrCiAgbGFzdEhvd2w6ICdjcmltc29uJywgLy8gTGFzdCBIb3dsCn07CgpleHBvcnQgY29uc3QgUkFOS19NT0RFTFMgPSB7CiAgYnJvbnplOiAgICAnbW9kZWxzL3JhbmtzL3JhbmsxX2Jyb256ZS5nbGInLAogIHNpbHZlcjogICAgJ21vZGVscy9yYW5rcy9yYW5rMl9zaWx2ZXIuZ2xiJywKICBnb2xkOiAgICAgICdtb2RlbHMvcmFua3MvcmFua zNfZ29sZC5nbGInLAogIGRpYW1vbmQ6ICAgJ21vZGVscy9yYW5rcy9yYW5rNF9kaWFtb25kLmdsYicsCiAgcm95YWw6ICAgICAnbW9kZWxzL3JhbmtzL3Jhbms1X3JveWFsLmdsYicsCiAgY3JpbXNvbjogICAnbW9kZWxzL3JhbmtzL3Jhbms2X2NyaW1zb24uZ2xiJywKICBjZWxlc3RpYWw6ICdtb2RlbHMvcmFua3MvcmFuazdfY2VsZXN0aWFsLmdsYicsCiAgbGVnZW5kOiAgICAnbW9kZWxzL3JhbmtzL3Jhbms4X2xlZ2VuZC5nbGInLAp9OwoKZXhwb3J0IGNvbnN0IFJBTktfQ09MT1JTID0gewogIGJyb256ZTogJyNjMDdhNDUnLCBzaWx2ZXI6ICcjY2RkM2RhJywgZ29sZDogJyNmMmIzMmInLCBkaWFtb25kOiAnIzc4ZTZmNycsCiAgcm95YWw6ICcjOGE2YmZmJywgY3JpbXNvbjogJyNlODQ1NmInLCBjZWxlc3RpYWw6ICcjZmZkMGYyJywgbGVnZW5kOiAnI2ZmNWYzZCcsCn07CgpmdW5jdGlvbiBxdWVyeSgpIHsKICB0cnkgeyByZXR1cm4gbmV3IFVSTFNlYXJjaFBhcmFtcyhsb2NhdGlvbi5zZWFyY2gpOyB9IGNhdGNoIChlKSB7IHJldHVybiBuZXcgVVJMU2VhcmNoUGFyYW1zKCcnKTsgfQp9CgpleHBvcnQgZnVuY3Rpb24gcmFua1RpZXIodmFsdWUpIHsKICBjb25zdCB0ID0gU3RyaW5nKHZhbHVlIHx8ICcnKS50b0xvd2VyY2FzZSgpLnRyaW0oKTsKICByZXR1cm4gUkFOS19USUVSUy5pbmNsdWRlcyh0KSA/IHQgOiBudWxsOwp9CgpleHBvcnQgZnVuY3Rpb24gcmFua0xhYmVsKHRpZXIpIHsKICByZXR1cm4gKHJhbmtUaWVyKHRpZXIpIHx8ICdicm9uemUnKS50b1VwcGVyQ2FzZSgpOwp9CgovLyAydjIgc2hvd3MgdGhlIHRvcCByYW5rIGFtb25nIHRoZSBwbGF5ZXIncyByYW5rcy4KZXhwb3J0IGZ1bmN0aW9uIHRvcFJhbmsocmFua3MgPSBSQU5LUykgewogIGxldCBiZXN0ID0gbnVsbDsKICBmb3IgKGNvbnN0IHZhbHVlIG9mIE9iamVjdC52YWx1ZXMocmFua3MgfHwge30pKSB7CiAgICBjb25zdCB0ID0gcmFua1RpZXIodmFsdWUpOwogICAgaWYgKHQgJiYgKGJlc3QgPT09IG51bGwgfHwgUkFOS19USUVSUy5pbmRleE9mKHQpID4gUkFOS19USUVSUy5pbmRleE9mKGJlc3QpKSkgYmVzdCA9IHQ7CiAgfQogIHJldHVybiBiZXN0IHx8ICdicm9uemUnOwp9CgpleHBvcnQgZnVuY3Rpb24gcmFua0tleUZvck1vZGUobW9kZUlkKSB7CiAgY29uc3QgaWQgPSBTdHJpbmcobW9kZUlkIHx8ICcnKTsKICBpZiAoaWQuc3RhcnRzV2l0aCgnbGFzdC1ob3dsJykpIHJldHVybiAnbGFzdEhvd2wnOyAvLyBMYXN0IEhvd2wsIGV2ZXJ5IHNxdWFkIHNpemUKICBpZiAoaWQgPT09ICdsb25lLXdvbGYtMicpIHJldHVybiAndG9wJzsgICAgICAgICAgICAvLyAydjIgc2hvd3MgdGhlIGhpZ2hlc3QgcmFuawogIHJldHVybiAnYnInOyAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIC8vIDR2NCAoY2xhc2gtc3F1YWQtNCkgYW5kIHRoZSBvdGhlciBhcmVuYSBtb2Rlcwp9CgovLyBUaGUgYmFkZ2UgZm9yIHRoZSBtb2RlIHRoZSBwbGF5ZXIgaGFzIHNlbGVjdGVkLiA/cmFuaz0gb3ZlcnJpZGVzIGl0IGZvciB0ZXN0cy4KZXhwb3J0IGZ1bmN0aW9uIHJlc29sdmVSYW5rKG1vZGVJZCwgb3ZlcnJpZGUpIHsKICBjb25zdCBmb3JjZWQgPSByYW5rVGllcihvdmVycmlkZSAhPT0gdW5kZWZpbmVkID8gb3ZlcnJpZGUgOiBxdWVyeSgpLmdldCgncmFuaycpKTsKICBpZiAoZm9yY2VkKSByZXR1cm4gZm9yY2VkOwogIGNvbnN0IGtleSA9IHJhbmtLZXlGb3JNb2RlKG1vZGVJZCk7CiAgaWYgKGtleSA9PT0gJ3RvcCcpIHJldHVybiB0b3BSYW5rKCk7CiAgcmV0dXJuIHJhbmtUaWVyKFJBTktTW2tleV0pIHx8ICdicm9uemUnOwp9CgovLyBUaGUgSFVEIGJhZGdlIHVzZXMgRmFyZXMncyBvd24gYmFkZ2UgcGljdHVyZSBmb3IgdGhlIHRpZXIgKG5vdCBhIGRyYXduIHNoaWVsZCkuCmV4cG9ydCBjb25zdCBSQU5LX0lDT05TID0gewogIGJyb256ZTogICAgJ2Fzc2V0cy9yYW5rcy9pY29ucy9icm9uemUucG5nJywKICBzaWx2ZXI6ICAgICdhc3NldHMvcmFua3MvaWNvbnMvc2lsdmVyLnBuZycsCiAgZ29sZDogICAgICAnYXNzZXRzL3JhbmtzL2ljb25zL2dvbGQucG5nJywKICBkaWFtb25kOiAgICdhc3NldHMvcmFua3MvaWNvbnMvZGlhbW9uZC5wbmcnLAogIHJveWFsOiAgICAgJ2Fzc2V0cy9yYW5rcy9pY29ucy9yb3lhbC5wbmcnLAogIGNyaW1zb246ICAgJ2Fzc2V0cy9yYW5rcy9pY29ucy9jcmltc29uLnBuZycsCiAgY2VsZXN0aWFsOiAnYXNzZXRzL3JhbmtzL2ljb25zL2NlbGVzdGlhbC5wbmcnLAogIGxlZ2VuZDogICAgJ2Fzc2V0cy9yYW5rcy9pY29ucy9sZWdlbmQucG5nJywKfTsKCmV4cG9ydCBmdW5jdGlvbiByYW5rSWNvbih0aWVyKSB7CiAgY29uc3QgdCA9IHJhbmtUaWVyKHRpZXIpIHx8ICdicm9uemUnOwogIHJldHVybiBSQU5LX0lDT05TW3RdOwp9Cg==
+// Ironhowl — rank tiers, the player's per-mode ranks and the badge resolver.
+//
+// Ranks are per mode (Fares, 24 Dec): the 4v4 / BR track has its own rank,
+// Last Howl has its own, and 2v2 shows the player's HIGHEST rank. The lobby
+// podium badge and the HUD badge by the player's name both come from
+// resolveRank() for the mode the player has selected.
+//
+// Change the player's badges in RANKS. Test overrides:
+//   ?rank=<tier>                  force a badge (bronze silver gold diamond royal crimson celestial legend)
+//   ?mode=last_howl | 4v4 | 2v2   pick the mode at boot
+
+export const RANK_TIERS = ['bronze', 'silver', 'gold', 'diamond', 'royal', 'crimson', 'celestial', 'legend'];
+
+// The player's ranks, keyed by rank track.
+export const RANKS = {
+  br: 'gold',          // 4v4 (Clash Squad) / BR track
+  lastHowl: 'crimson', // Last Howl
+};
+
+export const RANK_MODELS = {
+  bronze:    'models/ranks/rank1_bronze.glb',
+  silver:    'models/ranks/rank2_silver.glb',
+  gold:      'models/ranks/rank3_gold.glb',
+  diamond:   'models/ranks/rank4_diamond.glb',
+  royal:     'models/ranks/rank5_royal.glb',
+  crimson:   'models/ranks/rank6_crimson.glb',
+  celestial: 'models/ranks/rank7_celestial.glb',
+  legend:    'models/ranks/rank8_legend.glb',
+};
+
+export const RANK_COLORS = {
+  bronze: '#c07a45', silver: '#cdd3da', gold: '#f2b32b', diamond: '#78e6f7',
+  royal: '#8a6bff', crimson: '#e8456b', celestial: '#ffd0f2', legend: '#ff5f3d',
+};
+
+function query() {
+  try { return new URLSearchParams(location.search); } catch (e) { return new URLSearchParams(''); }
+}
+
+export function rankTier(value) {
+  const t = String(value || '').toLowerCase().trim();
+  return RANK_TIERS.includes(t) ? t : null;
+}
+
+export function rankLabel(tier) {
+  return (rankTier(tier) || 'bronze').toUpperCase();
+}
+
+// 2v2 shows the top rank among the player's ranks.
+export function topRank(ranks = RANKS) {
+  let best = null;
+  for (const value of Object.values(ranks || {})) {
+    const t = rankTier(value);
+    if (t && (best === null || RANK_TIERS.indexOf(t) > RANK_TIERS.indexOf(best))) best = t;
+  }
+  return best || 'bronze';
+}
+
+export function rankKeyForMode(modeId) {
+  const id = String(modeId || '');
+  if (id.startsWith('last-howl')) return 'lastHowl'; // Last Howl, every squad size
+  if (id === 'lone-wolf-2') return 'top';            // 2v2 shows the highest rank
+  return 'br';                                       // 4v4 (clash-squad-4) and the other arena modes
+}
+
+// The badge for the mode the player has selected. ?rank= overrides it for tests.
+export function resolveRank(modeId, override) {
+  const forced = rankTier(override !== undefined ? override : query().get('rank'));
+  if (forced) return forced;
+  const key = rankKeyForMode(modeId);
+  if (key === 'top') return topRank();
+  return rankTier(RANKS[key]) || 'bronze';
+}
+
+// The HUD badge uses Fares's own badge picture for the tier (not a drawn shield).
+export const RANK_ICONS = {
+  bronze:    'assets/ranks/icons/bronze.png',
+  silver:    'assets/ranks/icons/silver.png',
+  gold:      'assets/ranks/icons/gold.png',
+  diamond:   'assets/ranks/icons/diamond.png',
+  royal:     'assets/ranks/icons/royal.png',
+  crimson:   'assets/ranks/icons/crimson.png',
+  celestial: 'assets/ranks/icons/celestial.png',
+  legend:    'assets/ranks/icons/legend.png',
+};
+
+export function rankIcon(tier) {
+  const t = rankTier(tier) || 'bronze';
+  return RANK_ICONS[t];
+}
