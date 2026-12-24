@@ -72,3 +72,40 @@ Fares looked at v8 and said "There's 0 different between them actually". Fair. T
 - Podium/turntable: metalness 0.45, envMapIntensity 0.85, roughness 0.5 so the HDRI reflects properly while the emblem stays readable.
 
 Layout, anchors, ceiling rig, decals and the Snowy Park HDRI are untouched. Not yet seen by me in a browser: this entry was written by the v9 workflow before the screenshot check.
+
+## 2026-12-24 — Pally — Rank badges on the podium, per mode
+
+Fares's rule: ranks are per mode, not one global number. The 4v4/BR track has
+its own rank, Last Howl its own, and 2v2 shows the player's highest rank.
+`ranks.js` holds `RANKS = { br: 'gold', lastHowl: 'crimson' }` and resolves the
+badge for the mode the player selected; 2v2 takes the top of the two.
+`?rank=<tier>` forces a badge for tests and `?mode=last_howl | 4v4 | 2v2 | 1v1`
+picks the mode at boot.
+
+muse1's 8 badges (rank1_bronze → rank8_legend, meshopt + KTX2, real PBR maps:
+baseColor, normal, roughness, metalness 0.9) are committed at
+`editor/models/ranks/` next to the other models. The resolved badge stands on
+the podium (PZ 4.2, the spot kept free when the operative moved to the wolf
+emblem), 1.25 m tall with the relief facing the menu camera. The same tier is
+the small shield and word by the player's name: the lobby profile card and the
+match team list (and Last Howl's squad roster) next to YOU.
+
+Three things to flag:
+
+1. **The badge is only as honest as RANKS.** There is no progression store yet:
+   `br` and `lastHowl` are two constants in ranks.js. Wiring real earned ranks
+   later is one resolver call each (ui.setRank + stageRankBadge already read
+   resolveRank for the selected mode).
+2. **Only the selected tier's GLB is downloaded.** The badge for the selected
+   mode rides in the lobby bundle (one file, 0.5–0.8 MB); switching to a mode
+   with another tier loads that one badge in the background, no prompt. The
+   other seven never load unless selected.
+3. **HUD badge is DOM, not 3D.** The in-match badge is a small canvas shield
+   drawn per tier (rankIcon in ranks.js) so it costs nothing per frame and
+   survives the existing HUD structure; the podium badge is the real GLB with
+   the PBR maps. If Fares wants the real GLB texture in the icon too, the
+   cleanest route is a tiny bake to a PNG per tier, which I have not done.
+
+Wiring notes: podium coords come from `stage.podium` (not a hardcoded anchor);
+the badge clones the cached gltf scene (`rank_<tier>` DEFS key in assets.js)
+and adds `ensureQuiet` so an extra badge never pops the download prompt.

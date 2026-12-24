@@ -7,6 +7,7 @@ import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { BR2_STRUCTURES } from './br2-manifest.js';
 import { arenaAssets, SQUAD_ARENAS } from './squad-arenas.js';
+import { RANK_TIERS, RANK_MODELS, resolveRank } from './ranks.js';
 
 // ---- asset registry ----
 export const BAY_DANCE_IDS=['bboy','breakdance_1','breakdance_3','gangnam_style','hip_hop_dancing','robot_hip_hop','thriller'];
@@ -45,6 +46,8 @@ for(const [stage,names] of Object.entries(motionGroups))for(const key of names)
   DEFS[key]={url:motionPaths[stage],stage,kind:'motion'};
 for (const k of ['dust','road','plaster','rail','dock','orchard','container','concrete','planks','burlap','bay-brick','bay-floor','bay-steel']) DEFS['arena_tex_'+k]={url:`models/arenas/tex/${k}.ktx2`,kind:'ktx2'};
 for (const w of WEAPON_IDS) DEFS[w] = { url: `models/weapons/${w}.glb`, kind: 'weapon' };
+// rank badge models on the lobby podium (ranks.js: RANK_MODELS)
+for (const t of RANK_TIERS) DEFS['rank_' + t] = { url: RANK_MODELS[t], kind: 'gltf' };
 
 // Supplied full BR archipelago pack (Dec 14), opt-in via ?br2. Composed into a
 // world by br2-world.js instead of shipping as one merged map GLB.
@@ -71,6 +74,8 @@ export function lobbyList(sel) {
   const l = [DEFAULT_OP, 'anims', 'music', 'snd_click', 'ak47', 'm4a1', 'awm'];
   const pk = PET_KEY[sel.pet || 'carrot'];
   if (pk) l.push(pk);
+  const rk = 'rank_' + resolveRank(sel.mode);
+  if (!l.includes(rk)) l.push(rk);
   return l;
 }
 import { AMMO, DEFAULT_OP } from './config.js';
@@ -606,6 +611,22 @@ export async function ensureKeys(keys, opts = {}) {
 
 // ---- boot: light lobby load (no prompt; progress on the loading screen) ----
 export function forceLoaded(keys) { for (const k of keys) loaded.add(k); }
+
+// Load an optional extra in the background without the download prompt
+// (the lobby rank badge, swapped in when the player's mode changes).
+export async function ensureQuiet(keys) {
+  for (const key of keys) {
+    if (loaded.has(key)) continue;
+    try {
+      await manifest();
+      await loadKey(key, null, null);
+    } catch (e) {
+      console.warn('[dl] quiet load failed', key, (e && e.message) || e);
+      return false;
+    }
+  }
+  return true;
+}
 
 export async function loadLobby(onProgress, renderer, sel) {
   R = renderer || R;

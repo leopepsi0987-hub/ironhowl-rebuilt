@@ -7,6 +7,7 @@ import { openArmoury } from './armoury.js';
 import { PLAYLISTS, playlistFor, peopleIcon, sizeLabel, generatedIcon } from './mode-picker.js';
 
 import { PROFILE_AVATARS, PROFILE_COVERS, DEFAULT_AVATAR, getProfileArt, setProfileArt, findAvatar } from './profile-art.js';
+import { rankIcon, rankLabel, rankTier } from './ranks.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -602,6 +603,26 @@ export const ui = {
     else if (key === 'chat') rebuild('CHAT', 'Chat arrives with online play. For now: bots only, and they never trash talk.');
   },
 
+  // Rank badge by the player's name (profile card in the lobby, team list in a match).
+  rankTier: 'bronze',
+  setRank(tier) {
+    const t = rankTier(tier) || 'bronze';
+    this.rankTier = t;
+    if (!document.getElementById('rank-css')) {
+      const st = document.createElement('style'); st.id = 'rank-css';
+      st.textContent = '.rankbadge{display:inline-flex;align-items:center;gap:4px;vertical-align:middle}.rankbadge img{width:18px;height:18px;border-radius:5px;display:block}.rankbadge b{font-size:9px;letter-spacing:1px;color:#f5d489;font-weight:800}.prof .rankbadge{background:rgba(8,12,20,.72);border:1px solid rgba(242,179,43,.45);border-radius:8px;padding:3px 6px}.prof .rankbadge b{display:block;line-height:1}#teamlist .tm .rankbadge{margin-right:4px}#teamlist .tm .rankbadge img{width:14px;height:14px}#teamlist .tm .ranktier{font-size:9px;color:#f5d489;margin-left:4px;letter-spacing:.06em}';
+      document.head.appendChild(st);
+    }
+    const btn = $('profilebtn');
+    if (btn) {
+      let el = $('profile-rank');
+      if (!el) { el = document.createElement('span'); el.id = 'profile-rank'; el.className = 'rankbadge'; btn.appendChild(el); }
+      const html = '<img src="' + rankIcon(t) + '" alt=""><b>' + rankLabel(t) + '</b>';
+      if (el._html !== html) { el.innerHTML = html; el._html = html; el.title = 'RANK · ' + rankLabel(t); }
+    }
+    const tl = $('teamlist'); if (tl) tl._key = null;
+  },
+
   syncLobbyNames(sel) {
     const op = resolveOperative(sel.op);
     $('opname').textContent = op.name;
@@ -665,9 +686,11 @@ export const ui = {
   teamList(fighters) {
     const el = $('teamlist'); if (!el) return;
     const blue = fighters.filter(f => f.team === 'blue');
-    const key = blue.map(f => (f.alive ? f.downed ? 'd' : 'a' : 'x') + f.name).join(',');
+    const rank = this.rankTier || 'bronze';
+    const key = rank + '|' + blue.map(f => (f.alive ? f.downed ? 'd' : 'a' : 'x') + f.name + (f.isPlayer ? 'p' : '')).join(',');
     if (el._key === key) return; el._key = key;
-    el.innerHTML = blue.map(f => `<div class="tm${f.alive ? f.downed ? ' down' : '' : ' dead'}">${(f.name || 'YOU').toUpperCase()}</div>`).join('');
+    const badge = `<span class="rankbadge" title="RANK · ${rankLabel(rank)}"><img src="${rankIcon(rank)}" alt=""></span>`;
+    el.innerHTML = blue.map(f => `<div class="tm${f.alive ? f.downed ? ' down' : '' : ' dead'}">${f.isPlayer ? badge + (f.name || 'YOU').toUpperCase() + `<span class="ranktier">${rankLabel(rank)}</span>` : (f.name || 'YOU').toUpperCase()}</div>`).join('');
   },
 
   minimap(w, player, fighters) {

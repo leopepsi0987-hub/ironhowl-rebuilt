@@ -11,7 +11,7 @@ import { BAY_DANCE_ICONS } from "./bay-dance-icons.js";
 // Ironhowl Rebuilt — main game orchestration.
 import * as THREE from 'three';
 import { buildParkedVisual, showParkedVisual, disposeParkedVisual } from './br-parked-visuals.js';
-import { gameMotion, confirmBRPlan, BAY_DANCE_IDS, loadAll, loadLobby, forceLoaded, glideWind, ensureKeys, ensureWithPrompt, dlDone, isLoaded, matchList, A, audioUnlock, playSound, musicStart, musicStop, musicSet, WEAPON_IDS , setSfxVolume, friendRainAudio, engineLoop } from './assets.js';
+import { gameMotion, confirmBRPlan, BAY_DANCE_IDS, loadAll, loadLobby, forceLoaded, glideWind, ensureKeys, ensureWithPrompt, ensureQuiet, dlDone, isLoaded, matchList, A, audioUnlock, playSound, musicStart, musicStop, musicSet, WEAPON_IDS , setSfxVolume, friendRainAudio, engineLoop } from './assets.js';
 import { makeItems, throwNade, updateItems, useMedkit, cycleNade, NADE_INFO, NADE_KINDS } from './items.js';
 import { buildWorld, cullFriendScenery, cullVerdantScenery, updateLocalColliderDebug, world, deployWall, previewWall, clearWallPreview, clearWalls, damageWall, updateWalls, zoneStart, zoneReset, updateZone, inZone, groundAt, rayHit, brSpawnPoints, placeCars, spawnClear, losClear } from './world.js';
 import { makeCharacter, obtainCharacter, releaseCharacter, playAnim, playDance, unarmedGroundGait, seatCrouchShoes, Mover } from './actors.js';
@@ -31,6 +31,7 @@ import { CLASH, isLone, isArena, LONE_WEAPONS, CLASH_GOODS, makeArena, wallet, c
 import { showBuyView, closeBuyView, tickBuyView } from './clash-shop.js';
 import { composeBr2World } from './br2-water-preview.js';
 import { createLobbyStage } from './lobby-scene.js';
+import { resolveRank } from './ranks.js';
 
 import { bodyPoint, trackBody } from './br-target.js';
 import { makeCar, stepCar, carFooting, setCarFooting } from './br-vehicles.js';
@@ -45,6 +46,16 @@ import { RULES, SQUAD_ECON, WEAPONS, OPERATIVES, FEMALE_OPS, DEFAULT_OP, resolve
 const canvas = document.getElementById('game');
 const URLQ = new URLSearchParams(location.search);
 const TESTMODE = URLQ.has('test');
+// ?mode=last_howl | 4v4 | 2v2 | 1v1 picks the mode at boot (rank / lobby test override)
+const MODE_QUERY = (() => {
+  const v = (URLQ.get('mode') || '').toLowerCase().replace(/-/g, '_');
+  if (!v) return null;
+  if (v === 'last_howl' || v === 'lasthowl' || v === 'br') return 'last-howl-1';
+  if (v === '2v2' || v === 'lone_wolf_2') return 'lone-wolf-2';
+  if (v === '4v4' || v === 'clash' || v === 'clash_squad_4') return 'clash-squad-4';
+  if (v === '1v1' || v === 'duel' || v === 'lone_wolf_1') return 'lone-wolf-1';
+  return null;
+})();
 const BR_NO_BOTS = false;
 const BR_LINK = URLQ.has('br2') || URLQ.has('verdant') || URLQ.has('v4col') || URLQ.has('br');
 const CROSSROADS_LINK = URLQ.has('crossroads') && !BR_LINK;
@@ -97,7 +108,7 @@ function rememberFollowingArena(id,map){
 }
 const G = {
   state: 'loading',          // loading | menu | countdown | live | roundEnd | matchEnd
-  sel: { op: resolveOperative(savedSel.op).id, wep: WEAPON_IDS.includes(savedSel?.wep) ? savedSel.wep : 'ak47', pet: savedSel.pet || 'carrot', pack: savedSel.pack || 'pack_std', skin: savedSel.skin || null, skinByWeapon:equippedFinishes, mode: BR_LINK ? 'last-howl-1' : CROSSROADS_LINK ? 'clash-squad-4' : GARAGE_LINK ? 'lone-wolf-1' : supportedMode(savedReviewMode) || supportedMode(previousMode) || 'lone-wolf-2' },
+  sel: { op: resolveOperative(savedSel.op).id, wep: WEAPON_IDS.includes(savedSel?.wep) ? savedSel.wep : 'ak47', pet: savedSel.pet || 'carrot', pack: savedSel.pack || 'pack_std', skin: savedSel.skin || null, skinByWeapon:equippedFinishes, mode: MODE_QUERY || (BR_LINK ? 'last-howl-1' : CROSSROADS_LINK ? 'clash-squad-4' : GARAGE_LINK ? 'lone-wolf-1' : supportedMode(savedReviewMode) || supportedMode(previousMode) || 'lone-wolf-2') },
   party: [], // joined guests only; local player is counted separately
   fighters: [], bots: [],
   player: null,
@@ -1480,6 +1491,45 @@ function buildLobbyBackdrop(s) {
   // sprite leaves are added only if the static fallback bg is used (the video has leaves baked in)
 }
 
+// ---- rank badge on the lobby podium (per-mode; see ranks.js) ----
+// The podium stayed free for it (PZ 4.2, the operative stands on the wolf emblem).
+let rankRoot = null, rankShown = null;
+const RANK_BADGE_HEIGHT = 1.25; // metres tall, standing on the podium top
+function lobbyRankTier() { return resolveRank(G.sel.mode); }
+async function stageRankBadge() {
+  const tier = lobbyRankTier();
+  ui.setRank(tier);
+  if (!lobby.stage || !lobby.scene) return;
+  if (rankRoot && rankShown === tier) return;
+  const key = 'rank_' + tier;
+  if (!isLoaded(key)) {
+    const ok = await ensureQuiet([key]);
+    if (!ok || lobbyRankTier() !== tier) return;
+  }
+  const src = A.gltf[key];
+  if (!src || !src.scene) return;
+  if (rankRoot) { lobby.scene.remove(rankRoot); rankRoot = null; }
+  const root = src.scene.clone(true);
+  root.name = 'lobby-rank-' + tier;
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    o.castShadow = true; o.receiveShadow = true;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    for (const m of mats) if (m) { m.envMapIntensity = 1.2; m.needsUpdate = true; }
+  });
+  const size = new THREE.Box3().setFromObject(root).getSize(new THREE.Vector3());
+  root.scale.setScalar(RANK_BADGE_HEIGHT / Math.max(0.001, size.y));
+  const box = new THREE.Box3().setFromObject(root);
+  const c = box.getCenter(new THREE.Vector3());
+  const pod = lobby.stage.podium; // { x: 0, y: 0.28, z: 4.2 }
+  root.position.x += pod.x - c.x;
+  root.position.z += pod.z - c.z;
+  root.position.y += (pod.y - 0.005) - box.min.y; // base sits on the podium top
+  root.rotation.y = 0; // relief faces +Z, toward the menu camera
+  lobby.scene.add(root);
+  rankRoot = root; rankShown = tier;
+}
+
 function menuScene() {
   // (re)spawn the lobby character + pet from current selection
   const charAnchor = lobby.stage ? lobby.stage.anchorPos('character') : null;
@@ -1549,6 +1599,7 @@ function menuScene() {
     }
   }
   refreshGuestStage();
+  void stageRankBadge();
 }
 
 function refreshGuestStage(){
@@ -1708,7 +1759,7 @@ function spawnBRCars(){
     if(yaw!==undefined){const key=models[brCars.length%models.length];const car=makeCar(A.gltf[key].scene,p,yaw,key);setCarFooting(car,foot);if(world.mapId==='br2'){car.parkedVisual=buildParkedVisual(car);showParkedVisual(car,true);}brCars.push(car);}
   }
 }
-const lastHowlHud=setupLastHowlHud({cars:ownedCars,canUse:canUseLastHowlControl,pause:()=>togglePause(true),settings:()=>{togglePause(true);G.settingsHook?.();},dance:()=>{audioUnlock();showBayDance(true);},call:callOwnedCar,toast:(...a)=>ui.toast(...a)});
+const lastHowlHud=setupLastHowlHud({cars:ownedCars,canUse:canUseLastHowlControl,pause:()=>togglePause(true),settings:()=>{togglePause(true);G.settingsHook?.();},dance:()=>{audioUnlock();showBayDance(true);},call:callOwnedCar,toast:(...a)=>ui.toast(...a),rank:()=>ui.rankTier});
 function mapGroundPoint(x,z){
   const a=world.cfg?.arena;if(!a||x<a.x0||x>a.x1||z<a.z0||z>a.z1)return null;
   const y=groundAt(x,z,135,190);return y==null?null:new THREE.Vector3(x,y,z);
@@ -2269,6 +2320,7 @@ const DEFS_PET_OK = (k) => PET_KEYS.has(k);
     },
     onMode: () => {
       saveSel(G.sel.mode); ui.buildLobby(G.sel, lobbyActions);
+      void stageRankBadge();
       // Picking a mode tells him right away what it costs to download (Fares, Dec 14).
       const m = curMode();
       if (m.playable && !m.br && !TESTMODE && !m.reviewLocked) {
