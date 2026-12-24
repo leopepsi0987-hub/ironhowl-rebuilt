@@ -17,9 +17,9 @@ jobs:
         run: |
           set -e
           cat ff-map-payload.part1 ff-map-payload.part2 ff-map-payload.part3 ff-map-payload.part4 | base64 -d > /tmp/ffp.tar
-          python3 -c "import lzma,sys; open('/tmp/ffp.tar.gz','wb').write(lzma.decompress(open('/tmp/ffp.tar','rb').read()))"
-          mkdir -p /tmp/ffp && tar xzf /tmp/ffp.tar.gz -C /tmp/ffp
-          tar tf /tmp/ffp.tar.gz
+          python3 -c "import lzma; open('/tmp/ffp.old.tar','wb').write(lzma.decompress(open('/tmp/ffp.tar','rb').read()))"
+          mkdir -p /tmp/ffp && tar xf /tmp/ffp.old.tar -C /tmp/ffp
+          tar tf /tmp/ffp.old.tar
       - name: Claim OPEN before any code
         run: |
           set -e
