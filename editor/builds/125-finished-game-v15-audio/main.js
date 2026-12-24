@@ -1495,7 +1495,7 @@ function buildLobbyBackdrop(s) {
 // The podium stayed free for it (PZ 4.2, the operative stands on the wolf emblem).
 let rankRoot = null, rankShown = null;
 const RANK_BADGE_HEIGHT = 0.95; // metres tall, standing on the podium top
-const RANK_BADGE_OFFSET_X = 1.0; // metres right of podium centre, so the operative does not hide the badge from the menu camera
+const RANK_BADGE_OFFSET_X = 1.8; // metres right of podium centre, so the operative does not hide the badge from the menu camera
 function lobbyRankTier() { return resolveRank(G.sel.mode); }
 async function stageRankBadge() {
   const tier = lobbyRankTier();
