@@ -2536,7 +2536,7 @@ function frame(dt, doRender, rawDt) {
       const aimScoped = !!input.ads && aimZoom > 1;
       let aimLookSens = lookSensBase * G.sens * (input.ads ? G.adsSens / aimZoom : 1); // pixel-matched ADS (review F2)
       if (IS_TOUCH && input.fire) aimLookSens *= 0.4;
-      if (!aimScoped && aim.state.locked) aimLookSens *= AIM.friction;
+      if (aim.state.locked) aimLookSens *= aimScoped ? (AIM.scopeFriction ?? 1) : AIM.friction;
       const aimRawDY = input.lookDY;
       const [dx, dy] = consumeLook(aimLookSens);
       p.yaw -= dx; p.pitch = THREE.MathUtils.clamp(p.pitch - dy * (G.invertY ? -1 : 1), -1.45, 1.45);
