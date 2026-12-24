@@ -6,6 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { BR2_STRUCTURES } from './br2-manifest.js';
+import { KESTREL_STRUCTURES } from './kestrel-manifest.js';
 import { FF_TEX, FF_KEYS } from './ff-manifest.js';
 import { arenaAssets, SQUAD_ARENAS } from './squad-arenas.js';
 import { RANK_TIERS, RANK_MODELS, resolveRank } from './ranks.js';
@@ -64,6 +65,14 @@ for (const d of ['scatter', 'placements_padded', 'placements_pack02', 'placement
 DEFS.br2_data_scatter.url='builds/88-new-island-layout-v2/scatter.json';
 DEFS.br2_data_placements_padded.url='builds/88-new-island-layout-v2/houses.json';
 export const BR2_KEYS = Object.keys(DEFS).filter(k => k.startsWith('br2_'));
+// Kestrel Cay pack (Dec 24): Free Fire-style 2x2 km island, opt-in via ?map=kestrel.
+DEFS.kestrel_terrain = { url: 'models/kestrel/terrain.glb', kind: 'gltf' };
+DEFS.kestrel_prop_tree = { url: 'models/br2/props/tree.glb', kind: 'gltf' };
+DEFS.kestrel_prop_rock = { url: 'models/br2/props/rock.glb', kind: 'gltf' };
+for (const k of ['plaster', 'roof', 'wood', 'concrete', 'metal']) DEFS['kestrel_tex_' + k] = { url: `models/kestrel/tex/${k}.jpg`, kind: 'tex' };
+for (const s of KESTREL_STRUCTURES) DEFS['kestrel_st_' + s.name.replace(/[^A-Za-z0-9_-]/g, '-')] = { url: s.url, kind: 'gltf' };
+for (const d of ['placements', 'scatter']) DEFS['kestrel_data_' + d] = { url: `models/kestrel/data/${d}.json`, kind: 'json' };
+export const KESTREL_KEYS = Object.keys(DEFS).filter(k => k.startsWith('kestrel_'));
 DEFS.br2_parked = { url: 'builds/88/parked-b85.bin', kind: 'optionalParked' };
 const alternateAudio = {step:'118/step-soft.ogg',step_hard:'118/step-hard.ogg',br_wind:'118/br-wind.ogg',equip:'118/equip.mp3',select:'118/select.mp3',engine:'118/engine-loop-v2.ogg',mag_out:'118/mag-out.ogg',mag_in:'118/mag-in.mp3',bolt_pull:'118/bolt-pull.mp3',jingle:'118/click-thud-bolt.mp3'};
 for (const s of SOUND_IDS) DEFS['snd_' + s] = { url: 'audio/'+(alternateAudio[s]||`${s}.mp3`), kind:'sound', snd:s };
@@ -90,9 +99,10 @@ export function matchList(sel, mapKey) {
   const EXPLORE_SOUNDS = ['jump', 'land', 'step', 'step_hard', 'spawn', 'click', 'select'];
   const l = explore ? [] : ['anims_bay','animsx','anims_combat','wall','gloo_tex','nade','ak47','m4a1','deagle'];
   if(!explore&&mapKey!=='friend') l.push(...COMBAT_ANIMATION_KEYS);
-  if (mapKey==='br2' || mapKey==='ffbay') l.push('operative_jumps');
+  if (mapKey==='br2' || mapKey==='ffbay' || mapKey==='kestrel') l.push('operative_jumps');
   if (mapKey === 'br2') l.push(...BR2_KEYS, 'transport', 'car_gtr', 'car_truck70', 'br2_parked', ...WEAPON_IDS.filter(id => !l.includes(id)), ...Object.values(AMMO).map(a => a.key));
   else if (mapKey === 'ffbay') l.push(...FF_KEYS, 'transport', 'car_gtr', 'car_truck70', ...WEAPON_IDS.filter(id => !l.includes(id)), ...Object.values(AMMO).map(a => a.key));
+  else if (mapKey === 'kestrel') l.push(...KESTREL_KEYS, 'car_gtr', 'car_truck70', ...WEAPON_IDS.filter(id => !l.includes(id)), ...Object.values(AMMO).map(a => a.key));
   else if (Object.hasOwn(SQUAD_ARENAS,mapKey)) l.push(...arenaAssets(mapKey));
   else if (mapKey === 'garage') l.push('garage','garagecol');
   else throw new Error('Unknown match map: ' + mapKey);
@@ -497,6 +507,10 @@ async function registerKey(key, buf) {
       const { applyBr2Splat } = await import('./br2-world.js');
       await applyBr2Splat(gltf, ktx2, R?.capabilities?.getMaxAnisotropy?.() || 1, R);
     }
+    if (key === 'kestrel_terrain') {
+      const { applyKestrelSplat } = await import('./kestrel-world.js');
+      await applyKestrelSplat(gltf, ktx2, R?.capabilities?.getMaxAnisotropy?.() || 1, R);
+    }
     if (d.kind === 'weapon') A.weapons[key] = gltf.scene; else A.gltf[key] = gltf;
     if(['anims','anims_bay','animsx','anims_combat','idlef','operative_jumps','dances'].includes(key))refreshClips();
   } else if (d.kind === 'ktx2') {
@@ -505,6 +519,14 @@ async function registerKey(key, buf) {
     try {
       const t=await ktx2.loadAsync(url);
       t.anisotropy=Math.min(8,R?.capabilities.getMaxAnisotropy()||1); A.data[key]=t;
+    } finally { URL.revokeObjectURL(url); }
+  } else if (d.kind === 'tex') {
+    const url = URL.createObjectURL(new Blob([buf], { type: d.url.endsWith('.png') ? 'image/png' : 'image/jpeg' }));
+    try {
+      const t = await new THREE.TextureLoader().loadAsync(url);
+      t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.anisotropy = Math.min(8, R?.capabilities.getMaxAnisotropy?.() || 1);
+      A.data[key] = t;
     } finally { URL.revokeObjectURL(url); }
   } else if (d.kind === 'json') {
     A.data[key] = JSON.parse(new TextDecoder().decode(buf));
