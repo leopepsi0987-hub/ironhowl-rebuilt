@@ -188,3 +188,45 @@ lobby-scene.js and main.js plus a static face check of every box and plane in
 the side-wall bottom band (skirting, ribs, rail, bay door, wall-base grime):
 no visible face pair within 3 cm; what remains at 0-1 cm is box backs against
 the wall face or the rib backs, all single-sided and culled.
+
+
+## 2026-12-24 - Pally - Freeport: a Free Fire-style BR island built from scratch
+
+Fares asked for a Free Fire-like BR map: near-same layout, our own realistic
+textures, water never in the middle, big FF windows, and placement that keeps
+FPS. Wrote `docs/ff-map-study.md` from Bermuda/Purgatory research (sources and
+image URLs included; no assets copied), then built `ffbay` ("Freeport")
+procedurally in `ff-world.js`: 3x3 chunks merged per material (~42k visual
+tris, ~112 meshes, ~26k collision tris, one hidden collision mesh on the same
+BVH/grid as br2), flat y=0 arena 520 m square with a rounded shore and sea at
+y=-1.25 only outside it.
+
+Layout: Clocktower Square (27 m tower + two 2-storey houses + shed) centre;
+Factory with chimney and Mill with silo north; Peak (2.4 m raised plateau +
+2-storey house) east; Shipyard with pier east edge; Mansion walled yard and
+Graveyard walled plot west; Pochinok village SW; Hangar + runway + control
+tower SE; Katulistiwa south; road shacks. FF house recipe: 2.2-2.8 m wide x
+1.4 m tall window holes with trim on both floors, balconies, exterior concrete
+stairs, corrugated tin or flat concrete roofs. Ground-floor wide windows are
+registered in `world.brWindows` (190 portals) so the existing window-crossing
+move works there too.
+
+Textures are all CC0 files already in the repo: `lobby-tex` KTX2 diffuse tiles
+(floor/wall/deck/steel/plate) plus `models/arenas/tex` ambientCG tiles
+(plaster/concrete/road/grass/dust/paving/planks/brick/container/rail). New
+download for `matchList('ffbay')` is ~1.7 MB of tiles + the shared tree/rock
+GLBs; no br2 pack is loaded.
+
+Wiring: `MAPS.ffbay`, FF keys in `assets.js` via `ff-manifest.js`, and
+`?map=ffbay` (or `?ffbay`) boots Last Howl on it; the BR code paths that
+special-case `br2` (prepared world, zone radius, transport drop, bot far-LOD,
+actor culling, step sounds, low-quality render scale) accept `ffbay`, while
+the lobby, mode picker, `br2` and other modes are untouched. Landed direct to
+main with the one-shot workflow (claim OPEN commit first, then code, then
+CLOSED + this entry).
+
+What is still open: no browser screenshot (captures capped to 28 Dec), so the
+look, the clock-tower scale, tree density and the LITE brightness are unchecked
+by eye; run `build-125.html?map=ffbay` on his phone and watch the FPS. The
+mode card still says LAST HOWL / NEW ISLAND (only loading title says
+FREEPORT); a real mode entry in the picker can follow if he likes the map.
