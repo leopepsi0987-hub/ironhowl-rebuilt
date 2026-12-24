@@ -7,6 +7,7 @@ import { stepPeekPose, stepPeekBoom, clampPeekBoom } from './garage-peek.js';
 import { br2WithHiddenActorsSkipped } from './br2-hidden-visuals.js';
 import { friendWeatherChoices } from './friend-weather.js';
 import { MUSE_DANCES } from './muse-dances.js';
+import { applyCarSkin } from './car-skins.js';
 import { BAY_DANCE_ICONS } from "./bay-dance-icons.js";
 // Ironhowl Rebuilt — main game orchestration.
 import * as THREE from 'three';
@@ -1771,11 +1772,11 @@ async function callOwnedCar(id){
       }
     }
     if(!spot){ui.toast('NO ROOM TO CALL YOUR CAR. MOVE TO OPEN GROUND.',2000);return;}
-    if(calledCar?.key===key){calledCar.yaw=spot.yaw;calledCar.speed=0;calledCar.mesh.position.copy(spot.dest);}
+    if(calledCar?.key===key){calledCar.yaw=spot.yaw;calledCar.speed=0;calledCar.mesh.position.copy(spot.dest);applyCarSkin(calledCar.mesh,id);}
     else{
       const next=makeCar(source,spot.dest,spot.yaw,key);
       if(calledCar){disposeParkedVisual(calledCar);calledCar.mesh.removeFromParent();const i=brCars.indexOf(calledCar);if(i>=0)brCars.splice(i,1);}
-      calledCar=next;brCars.push(next);
+      applyCarSkin(next.mesh,id);calledCar=next;brCars.push(next);
     }
     setCarFooting(calledCar,spot.footing);ui.toast('CAR CALLED',1300);
   } finally {if(carCallRequest===request)carCallRequest=null;}
@@ -1793,7 +1794,7 @@ function spawnBRCars(){
       const y=groundAt(next.x,next.z,p.y+2,6);
       return y!=null&&Math.abs(y-p.y)<1.8&&!rayHit(orig,d,6)&&!rayHit(orig,d.clone().negate(),3)&&(foot=carFooting(p.x,p.z,p.y,a));
     });
-    if(yaw!==undefined){const key=models[brCars.length%models.length];const car=makeCar(A.gltf[key].scene,p,yaw,key);setCarFooting(car,foot);if(world.mapId==='br2'){car.parkedVisual=buildParkedVisual(car);showParkedVisual(car,true);}brCars.push(car);}
+    if(yaw!==undefined){const key=models[brCars.length%models.length];const car=makeCar(A.gltf[key].scene,p,yaw,key);applyCarSkin(car.mesh,key.slice(4));setCarFooting(car,foot);if(world.mapId==='br2'){car.parkedVisual=buildParkedVisual(car);showParkedVisual(car,true);}brCars.push(car);}
   }
 }
 const lastHowlHud=setupLastHowlHud({cars:ownedCars,canUse:canUseLastHowlControl,pause:()=>togglePause(true),settings:()=>{togglePause(true);G.settingsHook?.();},dance:()=>{audioUnlock();showBayDance(true);},call:callOwnedCar,toast:(...a)=>ui.toast(...a),rank:()=>ui.rankTier});
@@ -2039,7 +2040,21 @@ let brQueue=null, brDrop=null, playAttempt=null;
 const danceButton=document.getElementById('brdance');
 const danceWheel=document.getElementById('brdancewheel');
 const danceChoices=document.getElementById('brdancechoices');
-function closeBayDance(){danceWheel.hidden=true;danceButton.setAttribute('aria-expanded','false');document.getElementById('lh-dance').setAttribute('aria-expanded','false');}
+let dancePage=0;
+function closeBayDance(){danceWheel.hidden=true;dancePage=0;danceButton.style.zIndex='';document.getElementById('lh-dance').style.zIndex='';danceButton.setAttribute('aria-expanded','false');document.getElementById('lh-dance').setAttribute('aria-expanded','false');}
+// Preload the 10 muse dance keys when the queue opens so a tap inside the
+// 5s dance window never waits on the download (ported from PR #84).
+let dancePackLoad=null;
+function loadDancePack(signal){
+  const keys=MUSE_DANCES.map(([id])=>'bay_dance_'+id).filter(k=>!isLoaded(k));
+  if(!keys.length)return Promise.resolve(true);
+  dancePackLoad??=ensureKeys(keys,{signal,silent:true,onProgress(){}})
+    .catch(()=>false)
+    .finally(()=>{if(keys.some(k=>!isLoaded(k)))dancePackLoad=null;});
+  return dancePackLoad;
+}
+// Fade a dance out instead of stopAllAction's hard cut (PR #84).
+function stopDance(char){const a=char.actions[char.current];if(a)a.fadeOut(.18);char.current=null;}
 function dancePolar(a,r){return [50+r*Math.sin(a),50-r*Math.cos(a)];}
 function danceSector(a,count,inset,outset){
   const half=Math.PI/count-.014,points=[];
@@ -2056,7 +2071,11 @@ function holdStillToDance(){return canUseLastHowlControl()&&!input.autoRun&&!inp
 function showBayDance(live=false){
   const q=brQueue,p=G.player,allowed=()=>live?p===G.player&&holdStillToDance():q===brQueue&&bayDanceAvailable(q);
   if(!allowed()){if(live)ui.toast('STAND STILL TO DANCE',1200);return;}
-  if(!danceWheel.hidden){closeBayDance();return;}
+  // Tap again to page through all 17 dances (8 per wheel), then close.
+  const ALL_DANCES=[...BAY_DANCE_IDS.map(id=>[id,BAY_DANCE_ICONS[id][0],false]),...MUSE_DANCES.map(([id,name])=>[id,name,true])];
+  const DANCE_SLOTS=8;
+  if(!danceWheel.hidden){dancePage++;if(dancePage*DANCE_SLOTS>=ALL_DANCES.length){closeBayDance();return;}}
+  else loadDancePack(live?undefined:q.controller.signal);
   const play=async(id,name,once)=>{
     if(!allowed())return;
     closeBayDance();
@@ -2072,21 +2091,21 @@ function showBayDance(live=false){
     finally{if(host.danceRequest===request)host.danceRequest=null;}
   };
   danceChoices.replaceChildren();
-  const addRing=(list,isMuse,r0,r1)=>list.forEach(([id,name],i)=>{
-    const a=(i+(isMuse?0:.5))*2*Math.PI/list.length;
+  for(let i=0;i<DANCE_SLOTS;i++){
+    const entry=ALL_DANCES[dancePage*DANCE_SLOTS+i],a=i*2*Math.PI/DANCE_SLOTS;
+    if(!entry){const slot=document.createElement('i');slot.className='brdanceslot';slot.style.clipPath=danceSector(a,DANCE_SLOTS,16.7,49.8);slot.setAttribute('aria-hidden','true');danceChoices.append(slot);continue;}
+    const [id,name,isMuse]=entry;
     const b=document.createElement('button');b.type='button';b.className='brdancechoice'+(isMuse?' muse':'');b.dataset.dance=id;
-    b.style.clipPath=danceSector(a,list.length,r0,r1);
+    b.style.clipPath=danceSector(a,DANCE_SLOTS,16.7,49.8);
     b.setAttribute('aria-label',id==='muse_robot_hip_hop'?name+' (Muse)':id==='robot_hip_hop'?name+' (Original)':name);
     const tag=document.createElement('span');tag.className='brdance-label';tag.textContent=danceShort[id]||name;
-    const [x,y]=dancePolar(a,(r0+r1)/2);tag.style.setProperty('--dx',`${x}%`);tag.style.setProperty('--dy',`${y}%`);
+    const [x,y]=dancePolar(a,33.25);tag.style.setProperty('--dx',`${x}%`);tag.style.setProperty('--dy',`${y}%`);
     b.append(tag);b.onclick=()=>play(id,name,isMuse);danceChoices.append(b);
-  });
-  addRing(BAY_DANCE_IDS.map(id=>[id,BAY_DANCE_ICONS[id][0]]),false,16.7,33.8);
-  addRing(MUSE_DANCES,true,34.6,49.8);
-  danceWheel.hidden=false;danceWheel.setAttribute('aria-label',live?'Match dances':'Waiting room dances');(live?document.getElementById('lh-dance'):danceButton).setAttribute('aria-expanded','true');
+  }
+  danceWheel.hidden=false;danceButton.style.zIndex='54';document.getElementById('lh-dance').style.zIndex='54';danceWheel.setAttribute('aria-label',(live?'Match dances':'Waiting room dances')+' page '+(dancePage+1));(live?document.getElementById('lh-dance'):danceButton).setAttribute('aria-expanded','true');
 }
 danceButton.onclick=()=>{audioUnlock();showBayDance();};
-danceWheel.addEventListener('click',e=>{if(e.target===danceWheel||e.target.id==='brdancedial')closeBayDance();});
+danceWheel.addEventListener('click',e=>{if(e.target.closest('#brdance'))return;if(e.target===danceWheel||e.target.id==='brdancedial')closeBayDance();});
 const closeAndFocus=()=>{closeBayDance();(danceButton.hidden?document.getElementById('lh-dance'):danceButton).focus();};
 document.getElementById('brdanceclose').onclick=closeAndFocus;
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!danceWheel.hidden){e.preventDefault();e.stopPropagation();closeAndFocus();}});
@@ -2134,6 +2153,7 @@ async function enterBRQueue(mapKey=curMode().mapKey,keys=matchList(G.sel,mapKey)
     world.launchBay.applyTextures();world.launchBay.step();world.launchBay.show({solo:BR_NO_BOTS});
     q.entry=gameMotion('bay').setupEntry({THREE,Mover,makeCharacter,playAnim,unarmedGroundGait,flattenVerdantProp,LITE,liteConvert,groundAt,rayHit,world});
     q.avatar=q.entry.makeQueueAvatar(G.sel.op);G.state='brQueue';resetTouchModes();ui.hideLoading();ui.showHud(true);
+    loadDancePack(signal); // warm the muse pack before the 5s dance window
     showBRStage('PREPARING MAP','queue');
     const built=await ensureKeys(keys,{signal,title,onProgress:(f)=>{q.progress=f;}});
     if(brQueue!==q)return;
@@ -2182,7 +2202,7 @@ function stepBRQueue(dt,rawDt,draw) {
   if(q.avatar.museDance?.paused){q.avatar.dancing=false;q.avatar.museDance=null;}
   if(timing.cinematic) {
     input.jumpPressed=false;
-    if(q.avatar.char.current?.startsWith('dance:')){q.avatar.char.mixer.stopAllAction();q.avatar.char.current=null;}
+    if(q.avatar.char.current?.startsWith('dance:'))stopDance(q.avatar.char);
     // Show just the shutter opening from inside. No avatar exit or fly-through.
     q.avatar.char.group.visible=false;
     bay.frameDoor(camera);
@@ -2366,6 +2386,16 @@ const DEFS_PET_OK = (k) => PET_KEYS.has(k);
       }
     },
     onDance: async (name) => {
+      if (name.startsWith('muse_')) {
+        // Muse dances live under their own bay_dance_ key, not in 'dances':
+        // without this the lobby button loaded nothing and played nothing.
+        const key='bay_dance_'+name;
+        if (!isLoaded(key) && !await ensureKeys([key], { title: 'DANCE · '+name.replace(/^muse_/,'').replace(/_/g,' ').toUpperCase() })) { ui.toast('COULD NOT LOAD DANCE. TRY AGAIN.'); return; }
+        const clip=A.gltf[key]?.animations[0];
+        if (!clip) { ui.toast('COULD NOT LOAD DANCE. TRY AGAIN.'); return; }
+        if (lobby.char) playDance(lobby.char, clip, true);
+        return;
+      }
       if (!isLoaded('dances')) {
         const ok = await ensureKeys(['dances'], { title: 'DANCE PACK' });
         if (!ok) return;
