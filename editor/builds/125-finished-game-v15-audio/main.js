@@ -30,6 +30,7 @@ import { playlistFor, checkParty, normalizeRoster } from './mode-picker.js';
 import { CLASH, isLone, isArena, LONE_WEAPONS, CLASH_GOODS, makeArena, wallet, closeClashRound, arenaClockWinner, pickRound, CLASH_ZONE, LONE_ZONE } from './approved-arena.js';
 import { showBuyView, closeBuyView, tickBuyView } from './clash-shop.js';
 import { composeBr2World } from './br2-water-preview.js';
+import { composeFfWorld } from './ff-world.js';
 import { createLobbyStage } from './lobby-scene.js';
 import { makeLobbyCar, resolveStarterCarSkin } from './lobby-car.js';
 import { resolveRank } from './ranks.js';
@@ -58,7 +59,10 @@ const MODE_QUERY = (() => {
   return null;
 })();
 const BR_NO_BOTS = false;
-const BR_LINK = URLQ.has('br2') || URLQ.has('verdant') || URLQ.has('v4col') || URLQ.has('br');
+// ?map=ffbay (or ?ffbay) opens the Free Fire-style island in Last Howl mode.
+const MAP_QUERY = (URLQ.get('map') || '').toLowerCase();
+const FF_MAP = MAP_QUERY === 'ffbay' || URLQ.has('ffbay');
+const BR_LINK = URLQ.has('br2') || URLQ.has('verdant') || URLQ.has('v4col') || URLQ.has('br') || FF_MAP;
 const CROSSROADS_LINK = URLQ.has('crossroads') && !BR_LINK;
 let brDiag = null;
 const HQ = URLQ.has('hq'); // real-GPU test captures (cloud browser): full quality
@@ -128,7 +132,7 @@ try {
 } catch (e) {}
 function applyRenderScale(inMatch) {
   const low = G.quality === 'low';
-  const ratio = low ? (inMatch && (world.mapId === 'verdant' || world.mapId === 'br2') ? 0.65 : 1) : Math.min(devicePixelRatio, 2);
+  const ratio = low ? (inMatch && (world.mapId === 'verdant' || world.mapId === 'br2' || world.mapId === 'ffbay') ? 0.65 : 1) : Math.min(devicePixelRatio, 2);
   if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
 }
 applyRenderScale(false);
@@ -2004,7 +2008,14 @@ function routeMode(m) {
   }
   return m;
 }
-function curMode() { return routeMode(MODES.find(md => md.id === G.sel.mode)); }
+function curMode() {
+  const m = routeMode(MODES.find(md => md.id === G.sel.mode));
+  if (FF_MAP && m) {
+    if (rotationModeCache.ffbayMap !== m) rotationModeCache.ffbayMap = { ...m, mapKey: 'ffbay', map: 'FREEPORT' };
+    return rotationModeCache.ffbayMap;
+  }
+  return m;
+}
 
 // deferred match world: built on first START, not at boot
 let worldBuilt = false;
@@ -2017,6 +2028,7 @@ function ensureWorld(mapKey = 'garage', preparedBR = null) {
   camera.updateProjectionMatrix();
   buildWorld(mapKey, preparedBR);
   if(mapKey==='br2'){const z=world.zone;z.cx=z.cz=0;z.r0=Math.hypot(1000,1000);}
+  else if(mapKey==='ffbay'){const z=world.zone;z.cx=z.cz=0;z.r0=Math.hypot(MAPS.ffbay.arena.x1,MAPS.ffbay.arena.z1);}
   world.scene.add(camera);   // so the view model (camera child) renders
   if (matchFill) { camera.remove(matchFill); matchFill = null; }
   if (mapKey !== 'verdant') {
@@ -2147,8 +2159,9 @@ async function enterBRQueue(mapKey=curMode().mapKey,keys=matchList(G.sel,mapKey)
     if (!TESTMODE) await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     if(brQueue!==q)return;
     if(mapKey==='br2')q.preparedBR=composeBr2World();
+    else if(mapKey==='ffbay')q.preparedBR=composeFfWorld(A);
     q.ready=true;
-    if(mapKey==='br2'&&A.gltf.transport){
+    if((mapKey==='br2'||mapKey==='ffbay')&&A.gltf.transport){
       const prep={warm:[],queuedTextures:new Set()};q.transportWarm=prep;
       prep.warm.push(()=>{
         q.preparedPlane=q.entry.prepareTransport(A.gltf.transport.scene);
@@ -2619,7 +2632,7 @@ function frame(dt, doRender, rawDt) {
       if (p.mover.grounded && G.state==='live' && !curMode().hangout && !drivenCar) {
         p.stepDistance = (p.stepDistance || 0) + Math.hypot(p.mover.pos.x - beforeX, p.mover.pos.z - beforeZ);
         const stride = input.crouch ? 1.35 : sprinting ? 1.65 : 1.55;
-        if (p.stepDistance >= stride) { p.stepDistance %= stride; playSound(world.mapId==='verdant'||world.mapId==='br2'?'step':'step_hard', input.crouch ? .33 : .55, p._stepPitch ? .95 : 1.06); p._stepPitch = !p._stepPitch; }
+        if (p.stepDistance >= stride) { p.stepDistance %= stride; playSound((world.mapId==='verdant'||world.mapId==='br2'||world.mapId==='ffbay')?'step':'step_hard', input.crouch ? .33 : .55, p._stepPitch ? .95 : 1.06); p._stepPitch = !p._stepPitch; }
       } else p.stepDistance = 0;
       p.pos.copy(p.mover.pos);
       p.height = p.mover.heightNow();
@@ -2957,7 +2970,7 @@ function frame(dt, doRender, rawDt) {
   // ---- bots ----
   if (G.state === 'live' || G.state === 'countdown') {
     G._botTick = (G._botTick || 0) + 1;
-    const verdant = world.mapId === 'verdant' || world.mapId === 'br2';
+    const verdant = world.mapId === 'verdant' || world.mapId === 'br2' || world.mapId === 'ffbay';
     const cullPose = world.cfg.arenaSet;
     let botPhase = 0;
     for (const b of G.bots) {
@@ -2970,7 +2983,7 @@ function frame(dt, doRender, rawDt) {
       // br2 distant-bot light path: beyond 250 m, with no target and outside
       // structure cells, bots run terrain-only physics every 4th frame. Full
       // fidelity resumes automatically inside 250 m, in towns, or on contact.
-      const farLight = world.mapId === 'br2' && world.terrainGroundAt && b.f.alive && !b.f.downed && !b.target
+      const farLight = (world.mapId === 'br2' || world.mapId === 'ffbay') && world.terrainGroundAt && b.f.alive && !b.f.downed && !b.target
         && b.f.pos.distanceToSquared(G.player.pos) > 250 * 250
         && !world.inStructureCell(b.f.pos.x, b.f.pos.z);
       b.mover.lightMode = farLight;
@@ -2997,7 +3010,7 @@ function frame(dt, doRender, rawDt) {
   // Death continues even after the fighter leaves the AI loop or ends the round.
   for (const f of G.fighters) if (f.deathRemaining > 0 && f.char) {
     f.deathRemaining -= dt;
-    if (f.char.group.visible || (world.mapId !== 'verdant' && world.mapId !== 'br2' && !world.cfg.arenaSet) || f.isPlayer) f.char.mixer.update(dt);
+    if (f.char.group.visible || (world.mapId !== 'verdant' && world.mapId !== 'br2' && world.mapId !== 'ffbay' && !world.cfg.arenaSet) || f.isPlayer) f.char.mixer.update(dt);
     else f.char.pendingPoseTime = (f.char.pendingPoseTime || 0) + dt;
     if (f.deathRemaining <= 0 && curMode().br) f.char.group.removeFromParent();
   }
@@ -3163,13 +3176,13 @@ function renderMatch(rawDt) {
   } else friendRainAudio(0);
   cullVerdantScenery(camera);
   updateLocalColliderDebug(G.player?.pos);
-  if (world.mapId === 'verdant' || world.mapId === 'br2' || world.cfg.arenaSet) cullVerdantActors();
+  if (world.mapId === 'verdant' || world.mapId === 'br2' || world.mapId === 'ffbay' || world.cfg.arenaSet) cullVerdantActors();
   if (world.mapId === 'verdant') {
     flattenVerdantProp(viewModel);
     for (const root of world.scene.children) if (root !== camera && root !== world.collision) flattenVerdantProp(root);
   }
   updateNameTags();
-  if(world.mapId==='br2'&&!URLQ.has('br2full')&&G.bots.length)br2WithHiddenActorsSkipped(G.bots,world.scene,drawMatchScene,rawDt);
+  if((world.mapId==='br2'||world.mapId==='ffbay')&&!URLQ.has('br2full')&&G.bots.length)br2WithHiddenActorsSkipped(G.bots,world.scene,drawMatchScene,rawDt);
   else drawMatchScene(rawDt);
 }
 

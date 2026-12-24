@@ -6,6 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { BR2_STRUCTURES } from './br2-manifest.js';
+import { FF_TEX, FF_KEYS } from './ff-manifest.js';
 import { arenaAssets, SQUAD_ARENAS } from './squad-arenas.js';
 import { RANK_TIERS, RANK_MODELS, resolveRank } from './ranks.js';
 
@@ -45,6 +46,7 @@ export const gameMotion=n=>motionRuntime.get(n);
 for(const [stage,names] of Object.entries(motionGroups))for(const key of names)
   DEFS[key]={url:motionPaths[stage],stage,kind:'motion'};
 for (const k of ['dust','road','plaster','rail','dock','orchard','container','concrete','planks','burlap','bay-brick','bay-floor','bay-steel']) DEFS['arena_tex_'+k]={url:`models/arenas/tex/${k}.ktx2`,kind:'ktx2'};
+for (const [k,url] of Object.entries(FF_TEX)) DEFS[k]={url,kind:'ktx2'};
 for (const w of WEAPON_IDS) DEFS[w] = { url: `models/weapons/${w}.glb`, kind: 'weapon' };
 // rank badge models on the lobby podium (ranks.js: RANK_MODELS)
 for (const t of RANK_TIERS) DEFS['rank_' + t] = { url: RANK_MODELS[t], kind: 'gltf' };
@@ -88,8 +90,9 @@ export function matchList(sel, mapKey) {
   const EXPLORE_SOUNDS = ['jump', 'land', 'step', 'step_hard', 'spawn', 'click', 'select'];
   const l = explore ? [] : ['anims_bay','animsx','anims_combat','wall','gloo_tex','nade','ak47','m4a1','deagle'];
   if(!explore&&mapKey!=='friend') l.push(...COMBAT_ANIMATION_KEYS);
-  if (mapKey==='br2') l.push('operative_jumps');
+  if (mapKey==='br2' || mapKey==='ffbay') l.push('operative_jumps');
   if (mapKey === 'br2') l.push(...BR2_KEYS, 'transport', 'car_gtr', 'car_truck70', 'br2_parked', ...WEAPON_IDS.filter(id => !l.includes(id)), ...Object.values(AMMO).map(a => a.key));
+  else if (mapKey === 'ffbay') l.push(...FF_KEYS, 'transport', 'car_gtr', 'car_truck70', ...WEAPON_IDS.filter(id => !l.includes(id)), ...Object.values(AMMO).map(a => a.key));
   else if (Object.hasOwn(SQUAD_ARENAS,mapKey)) l.push(...arenaAssets(mapKey));
   else if (mapKey === 'garage') l.push('garage','garagecol');
   else throw new Error('Unknown match map: ' + mapKey);

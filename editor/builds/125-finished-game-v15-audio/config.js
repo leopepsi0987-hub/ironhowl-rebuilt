@@ -50,6 +50,10 @@ export const MAPS = {
   ...Object.fromEntries(Object.entries(SQUAD_ARENAS).map(([id,a])=>[id,{mapKey:id,arenaSet:true,arena:{x0:-a.w/2,x1:a.w/2,z0:-a.h/2,z1:a.h/2},sky:a.sky,fog:[120,310],camFar:200}])),
   // New Island: 2 km archipelago with its approved terrain and composed structures
   br2:       { mapKey: 'br2', colKey: null, arena: { x0: -1000, x1: 1000, z0: -1000, z1: 1000 }, land: [-1.5, 62], sky: 0xbdd5e0, fog: [90, 450], camFar: 550 },
+  // Freeport (ffbay): Free Fire-style BR island, built procedurally in ff-world.js
+  // from our own CC0 photo tiles. Reachable with ?map=ffbay (Last Howl mode).
+  ffbay:     { mapKey: 'ffbay', colKey: null, arena: { x0: -260, x1: 260, z0: -260, z1: 260 }, land: [-2, 40], sky: 0xbfd6e3, fog: [110, 470], camFar: 580,
+    spawns: { blue: [[-30,0,120],[0,0,120],[30,0,120],[-15,0,150],[15,0,150]], red: [[-30,0,-120],[0,0,-120],[30,0,-120],[-15,0,-150],[15,0,-150]] } },
   // Garage test map (Fares's second export, Dec 11): indoor box ~44x26m, floor y=-0.2
   garage:    { mapKey: 'garage', colKey: 'garagecol', arena: { x0: -21, x1: 21, z0: -12, z1: 12 }, sky: 0x8fa3b8, fog: [40, 160], camFar: 300 },
 };
