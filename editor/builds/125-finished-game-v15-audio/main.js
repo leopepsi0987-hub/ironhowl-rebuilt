@@ -1494,7 +1494,8 @@ function buildLobbyBackdrop(s) {
 // ---- rank badge on the lobby podium (per-mode; see ranks.js) ----
 // The podium stayed free for it (PZ 4.2, the operative stands on the wolf emblem).
 let rankRoot = null, rankShown = null;
-const RANK_BADGE_HEIGHT = 1.25; // metres tall, standing on the podium top
+const RANK_BADGE_HEIGHT = 0.95; // metres tall, standing on the podium top
+const RANK_BADGE_OFFSET_X = 1.0; // metres right of podium centre, so the operative does not hide the badge from the menu camera
 function lobbyRankTier() { return resolveRank(G.sel.mode); }
 async function stageRankBadge() {
   const tier = lobbyRankTier();
@@ -1522,7 +1523,7 @@ async function stageRankBadge() {
   const box = new THREE.Box3().setFromObject(root);
   const c = box.getCenter(new THREE.Vector3());
   const pod = lobby.stage.podium; // { x: 0, y: 0.28, z: 4.2 }
-  root.position.x += pod.x - c.x;
+  root.position.x += pod.x + RANK_BADGE_OFFSET_X - c.x;
   root.position.z += pod.z - c.z;
   root.position.y += (pod.y - 0.005) - box.min.y; // base sits on the podium top
   root.rotation.y = 0; // relief faces +Z, toward the menu camera
