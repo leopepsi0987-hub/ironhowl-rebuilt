@@ -128,7 +128,7 @@ try {
 function applyRenderScale(inMatch) {
   const low = G.quality === 'low';
   // phones render the lobby at 1x: DPR 2 on a phone was 4x the fragments under the lobby light rig
-  const cap = IS_TOUCH && !inMatch ? 1 : 2;
+  const cap = IS_TOUCH && !inMatch ? 1.25 : 2;
   const ratio = low ? (inMatch && (world.mapId === 'verdant' || world.mapId === 'br2') ? 0.65 : 1) : Math.min(devicePixelRatio, cap);
   if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
 }
