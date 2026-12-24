@@ -1,0 +1,37 @@
+name: rank-badge-tune
+on:
+  push:
+    paths:
+      - .github/workflows/rank-badge-tune.yml
+permissions:
+  contents: write
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Tune the podium rank badge spot from the measured framing
+        run: |
+          set -e
+          python3 - <<'PYEOF'
+          p = 'editor/builds/125-finished-game-v15-audio/main.js'
+          s = open(p, encoding='utf-8').read()
+          old1 = "const RANK_BADGE_HEIGHT = 1.0; // metres tall, standing on the podium top"
+          new1 = "const RANK_BADGE_HEIGHT = 0.95; // metres tall, standing on the podium top"
+          old2 = "const RANK_BADGE_SPOT = { x: 1.15, z: 0 };"
+          new2 = "const RANK_BADGE_SPOT = { x: 1.0, z: 0 };"
+          assert s.count(old1) == 1, 'height not found once'
+          assert s.count(old2) == 1, 'spot not found once'
+          s = s.replace(old1, new1).replace(old2, new2)
+          open(p, 'w', encoding='utf-8').write(s)
+          print('tuned')
+          PYEOF
+          node --input-type=module --check < editor/builds/125-finished-game-v15-audio/main.js
+          git config user.name "pally-bot"
+          git config user.email "pally-bot@users.noreply.github.com"
+          git add -A
+          git rm -q .github/workflows/rank-badge-tune.yml
+          git commit -m "Lobby: rank badge 0.95 m on the podium rim at x=1.0, clear of the operative from the menu camera (measured at 1920x1080)"
+          git push origin HEAD:main
