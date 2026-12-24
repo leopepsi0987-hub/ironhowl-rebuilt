@@ -127,7 +127,9 @@ try {
 } catch (e) {}
 function applyRenderScale(inMatch) {
   const low = G.quality === 'low';
-  const ratio = low ? (inMatch && (world.mapId === 'verdant' || world.mapId === 'br2') ? 0.65 : 1) : Math.min(devicePixelRatio, 2);
+  // phones render the lobby at 1x: DPR 2 on a phone was 4x the fragments under the lobby light rig
+  const cap = IS_TOUCH && !inMatch ? 1 : 2;
+  const ratio = low ? (inMatch && (world.mapId === 'verdant' || world.mapId === 'br2') ? 0.65 : 1) : Math.min(devicePixelRatio, cap);
   if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
 }
 applyRenderScale(false);
@@ -1431,15 +1433,18 @@ function updateLeaves(leaves, dt, t) {
 }
 
 // ---------- lobby scene (original-style dark studio + character + pet) ----------
-const lobby = { scene: null, cam: null, char: null, pet: null, petBaseY: 0, guests:[], project:new THREE.Vector3(), stage: null };
+const lobby = { scene: null, cam: null, char: null, charOp: null, packId: null, pet: null, petId: null, showcase: null, showcaseReady: false, guestKey: null, petBaseY: 0, guests:[], project:new THREE.Vector3(), stage: null };
 // menu scene = the Frostline Bay hangar from editor/lobby-pally.html, built by
 // lobby-scene.js. If that stage ever fails to build, the old backdrop takes over.
+// Phones (and the low quality setting) skip the lobby's real-time shadow map,
+// its five fill lights and the per-frame shadow pass; desktop keeps the full rig.
+function lobbyLowPower() { return IS_TOUCH || G.quality === 'low'; }
 function buildLobbyScene() {
   const s = new THREE.Scene();
   lobby.scene = s;
   lobby.cam = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.08, 340);
   try {
-    lobby.stage = createLobbyStage(s, { renderer });
+    lobby.stage = createLobbyStage(s, { renderer, lowPower: lobbyLowPower() });
     // the stage's contact shade doubles as the party guests' shadow source
     lobby.partyShadow = lobby.stage.shadow;
   } catch (err) {
@@ -1509,14 +1514,17 @@ async function stageRankBadge() {
   }
   const src = A.gltf[key];
   if (!src || !src.scene) return;
-  if (rankRoot) { lobby.scene.remove(rankRoot); rankRoot = null; }
+  if (rankRoot) { lobby.scene.remove(rankRoot); rankRoot = null; rankShown = null; }
   const root = src.scene.clone(true);
   root.name = 'lobby-rank-' + tier;
+  const shadows = !lobbyLowPower();
   root.traverse((o) => {
     if (!o.isMesh) return;
-    o.castShadow = true; o.receiveShadow = true;
+    o.castShadow = shadows; o.receiveShadow = shadows;
     const mats = Array.isArray(o.material) ? o.material : [o.material];
-    for (const m of mats) if (m) { m.envMapIntensity = 1.2; m.needsUpdate = true; }
+    // envMapIntensity is a uniform, so no needsUpdate: that forced a shader rebuild
+    // (and a recompile of the KTX2 PBR material) on every badge add
+    for (const m of mats) if (m) m.envMapIntensity = 1.2;
   });
   const size = new THREE.Box3().setFromObject(root).getSize(new THREE.Vector3());
   root.scale.setScalar(RANK_BADGE_HEIGHT / Math.max(0.001, size.y));
@@ -1535,68 +1543,91 @@ function menuScene() {
   // (re)spawn the lobby character + pet from current selection
   const charAnchor = lobby.stage ? lobby.stage.anchorPos('character') : null;
   const petAnchor = lobby.stage ? lobby.stage.anchorPos('pet') : null;
-  if (lobby.char) lobby.scene.remove(lobby.char.group);
-  lobby.char = makeCharacter(G.sel.op);
-  if (charAnchor) lobby.char.group.position.copy(charAnchor); // on the podium
-  else lobby.char.group.position.set(0, 0, 0);
-  lobby.char.group.rotation.y = 0; // model faces +Z, toward the camera
-  lobby.scene.add(lobby.char.group);
-  playAnim(lobby.char, idleClip());
-  // like the original lobby: no gun in hand here; weapons show in-match only
-  attachPack(lobby.char, G.sel.pack);
-
-  if (lobby.pet) { lobby.scene.remove(lobby.pet); lobby.pet = null; }
-  const petDef = PETS.find(pt => pt.id === G.sel.pet);
-  if (petDef && petDef.model && A.gltf[petDef.model]) {
-    const pet = A.gltf[petDef.model].scene.clone(true);
-    const box = new THREE.Box3().setFromObject(pet);
-    const size = box.getSize(new THREE.Vector3());
-    pet.scale.multiplyScalar(0.42 / Math.max(size.x, size.y, size.z));
-    const box2 = new THREE.Box3().setFromObject(pet);
-    // on the pet pad in the bay; on the old backdrop, left of the character
-    if (petAnchor && charAnchor) pet.position.set(charAnchor.x + 1.05, petAnchor.y - box2.min.y, charAnchor.z - 0.75);
-    else if (petAnchor) pet.position.set(petAnchor.x, petAnchor.y - box2.min.y, petAnchor.z);
-    else pet.position.set(-0.95, -box2.min.y, 0.3);
-    lobby.petBaseY = pet.position.y; lobby.petBaseX = pet.position.x;
-    lobby.scene.add(pet);
-    lobby.pet = pet; lobby.petBaseScale=pet.scale.clone();
+  const opId = resolveOperative(G.sel.op).id;
+  if (lobby.char && lobby.charOp === opId) {
+    // same operative: keep the skeleton, mixer and clip actions; only swap the pack when it changed
+    if (lobby.packId !== G.sel.pack) {
+      if (lobby.char.pack) { lobby.char.pack.removeFromParent(); lobby.char.pack = null; }
+      lobby.packId = G.sel.pack;
+      attachPack(lobby.char, G.sel.pack);
+    }
+  } else {
+    if (lobby.char) {
+      lobby.scene.remove(lobby.char.group);
+      releaseCharacter(lobby.charOp || G.sel.op, lobby.char);
+      lobby.char = null;
+    }
+    lobby.char = obtainCharacter(opId);
+    lobby.charOp = opId;
+    lobby.packId = G.sel.pack;
+    if (charAnchor) lobby.char.group.position.copy(charAnchor); // on the podium
+    else lobby.char.group.position.set(0, 0, 0);
+    lobby.char.group.rotation.y = 0; // model faces +Z, toward the camera
+    lobby.scene.add(lobby.char.group);
+    playAnim(lobby.char, idleClip());
+    // like the original lobby: no gun in hand here; weapons show in-match only
+    attachPack(lobby.char, G.sel.pack);
   }
-  // ---- lobby showcase: three best guns standing behind the operative ----
-  if (lobby.showcase) { lobby.scene.remove(lobby.showcase); lobby.showcase = null; }
-  if (lobby.stage && charAnchor) {
-    const show = new THREE.Group();
-    show.name = 'lobby-showcase';
-    lobby.scene.add(show);
-    lobby.showcase = show;
-    const gunPick = [['ak47', 'arctic-howl'], ['m4a1', 'magma-core'], ['awm', '']];
-    const haveAll = gunPick.every(([id]) => A.weapons && A.weapons[id]);
-    if (!haveAll) {
-      ensureKeys(gunPick.map(([id]) => id), { silent: true }).then(() => {
-        if (lobby.showcase === show) menuScene();
-      }).catch(() => {});
-    } else {
-      const zBack = charAnchor.z - 2.05;
-      gunPick.forEach(([id, skin], i) => {
-        const src = A.weapons[id];
-        if (!src) return;
-        const m = src.clone(true);
-        const box = new THREE.Box3().setFromObject(m);
-        const size = box.getSize(new THREE.Vector3());
-        const c = box.getCenter(new THREE.Vector3());
-        m.position.sub(c);
-        const pivot = new THREE.Group();
-        pivot.add(m);
-        const s = 1.05 / Math.max(size.x, size.y, size.z);
-        m.scale.setScalar(s);
-        m.position.multiplyScalar(s);
-        // armory wall rack slots: rack matrix (4.65, 2.44, 0.22) ry -0.42, slots local (0, +0.68/0/-0.68, 0.24)
-        const rackSlots = [[4.552, 3.12, 0.439], [4.552, 2.44, 0.439], [4.552, 1.76, 0.439]];
-        pivot.position.set(rackSlots[i][0], rackSlots[i][1], rackSlots[i][2]);
-        pivot.rotation.set(0, i === 1 ? 2.7216 : 1.1508, 0); // M4A1 model points along Z, turn it to lie along the rack like the AK
-        pivot.scale.setScalar(1); // AWM is a full rifle, same length class as the AK/M4
-        show.add(pivot);
-        prepareApprovedSkin(skin).then((ok) => { if (ok) applyApprovedSkin(m, skin, id, lobby.cam); }).catch(() => {});
-      });
+
+  if (!(lobby.pet && lobby.petId === G.sel.pet)) {
+    if (lobby.pet) { lobby.scene.remove(lobby.pet); lobby.pet = null; }
+    lobby.petId = G.sel.pet;
+    const petDef = PETS.find(pt => pt.id === G.sel.pet);
+    if (petDef && petDef.model && A.gltf[petDef.model]) {
+      const pet = A.gltf[petDef.model].scene.clone(true);
+      const box = new THREE.Box3().setFromObject(pet);
+      const size = box.getSize(new THREE.Vector3());
+      pet.scale.multiplyScalar(0.42 / Math.max(size.x, size.y, size.z));
+      const box2 = new THREE.Box3().setFromObject(pet);
+      // on the pet pad in the bay; on the old backdrop, left of the character
+      if (petAnchor && charAnchor) pet.position.set(charAnchor.x + 1.05, petAnchor.y - box2.min.y, charAnchor.z - 0.75);
+      else if (petAnchor) pet.position.set(petAnchor.x, petAnchor.y - box2.min.y, petAnchor.z);
+      else pet.position.set(-0.95, -box2.min.y, 0.3);
+      lobby.petBaseY = pet.position.y; lobby.petBaseX = pet.position.x;
+      lobby.scene.add(pet);
+      lobby.pet = pet; lobby.petBaseScale=pet.scale.clone();
+    }
+  }
+  // ---- lobby showcase: three best guns standing behind the operative (built once) ----
+  if (!lobby.showcaseReady) {
+    if (lobby.showcase) { lobby.scene.remove(lobby.showcase); lobby.showcase = null; }
+    if (lobby.stage && charAnchor) {
+      const show = new THREE.Group();
+      show.name = 'lobby-showcase';
+      lobby.scene.add(show);
+      lobby.showcase = show;
+      const gunPick = [['ak47', 'arctic-howl'], ['m4a1', 'magma-core'], ['awm', '']];
+      const haveAll = gunPick.every(([id]) => A.weapons && A.weapons[id]);
+      if (!haveAll) {
+        ensureKeys(gunPick.map(([id]) => id), { silent: true }).then(() => {
+          if (lobby.showcase === show) menuScene();
+        }).catch(() => {});
+      } else {
+        lobby.showcaseReady = true;
+        const zBack = charAnchor.z - 2.05;
+        gunPick.forEach(([id, skin], i) => {
+          const src = A.weapons[id];
+          if (!src) return;
+          const m = src.clone(true);
+          m.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+          const box = new THREE.Box3().setFromObject(m);
+          const size = box.getSize(new THREE.Vector3());
+          const c = box.getCenter(new THREE.Vector3());
+          m.position.sub(c);
+          const pivot = new THREE.Group();
+          pivot.add(m);
+          const s = 1.05 / Math.max(size.x, size.y, size.z);
+          m.scale.setScalar(s);
+          m.position.multiplyScalar(s);
+          // armory wall rack slots: rack matrix (4.65, 2.44, 0.22) ry -0.42, slots local (0, +0.68/0/-0.68, 0.24)
+          const rackSlots = [[4.552, 3.12, 0.439], [4.552, 2.44, 0.439], [4.552, 1.76, 0.439]];
+          pivot.position.set(rackSlots[i][0], rackSlots[i][1], rackSlots[i][2]);
+          pivot.rotation.set(0, i === 1 ? 2.7216 : 1.1508, 0); // M4A1 model points along Z, turn it to lie along the rack like the AK
+          pivot.scale.setScalar(1); // AWM is a full rifle, same length class as the AK/M4
+          show.add(pivot);
+          prepareApprovedSkin(skin).then((ok) => { if (ok && m.parent) applyApprovedSkin(m, skin, id, lobby.cam); }).catch(() => {});
+        });
+      }
     }
   }
   refreshGuestStage();
@@ -1605,6 +1636,9 @@ function menuScene() {
 
 function refreshGuestStage(){
   if(!lobby.scene)return;
+  const guestKey=G.party.map(m=>`${m.name}:${m.op}:${m.avatarId||''}`).join('|')+'#'+G.sel.pet+'#'+G.sel.op;
+  if(lobby.guestKey===guestKey)return;
+  lobby.guestKey=guestKey;
   const labels=document.getElementById('party-stage-names'); labels.replaceChildren();
   for(const g of lobby.guests){g.char.group.removeFromParent();g.pet?.removeFromParent();g.shadow.removeFromParent();g.char.mixer.stopAllAction();}
   document.getElementById('menu').classList.toggle('party-filled',G.party.length>0);

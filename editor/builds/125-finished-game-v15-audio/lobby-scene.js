@@ -133,7 +133,11 @@ export function hdrTextureFromBytes(bytes) {
 
 export function createLobbyStage(scene, opts = {}) {
   const renderer = opts.renderer || null;
-  if (renderer && renderer.shadowMap) { renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; }
+  const lowPower = !!opts.lowPower;
+  if (renderer && renderer.shadowMap) {
+    if (lowPower) renderer.shadowMap.enabled = false;
+    else { renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; }
+  }
   const ANISO = renderer && renderer.capabilities ? Math.min(4, renderer.capabilities.getMaxAnisotropy()) : 1;
   let photoLoaded = false;
   let photoError = null;
@@ -1222,27 +1226,27 @@ photoReady = (async () => {
 // ---------- lights: hard daylight key through the opening + warm practicals ----------
 const sunL = new THREE.DirectionalLight(0xffe7cc, 2.6);
 sunL.position.set(-6, 4.6, -17); sunL.target.position.set(1.0, 0.1, 3.0);
-sunL.castShadow = true;
+sunL.castShadow = !lowPower;
 sunL.shadow.mapSize.set(1024, 1024);
 sunL.shadow.camera.left = -18; sunL.shadow.camera.right = 18; sunL.shadow.camera.top = 18; sunL.shadow.camera.bottom = -18;
 sunL.shadow.camera.near = 1; sunL.shadow.camera.far = 70;
 sunL.shadow.bias = -0.0006; sunL.shadow.normalBias = 0.02; sunL.shadow.radius = 3;
 scene.add(sunL, sunL.target);
 const fillL = new THREE.DirectionalLight(0xb9c7d2, 0.18);
-fillL.position.set(3, 6, 12); fillL.target.position.set(0, 1.2, 0); scene.add(fillL, fillL.target);
+fillL.position.set(3, 6, 12); fillL.target.position.set(0, 1.2, 0); if (!lowPower) scene.add(fillL, fillL.target);
 scene.add(new THREE.HemisphereLight(0xdfe8ef, 0x242826, 0.25));
 scene.add(new THREE.AmbientLight(0xdce6ea, 0.03));
 // soft daylight spill from the hangar opening so the eye is pulled outside
 const openL = new THREE.PointLight(0xdbe9ff, 5, 24, 2); openL.position.set(0, 3.4, -7.6); scene.add(openL);
 const lamp1 = new THREE.PointLight(0xffd2a0, 7, 14, 2); lamp1.position.set(0, 5.8, 2.5); scene.add(lamp1);
-const lamp2 = new THREE.PointLight(0xffd2a0, 6, 12, 2); lamp2.position.set(-6.5, 5.4, 6.0); scene.add(lamp2);
-const lamp3 = new THREE.PointLight(0xffd2a0, 6, 12, 2); lamp3.position.set(6.5, 5.0, -4.0); scene.add(lamp3);
-const bayLamp = new THREE.PointLight(0xffb877, 7, 9, 2); bayLamp.position.set(-9.2, 2.3, 1.9); scene.add(bayLamp);
+const lamp2 = new THREE.PointLight(0xffd2a0, 6, 12, 2); lamp2.position.set(-6.5, 5.4, 6.0); if (!lowPower) scene.add(lamp2);
+const lamp3 = new THREE.PointLight(0xffd2a0, 6, 12, 2); lamp3.position.set(6.5, 5.0, -4.0); if (!lowPower) scene.add(lamp3);
+const bayLamp = new THREE.PointLight(0xffb877, 7, 9, 2); bayLamp.position.set(-9.2, 2.3, 1.9); if (!lowPower) scene.add(bayLamp);
 // warm pendant pools on the floor
 const pool = new THREE.SpotLight(0xffc58a, 68, 20, 0.62, 0.8, 2);
 pool.position.set(0, 5.72, 2.5); pool.target.position.set(0, 0, 2.5); scene.add(pool, pool.target);
 const pool2 = new THREE.SpotLight(0xffc58a, 30, 16, 0.55, 0.85, 2);
-pool2.position.set(-6.5, 5.32, 6.0); pool2.target.position.set(-6.5, 0, 6.0); scene.add(pool2, pool2.target);
+pool2.position.set(-6.5, 5.32, 6.0); pool2.target.position.set(-6.5, 0, 6.0); if (!lowPower) scene.add(pool2, pool2.target);
 
 // ---------- contact shading: soft discs under props, grime at wall base, floor oil and wet patches ----------
 function shadowCanvas() {
@@ -1377,13 +1381,15 @@ for (const [mat, arr] of buckets) {
   scene.add(new THREE.Mesh(geo, mat));
 }
 // real shadows: standard meshes cast and receive, floor only receives
-scene.traverse((o) => {
-  if (!o.isMesh) return;
-  const m = o.material;
-  if (!m || m.isMeshBasicMaterial) return;
-  o.castShadow = true; o.receiveShadow = true;
-});
-floor.castShadow = false;
+if (!lowPower) {
+  scene.traverse((o) => {
+    if (!o.isMesh) return;
+    const m = o.material;
+    if (!m || m.isMeshBasicMaterial) return;
+    o.castShadow = true; o.receiveShadow = true;
+  });
+  floor.castShadow = false;
+}
 
   // ---------- soft contact shade under the menu character ----------
   // The old menu drew one on the backdrop image; the podium top is a bright
@@ -1430,8 +1436,10 @@ floor.castShadow = false;
     const put = (el, x, y, z) => {
       if (!el) return;
       proj.set(x, y, z).project(cam);
-      el.style.left = ((proj.x + 1) * 50) + '%';
-      el.style.top = ((1 - proj.y) * 50) + '%';
+      const left = ((proj.x + 1) * 50) + '%';
+      const top = ((1 - proj.y) * 50) + '%';
+      if (el.style.left !== left) el.style.left = left;
+      if (el.style.top !== top) el.style.top = top;
     };
     if (lobby.localLabel) put(lobby.localLabel, PX, 0.28 + 1.98, CHAR_Z);
     for (const g of lobby.guests || []) {
@@ -1523,6 +1531,7 @@ floor.castShadow = false;
 
   function info() {
     return {
+      lowPower,
       photoLoaded,
       photoError,
       textures: { loaded: textureState.loaded, total: textureState.total, failed: textureState.failed.slice() },
