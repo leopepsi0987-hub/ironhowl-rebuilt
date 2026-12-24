@@ -1,0 +1,41 @@
+name: kestrel-cay-build
+on:
+  push:
+    paths:
+      - .github/workflows/kestrel-cay-build.yml
+permissions:
+  contents: write
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: pally/kestrel-cay
+      - name: Install deps
+        run: pip install --quiet numpy pillow
+      - name: Build Kestrel Cay pack and patch Build 125
+        run: |
+          set -e
+          mkdir -p tmp/kbuild
+          curl -fsSL '[[file-download-link-VP29]]' -o tmp/kbuild/payload.b64
+          python3 - <<'PYEOF'
+          import base64, json, lzma, os
+          raw = lzma.decompress(base64.b64decode(open('tmp/kbuild/payload.b64').read().strip()))
+          files = json.loads(raw.decode())
+          os.makedirs('editor/models/kestrel/tools', exist_ok=True)
+          for f in ['build_kestrel.py','kestrel_glb.py','kestrel_kit.py','kestrel_terrain.py']:
+              open('editor/models/kestrel/tools/'+f,'w').write(files[f])
+          open('editor/builds/125-finished-game-v15-audio/kestrel-world.js','w').write(files['kestrel-world.js'])
+          PYEOF
+          python3 editor/models/kestrel/tools/build_kestrel.py --root . > tmp/kestrel-stats.json
+          head -40 tmp/kestrel-stats.json
+          cd editor/builds/125-finished-game-v15-audio
+          for f in main.js world.js assets.js config.js window-crossing.js precomputed-spawns.js kestrel-world.js kestrel-manifest.js delivery-inventory.js; do node --input-type=module --check < $f; done
+          cd ../../..
+          rm -rf tmp/kbuild editor/models/kestrel/tools/__pycache__
+          git config user.name "pally-bot"
+          git config user.email "pally-bot@users.noreply.github.com"
+          git add editor/models/kestrel editor/builds/125-finished-game-v15-audio
+          git commit -m "Kestrel Cay: 2x2 km FF-style BR island pack + ?map=kestrel wiring (not merged)"
+          git push origin HEAD:pally/kestrel-cay
