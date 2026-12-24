@@ -76,6 +76,9 @@ export function lobbyList(sel) {
   if (pk) l.push(pk);
   const rk = 'rank_' + resolveRank(sel.mode);
   if (!l.includes(rk)) l.push(rk);
+  const car = CAR_IDS.includes(sel.car) ? sel.car : 'corvette';
+  const ck = 'car_' + car;
+  if (!l.includes(ck)) l.push(ck);
   return l;
 }
 import { AMMO, DEFAULT_OP } from './config.js';

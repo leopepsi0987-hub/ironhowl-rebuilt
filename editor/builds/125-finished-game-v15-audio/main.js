@@ -31,6 +31,7 @@ import { CLASH, isLone, isArena, LONE_WEAPONS, CLASH_GOODS, makeArena, wallet, c
 import { showBuyView, closeBuyView, tickBuyView } from './clash-shop.js';
 import { composeBr2World } from './br2-water-preview.js';
 import { createLobbyStage } from './lobby-scene.js';
+import { makeLobbyCar, resolveStarterCarSkin } from './lobby-car.js';
 import { resolveRank } from './ranks.js';
 
 import { bodyPoint, trackBody } from './br-target.js';
@@ -108,7 +109,7 @@ function rememberFollowingArena(id,map){
 }
 const G = {
   state: 'loading',          // loading | menu | countdown | live | roundEnd | matchEnd
-  sel: { op: resolveOperative(savedSel.op).id, wep: WEAPON_IDS.includes(savedSel?.wep) ? savedSel.wep : 'ak47', pet: savedSel.pet || 'carrot', pack: savedSel.pack || 'pack_std', skin: savedSel.skin || null, skinByWeapon:equippedFinishes, mode: MODE_QUERY || (BR_LINK ? 'last-howl-1' : CROSSROADS_LINK ? 'clash-squad-4' : GARAGE_LINK ? 'lone-wolf-1' : supportedMode(savedReviewMode) || supportedMode(previousMode) || 'lone-wolf-2') },
+  sel: { op: resolveOperative(savedSel.op).id, wep: WEAPON_IDS.includes(savedSel?.wep) ? savedSel.wep : 'ak47', pet: savedSel.pet || 'carrot', pack: savedSel.pack || 'pack_std', skin: savedSel.skin || null, skinByWeapon:equippedFinishes, carSkin: savedSel.carSkin || null, mode: MODE_QUERY || (BR_LINK ? 'last-howl-1' : CROSSROADS_LINK ? 'clash-squad-4' : GARAGE_LINK ? 'lone-wolf-1' : supportedMode(savedReviewMode) || supportedMode(previousMode) || 'lone-wolf-2') },
   party: [], // joined guests only; local player is counted separately
   fighters: [], bots: [],
   player: null,
@@ -1431,7 +1432,7 @@ function updateLeaves(leaves, dt, t) {
 }
 
 // ---------- lobby scene (original-style dark studio + character + pet) ----------
-const lobby = { scene: null, cam: null, char: null, pet: null, petBaseY: 0, guests:[], project:new THREE.Vector3(), stage: null };
+const lobby = { scene: null, cam: null, char: null, pet: null, petBaseY: 0, guests:[], project:new THREE.Vector3(), stage: null, car: null, carId: null, carSkin: null };
 // menu scene = the Frostline Bay hangar from editor/lobby-pally.html, built by
 // lobby-scene.js. If that stage ever fails to build, the old backdrop takes over.
 function buildLobbyScene() {
@@ -1531,6 +1532,20 @@ async function stageRankBadge() {
   rankRoot = root; rankShown = tier;
 }
 
+// ---- player's car on the bay turntable (default corvette; ?carmodel= and ?car= for tests) ----
+const LOBBY_CAR_MODELS = ['corvette', 'gtr', 'monster', 'truck70'];
+const LOBBY_CAR_MODEL_QUERY = (URLQ.get('carmodel') || '').toLowerCase();
+const LOBBY_CAR_SKIN_QUERY = (URLQ.get('car') || '').toLowerCase();
+function ownedLobbyCarId() {
+  if (LOBBY_CAR_MODELS.includes(LOBBY_CAR_MODEL_QUERY)) return LOBBY_CAR_MODEL_QUERY;
+  const owned = ownedCars();
+  return owned.length ? owned[0].id : 'corvette';
+}
+function lobbyCarSkinId() {
+  const wanted = LOBBY_CAR_SKIN_QUERY || G.sel.carSkin || lobby.carSkin || null;
+  return resolveStarterCarSkin(wanted).id;
+}
+
 function menuScene() {
   // (re)spawn the lobby character + pet from current selection
   const charAnchor = lobby.stage ? lobby.stage.anchorPos('character') : null;
@@ -1560,6 +1575,27 @@ function menuScene() {
     lobby.petBaseY = pet.position.y; lobby.petBaseX = pet.position.x;
     lobby.scene.add(pet);
     lobby.pet = pet; lobby.petBaseScale=pet.scale.clone();
+  }
+  // ---- player's car on the turntable (child of anchor_car -> spin, so it turns with the pad) ----
+  if (lobby.car) { lobby.car.removeFromParent(); lobby.car = null; }
+  const carAnchor = lobby.stage && lobby.stage.anchors ? lobby.stage.anchors.car : null;
+  if (carAnchor) {
+    const carId = ownedLobbyCarId();
+    const key = 'car_' + carId;
+    const skinId = lobbyCarSkinId();
+    lobby.carId = carId; lobby.carSkin = skinId;
+    const placeCar = () => {
+      if (!lobby.scene || !carAnchor.parent) return;
+      const src = A.gltf[key];
+      if (!src || !src.scene) return;
+      if (lobby.car) { lobby.car.removeFromParent(); lobby.car = null; }
+      const car = makeLobbyCar(src.scene, key, { carId, skinId });
+      car.position.set(0, -0.018, 0); // tyres sit on the turntable plate, 1.8 cm below the anchor origin
+      carAnchor.add(car);
+      lobby.car = car;
+    };
+    if (isLoaded(key)) placeCar();
+    else ensureQuiet([key]).then((ok) => { if (ok && G.state === 'menu') menuScene(); }).catch(() => {});
   }
   // ---- lobby showcase: three best guns standing behind the operative ----
   if (lobby.showcase) { lobby.scene.remove(lobby.showcase); lobby.showcase = null; }
@@ -2238,7 +2274,8 @@ const DEFS_PET_OK = (k) => PET_KEYS.has(k);
     await loadAll(ui.showLoading, renderer, testMode, true);
     ensureWorld();
   } else {
-    // light first load: lobby only (character + pet + music + bg)
+    // light first load: lobby only (character + pet + car + music + bg)
+    G.sel.car = ownedLobbyCarId();
     try { await loadLobby(ui.showLoading, renderer, G.sel); }
     catch (e) { bootError(e); return; }
   }

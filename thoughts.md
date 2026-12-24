@@ -109,3 +109,30 @@ Three things to flag:
 Wiring notes: podium coords come from `stage.podium` (not a hardcoded anchor);
 the badge clones the cached gltf scene (`rank_<tier>` DEFS key in assets.js)
 and adds `ensureQuiet` so an extra badge never pops the download prompt.
+
+## 2026-12-24 — Pally — The car stands on the Frostline Bay turntable
+
+Fares said "Now place the car", then added that the pad should spin like the
+standalone preview. The turntable pad in `lobby-scene.js` already spins
+(`spin.rotation.y = t * 0.1`, about 5.7 deg/s) so I did not add a second clock:
+the car is parented to `anchor_car` inside that `spin` group, so the pad turns
+the car with it. `main.js` builds the player's car in `menuScene()`: default
+corvette (or the first owned car in the wallet), `?carmodel=gtr|monster|truck70`
+for testing, normalized to the same 4.4 m footprint as a match car and grounded
+on the turntable plate with shadows on. New `lobby-car.js` holds the car build
+and four starter paints: stock (default paint), midnight flake, crimson carbon,
+arctic stripe. Paint follows `lobby.carSkin` / `G.sel.carSkin`; `?car=stock |
+midnight | crimson | arctic` forces one for screenshots. `lobbyList(sel)` now
+includes `car_<id>`, so boot preloads the car with the lobby and there is no
+EXTRA CONTENT dialog.
+
+What is still missing:
+- The four starter car skins are lobby-only and not selectable in the UI yet:
+  `owned.carSkin` does not exist in `ui.js` on main, and the shop/backpack CARS
+  tab only lists owned cars. PR #92 (40 car skins + picker) and PR #44 (Build
+  116 car+gloo skins) are open, not merged; these four paints are procedural
+  canvas textures, not the real texture pack or KTX2.
+- No free car: a fresh wallet owns none, so the lobby shows the corvette on the
+  pad as the starter/default car. Buying another car then re-entering the menu
+  swaps the model in (quiet load).
+- Cost: the corvette GLB is 2.25 MB and now rides the lobby bundle at boot.
