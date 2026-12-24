@@ -1,0 +1,39 @@
+name: aim-assist main.js patch (one-shot)
+
+on:
+  push:
+    branches:
+      - pally/aim-cone-occlusion
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: pally/aim-cone-occlusion
+      - name: Wire scope friction into main.js
+        run: |
+          python3 - <<'PY'
+          p = 'editor/builds/125-finished-game-v15-audio/main.js'
+          s = open(p, encoding='utf-8').read()
+          old = '      if (!aimScoped && aim.state.locked) aimLookSens *= AIM.friction;'
+          new = '      if (aim.state.locked) aimLookSens *= aimScoped ? (AIM.scopeFriction ?? 1) : AIM.friction;'
+          assert s.count(old) == 1, 'anchor count: %d' % s.count(old)
+          open(p, 'w', encoding='utf-8').write(s.replace(old, new))
+          print('main.js patched')
+          PY
+          node --input-type=module --check < editor/builds/125-finished-game-v15-audio/main.js
+          git diff --stat
+      - name: Commit, push, delete this workflow
+        run: |
+          git config user.name "leopepsi0987-hub"
+          git config user.email "leopepsi0987@gmail.com"
+          git add editor/builds/125-finished-game-v15-audio/main.js
+          git commit -m "Aim assist: scoped lock uses the new AIM.scopeFriction (main.js wiring)"
+          git rm -q ".github/workflows/aim-assist-patch.yml"
+          git commit -m "Remove the one-shot aim-assist patch workflow"
+          git push origin HEAD:pally/aim-cone-occlusion
