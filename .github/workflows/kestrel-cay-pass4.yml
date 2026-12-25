@@ -1,0 +1,81 @@
+name: kestrel-cay-pass4
+on:
+  push:
+    paths:
+      - .github/workflows/kestrel-cay-pass4.yml
+permissions:
+  contents: write
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: pally/kestrel-cay
+      - name: Install deps
+        run: pip install --quiet numpy pillow
+      - name: Pass 4 sources, textures, build, previews, checks, commit
+        run: |
+          set -e
+          python3 - <<'PYEOF'
+          import base64, json, lzma, re
+          from pathlib import Path
+          payload = json.loads(lzma.decompress(Path('.kestrel_payload_1.b64').read_bytes()).decode())
+          root = Path('.')
+          def apply_lines(text, diff):
+              src = text.splitlines(keepends=True)
+              dl = diff.splitlines()
+              out = []
+              pos = 0
+              i = 0
+              while i < len(dl):
+                  if dl[i].startswith('@@'):
+                      m = re.match(r'@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@', dl[i])
+                      a = int(m.group(1)); b = int(m.group(2) or 1)
+                      start = a - 1 if b > 0 else a
+                      i += 1
+                      old = []; new = []
+                      while i < len(dl) and not dl[i].startswith('@@'):
+                          line = dl[i]
+                          if line.startswith('---') or line.startswith('+++'):
+                              i += 1; continue
+                          if line.startswith(' '):
+                              old.append(line[1:] + '\n'); new.append(line[1:] + '\n')
+                          elif line.startswith('-'):
+                              old.append(line[1:] + '\n')
+                          elif line.startswith('+'):
+                              new.append(line[1:] + '\n')
+                          i += 1
+                      out.extend(src[pos:start])
+                      seg = src[start:start + len(old)]
+                      if seg != old:
+                          raise SystemExit('context mismatch at line %d' % (start + 1))
+                      out.extend(new)
+                      pos = start + len(old)
+                  else:
+                      i += 1
+              out.extend(src[pos:])
+              return ''.join(out)
+          for name, diff in payload.items():
+              if name == 'kestrel-world.diff':
+                  p = root / 'editor/builds/125-finished-game-v15-audio/kestrel-world.js'
+              else:
+                  p = root / 'editor/models/kestrel/tools' / name.replace('.diff', '.py')
+              p.write_text(apply_lines(p.read_text(), diff))
+              print('patched', p)
+          PYEOF
+          python3 editor/models/kestrel/tools/fetch_textures.py
+          python3 editor/models/kestrel/tools/build_kestrel.py --root . > /tmp/kestrel-stats.json
+          cat /tmp/kestrel-stats.json | head -80
+          python3 editor/models/kestrel/tools/render_previews.py --root . --out free-time/new-maps
+          cd editor/builds/125-finished-game-v15-audio
+          for f in main.js world.js assets.js config.js window-crossing.js precomputed-spawns.js kestrel-world.js kestrel-manifest.js delivery-inventory.js; do
+            node --input-type=module --check < "$f"
+          done
+          cd ../../..
+          git config user.name "pally-bot"
+          git config user.email "pally-bot@users.noreply.github.com"
+          git rm -q .github/workflows/kestrel-cay-pass4.yml .kestrel_payload_1.b64
+          git add -A
+          git commit -m "Kestrel Cay pass 4: textured relief terrain, real roads + paved villages, 9 new house types, hero mansion, 9 main POIs"
+          git push origin HEAD:pally/kestrel-cay
