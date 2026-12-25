@@ -9,7 +9,36 @@ import { useTerrainLayerArrays } from './br2-terrain-array.js';
 import { treeDetailGeometries } from './br2-tree-detail.js';
 import { LITE, liteConvert } from './br2-lite.js';
 const stKey = (name) => 'kestrel_st_' + name.replace(/[^A-Za-z0-9_-]/g, '-');
-const MAT_TEX = { plaster: 'kestrel_tex_plaster', roof: 'kestrel_tex_roof', wood: 'kestrel_tex_wood', concrete: 'kestrel_tex_concrete', metal: 'kestrel_tex_metal' };
+const TEX_FAMILY = (name) => {
+  if (name.startsWith('roof')) return 'roof';
+  if (name === 'trim' || name.startsWith('plaster')) return 'plaster';
+  if (name.startsWith('wood')) return 'wood';
+  if (name.startsWith('concrete')) return 'concrete';
+  if (name.startsWith('metal')) return 'metal';
+  return null;
+};
+const texColorKey = (name) => {
+  if (name === 'roof_blue') return 'kestrel_tex_roof_blue';
+  if (name.startsWith('roof')) return 'kestrel_tex_roof_terracotta';
+  const f = TEX_FAMILY(name);
+  return f ? 'kestrel_tex_' + f : null;
+};
+const texAuxKey = (name, suffix) => {
+  const f = TEX_FAMILY(name);
+  return f ? 'kestrel_tex_' + f + '_' + suffix : null;
+};
+const VARIED = new Set(['Blue-House', 'L-House', 'Shed', 'Stilt-House', 'Container', 'Warehouse']);
+const TINTS = {
+  plaster: [0.91, 0.97, 1.04],
+  roof_blue: [0.84, 0.93, 1.08],
+  roof_terracotta: [1.07, 0.92, 0.83],
+  wood: [0.9, 0.94, 1.02],
+  concrete: [0.94, 0.97, 1.02],
+};
+function placementVariant(name, o) {
+  if (!VARIED.has(name)) return 0;
+  return ((Math.floor(Math.abs((o.x || 0) * 0.37 + (o.y || 0) * 0.61)) % 2) + 2) % 2;
+}
 const SPLAT_ORDER = ['grass', 'grass_normal', 'rock', 'rock_normal', 'sand', 'sand_normal', 'asphalt', 'asphalt_normal'];
 const CHOOSE_LAYERS = `
   vec4 weights = max(texture2D(aSplat,blendUV),0.0);
@@ -175,13 +204,25 @@ export function composeKestrelWorld() {
   const missing = [];
   const windows = [], visualHouses = [], largeDraws = [];
   const shared = new Map();
-  const sharedMat = (src) => {
-    const texKey = MAT_TEX[src.name];
+  const sharedMat = (src, variant = 0) => {
+    const texKey = texColorKey(src.name);
     const map = texKey ? A.data[texKey] : null;
-    const key = [src.name, src.color.r.toFixed(3), src.color.g.toFixed(3), src.color.b.toFixed(3), (src.roughness ?? 0.85).toFixed(2), map ? 't' : 'f', src.transparent ? 1 : 0, src.side].join('|');
+    const nKey = texAuxKey(src.name, 'n');
+    const rKey = texAuxKey(src.name, 'r');
+    const normalMap = nKey ? A.data[nKey] || null : null;
+    const roughnessMap = rKey ? A.data[rKey] || null : null;
+    let col;
+    if (!variant) col = src.color.clone();
+    else if (src.name === 'Container') col = new THREE.Color(0.24, 0.46, 0.84);
+    else {
+      const t = TINTS[src.name] || [1, 1, 1];
+      col = src.color.clone().multiply(new THREE.Color(t[0], t[1], t[2]));
+    }
+    const key = [src.name, src.color.r.toFixed(3), src.color.g.toFixed(3), src.color.b.toFixed(3), (src.roughness ?? 0.85).toFixed(2), map ? 't' : 'f', normalMap ? 'n' : 'f', roughnessMap ? 'r' : 'f', variant, src.transparent ? 1 : 0, src.side, src.metalness || 0].join('|');
     let m = shared.get(key);
     if (!m) {
-      m = new THREE.MeshStandardMaterial({ name: src.name, color: src.color.clone(), roughness: src.roughness ?? 0.85, metalness: 0, map: map || null, transparent: !!src.transparent, side: src.side ?? THREE.FrontSide });
+      m = new THREE.MeshStandardMaterial({ name: src.name, color: col, roughness: roughnessMap ? 1 : (src.roughness ?? 0.85), metalness: src.metalness || 0, map: map || null, normalMap: normalMap || null, roughnessMap: roughnessMap || null, transparent: !!src.transparent, side: src.side ?? THREE.FrontSide });
+      if (normalMap) m.normalScale.set(0.8, 0.8);
       shared.set(key, m);
     }
     return m;
@@ -191,11 +232,12 @@ export function composeKestrelWorld() {
     const g = A.gltf[stKey(name)];
     if (!g) { missing.push(name); continue; }
     const inst = g.scene.clone(true);
+    const variant = placementVariant(name, o);
     const scale = o.scale ?? 1;
     if (scale !== 1) inst.scale.multiplyScalar(scale);
     inst.position.set(o.x, o.pad_z ?? o.z, -o.y);
     inst.rotation.y = o.rot || 0;
-    inst.traverse(n => { if (n.isMesh && n.material && !Array.isArray(n.material)) n.material = sharedMat(n.material); });
+    inst.traverse(n => { if (n.isMesh && n.material && !Array.isArray(n.material)) n.material = sharedMat(n.material, variant); });
     visual.add(inst);
     inst.updateMatrixWorld(true);
     const firstWindow = windows.length;
@@ -206,6 +248,7 @@ export function composeKestrelWorld() {
     stripToCollision(inst, collision);
   }
   const scatter = A.data.kestrel_data_scatter;
+  let kestrelPropCount = 0;
   if (scatter?.instances?.length) {
     const tmp = new THREE.Object3D();
     const CELL = 250;
@@ -289,6 +332,39 @@ export function composeKestrelWorld() {
         }
       });
     }
+    // Kestrel detail props (crates, barrels, lamps, benches, fences, stalls):
+    // shared geometry per instance, grouped by makeHouseBatches into one
+    // instanced draw per prop mesh/material, culled per instance.
+    const propRoots = [];
+    const propTypes = new Set(scatter.instances.map(v => v.type));
+    for (const type of propTypes) {
+      if (type === 'tree' || type === 'rock') continue;
+      const proto = A.gltf['kestrel_prop_' + type];
+      const entries = scatter.instances.filter(v => v.type === type);
+      if (!entries.length || !proto) continue;
+      proto.scene.updateMatrixWorld(true);
+      const srcMeshes = [];
+      proto.scene.traverse(n => { if (n.isMesh && n.material && !Array.isArray(n.material)) srcMeshes.push({ geo: n.geometry, mat: sharedMat(n.material, 0), mw: n.matrixWorld.clone() }); });
+      if (!srcMeshes.length) continue;
+      for (const o of entries) {
+        const root = new THREE.Group();
+        root.name = 'KestrelProp:' + type;
+        root.position.set(o.x, o.z, -o.y);
+        root.rotation.y = THREE.MathUtils.degToRad(o.rotation_deg || 0);
+        root.scale.setScalar(o.scale ?? 1);
+        for (const sm of srcMeshes) {
+          const mesh = new THREE.Mesh(sm.geo, sm.mat);
+          mesh.matrixAutoUpdate = false;
+          mesh.matrix.copy(sm.mw);
+          root.add(mesh);
+        }
+        visual.add(root);
+        root.updateMatrixWorld(true);
+        if (!noCull && LITE) visualHouses.push({ root, type: 'prop:' + type });
+        propRoots.push(root);
+      }
+    }
+    kestrelPropCount = propRoots.length;
   }
   const combinedProps = LITE && clipProps ? makePropDraws(visual, propBatches) : null;
   const water = terrainScene.getObjectByName('water');
@@ -298,7 +374,7 @@ export function composeKestrelWorld() {
     water.material.emissive = new THREE.Color(0x195c76);
     water.material.emissiveIntensity = 1;
   }
-  visual.userData.stats = { placed, suppliedColliders: 0, visualColliders: placed, missing: [...new Set(missing)] };
+  visual.userData.stats = { placed, suppliedColliders: 0, visualColliders: placed, props: kestrelPropCount, missing: [...new Set(missing)] };
   const cullList = [];
   for (const child of visual.children) {
     if (child === terrainScene || child.isInstancedMesh) continue;
