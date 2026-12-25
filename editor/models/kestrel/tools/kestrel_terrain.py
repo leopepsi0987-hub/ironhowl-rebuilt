@@ -50,6 +50,8 @@ def base_height(x, z):
     noise = (value_noise(x / 260.0, z / 260.0, 11) - 0.5) * 3.2 + (value_noise(x / 97.0, z / 97.0, 23) - 0.5) * 1.3 + (value_noise(x / 41.0, z / 41.0, 31) - 0.5) * 0.35
     inland = 1.0 - smooth((rn - 0.84) / 0.08)
     h = base + hill + ridge + noise * inland
+    # keep the interior dry: no inland dip under the y=0.15 water plane (water stays in the sea ring)
+    h = np.where(rn < 0.93, np.maximum(h, 0.95), h)
     t = smooth((rn - 0.9) / 0.1)
     h = h * (1 - t) + 0.45 * t
     sea_t = smooth((rn - 1.0) / 0.13)

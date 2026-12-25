@@ -7,6 +7,7 @@ import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { BR2_STRUCTURES } from './br2-manifest.js';
 import { KESTREL_STRUCTURES } from './kestrel-manifest.js';
+import { KESTREL_PROPS } from './kestrel-manifest.js';
 import { FF_TEX, FF_KEYS } from './ff-manifest.js';
 import { arenaAssets, SQUAD_ARENAS } from './squad-arenas.js';
 import { RANK_TIERS, RANK_MODELS, resolveRank } from './ranks.js';
@@ -69,7 +70,9 @@ export const BR2_KEYS = Object.keys(DEFS).filter(k => k.startsWith('br2_'));
 DEFS.kestrel_terrain = { url: 'models/kestrel/terrain.glb', kind: 'gltf' };
 DEFS.kestrel_prop_tree = { url: 'models/br2/props/tree.glb', kind: 'gltf' };
 DEFS.kestrel_prop_rock = { url: 'models/br2/props/rock.glb', kind: 'gltf' };
-for (const k of ['plaster', 'roof', 'wood', 'concrete', 'metal']) DEFS['kestrel_tex_' + k] = { url: `models/kestrel/tex/${k}.jpg`, kind: 'tex' };
+for (const k of ['plaster', 'roof_terracotta', 'roof_blue', 'wood', 'concrete', 'metal']) DEFS['kestrel_tex_' + k] = { url: `models/kestrel/tex/${k}.jpg`, kind: 'tex' };
+for (const f of ['plaster', 'roof', 'wood', 'concrete', 'metal']) { DEFS['kestrel_tex_' + f + '_n'] = { url: `models/kestrel/tex/${f}_n.jpg`, kind: 'tex', linear: true }; DEFS['kestrel_tex_' + f + '_r'] = { url: `models/kestrel/tex/${f}_r.jpg`, kind: 'tex', linear: true }; }
+for (const p of KESTREL_PROPS) DEFS['kestrel_prop_' + p.name] = { url: p.url, kind: 'gltf' };
 for (const s of KESTREL_STRUCTURES) DEFS['kestrel_st_' + s.name.replace(/[^A-Za-z0-9_-]/g, '-')] = { url: s.url, kind: 'gltf' };
 for (const d of ['placements', 'scatter']) DEFS['kestrel_data_' + d] = { url: `models/kestrel/data/${d}.json`, kind: 'json' };
 export const KESTREL_KEYS = Object.keys(DEFS).filter(k => k.startsWith('kestrel_'));
@@ -524,7 +527,7 @@ async function registerKey(key, buf) {
     const url = URL.createObjectURL(new Blob([buf], { type: d.url.endsWith('.png') ? 'image/png' : 'image/jpeg' }));
     try {
       const t = await new THREE.TextureLoader().loadAsync(url);
-      t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.colorSpace = d.linear ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.anisotropy = Math.min(8, R?.capabilities.getMaxAnisotropy?.() || 1);
       A.data[key] = t;
     } finally { URL.revokeObjectURL(url); }

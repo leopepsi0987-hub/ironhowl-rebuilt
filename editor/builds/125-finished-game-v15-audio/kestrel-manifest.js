@@ -12,3 +12,12 @@ export const KESTREL_STRUCTURES = [
  {"name": "Container", "url": "models/kestrel/st/Container.glb"},
  {"name": "Low-Wall", "url": "models/kestrel/st/Low-Wall.glb"}
 ];
+export const KESTREL_PROPS = [
+ {"name": "crate", "url": "models/kestrel/props/crate.glb"},
+ {"name": "barrel", "url": "models/kestrel/props/barrel.glb"},
+ {"name": "lamp", "url": "models/kestrel/props/lamp.glb"},
+ {"name": "bench", "url": "models/kestrel/props/bench.glb"},
+ {"name": "fence", "url": "models/kestrel/props/fence.glb"},
+ {"name": "stall", "url": "models/kestrel/props/stall.glb"},
+ {"name": "stall_b", "url": "models/kestrel/props/stall_b.glb"}
+];
