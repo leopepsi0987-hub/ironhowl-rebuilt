@@ -68,18 +68,30 @@ def load_tex(path, size=None):
     return a
 
 def mat_texture(name, texcache, texdir):
-    fam = 'plaster' if (name == 'trim' or name.startswith('plaster')) else ('roof' if name.startswith('roof') else name.split('_')[0])
-    if fam not in ('plaster', 'roof', 'wood', 'concrete', 'metal'):
-        fam = 'plaster'
-    if name == 'roof_blue':
-        key = 'roof_blue'
-    elif fam == 'roof':
-        key = 'roof_terracotta'
+    if name in ('road_edge', 'road_line'):
+        return np.ones((4, 4, 3), dtype=np.float32)
+    if name == 'asphalt':
+        key = 'terrain_asphalt'
+    elif name == 'paving':
+        key = 'terrain_paving'
     else:
-        key = fam
+        fam = 'plaster' if (name == 'trim' or name.startswith('plaster')) else ('roof' if name.startswith('roof') else name.split('_')[0])
+        if fam not in ('plaster', 'roof', 'wood', 'concrete', 'metal'):
+            fam = 'plaster'
+        if name == 'roof_blue':
+            key = 'roof_blue'
+        elif fam == 'roof':
+            key = 'roof_terracotta'
+        else:
+            key = fam
     if key not in texcache:
         p = texdir / (key + '.jpg')
-        texcache[key] = load_tex(p) if p.exists() else np.full((64, 64, 3), 0.8, dtype=np.float32)
+        if not p.exists() and key == 'terrain_paving':
+            p = texdir / 'concrete.jpg'
+        if p.exists():
+            texcache[key] = load_tex(p, 512)
+        else:
+            texcache[key] = np.full((64, 64, 3), 0.8, dtype=np.float32)
     return texcache[key]
 
 def setup_pads(placements):
@@ -95,8 +107,8 @@ def setup_pads(placements):
         ph = max(float(kt.height(pl['x'], -pl['y'])), 0.85)
         kt.EXTRA_PADS.append((pl['x'], -pl['y'], r, ph))
 
-def terrain_layers():
-    raw = kt.make_terrain_textures()
+def terrain_layers(texdir=None):
+    raw = kt.make_terrain_textures(texdir)
     return {k: (np.asarray(Image.open(io.BytesIO(v)).convert('RGB'), dtype=np.float32) / 255.0) for k, v in raw.items() if not k.endswith('_normal')}
 
 def terrain_colors(X, Z, layers):
@@ -111,13 +123,15 @@ def terrain_colors(X, Z, layers):
     rock = np.clip((slope - 0.16) * 3.2, 0, 1) * (1 - sand)
     rock = np.clip(rock + np.clip((h - 16.0) / 12.0, 0, 1) * 0.55 * (1 - sand), 0, 1)
     rd = kt.road_dist(X, Z)
-    road = np.clip((2.2 - rd) / 2.2, 0, 1) * ((np.hypot(X, Z) > 34) & (rn < 0.93))
-    w = np.stack([np.ones_like(h), sand, rock, road], axis=-1)
+    road = np.clip((2.6 - rd) / 2.6, 0, 1) * (rn < 0.93)
+    paved = kt.paving_weight(X, Z)
+    wa = np.maximum(road, paved)
+    w = np.stack([np.ones_like(h), sand, rock, wa], axis=-1)
     w = np.maximum(w, 0)
     w /= np.maximum(w.sum(axis=-1, keepdims=True), 1e-6)
     u = (X / kt.TILE_M) % 1.0; v = (Z / kt.TILE_M) % 1.0
     out = np.zeros(X.shape + (3,), dtype=np.float32)
-    for k, key in enumerate(['grass', 'rock', 'sand', 'asphalt']):
+    for k, key in enumerate(['grass', 'rock', 'sand', 'paving']):
         t = layers[key]
         th, tw = t.shape[:2]
         ix = np.clip((u * tw).astype(int), 0, tw - 1); iy = np.clip((v * th).astype(int), 0, th - 1)
@@ -147,8 +161,8 @@ class Scene:
         self.placements = json.loads((pack / 'data/placements.json').read_text())
         self.scatter = json.loads((pack / 'data/scatter.json').read_text())['instances']
         setup_pads(self.placements)
-        self.layers = terrain_layers()
         self.texdir = pack / 'tex'
+        self.layers = terrain_layers(self.texdir)
         self.texcache = {}
         self.protos = {}
         for p in sorted((pack / 'st').glob('*.glb')):
@@ -190,7 +204,10 @@ class Scene:
         texlist = []
         texmap = {}
         def tid(mat):
-            key = mat if mat == 'roof_blue' else (('roof_terracotta' if mat.startswith('roof') else ('plaster' if (mat == 'trim' or mat.startswith('plaster')) else mat.split('_')[0])))
+            if mat in ('asphalt', 'paving', 'road_edge', 'road_line'):
+                key = mat
+            else:
+                key = mat if mat == 'roof_blue' else (('roof_terracotta' if mat.startswith('roof') else ('plaster' if (mat == 'trim' or mat.startswith('plaster')) else mat.split('_')[0])))
             if key not in texmap:
                 texmap[key] = len(texlist)
                 texlist.append(mat_texture(mat, self.texcache, self.texdir))
@@ -222,6 +239,29 @@ class Scene:
             pos = tr['pos'].reshape(-1, 3) @ Mx[:3, :3].T + Mx[:3, 3]
             P.append(pos.reshape(-1, 3, 3)); U.append(tr['uv']); C.append(tr['col'])
             TEX.append(np.array([tid(m) for m in tr['mats']], dtype=np.int32)[tr['texidx']])
+        # asphalt road ribbons, edge strips, runway line and concrete paving plazas
+        rm = kt.road_mesh_data()
+        for kind, col in (('asphalt', (1.0, 1.0, 1.0)), ('edge', (0.58, 0.55, 0.49)), ('line', (0.9, 0.9, 0.86))):
+            dat = rm[kind]
+            if not dat['idx']:
+                continue
+            pa = np.asarray(dat['pos'], dtype=np.float32)
+            ua = np.asarray(dat['uv'], dtype=np.float32)
+            ia = np.asarray(dat['idx'], dtype=np.int64).reshape(-1, 3)
+            P.append(pa[ia].reshape(-1, 3, 3))
+            U.append(ua[ia].reshape(-1, 3, 2))
+            C.append(np.tile(np.array(col, dtype=np.float32), (len(ia), 1)))
+            tname = 'asphalt' if kind == 'asphalt' else ('road_edge' if kind == 'edge' else 'road_line')
+            TEX.append(np.full(len(ia), tid(tname), dtype=np.int32))
+        pm = kt.paving_mesh_data()
+        if pm['idx']:
+            pa = np.asarray(pm['pos'], dtype=np.float32)
+            ua = np.asarray(pm['uv'], dtype=np.float32)
+            ia = np.asarray(pm['idx'], dtype=np.int64).reshape(-1, 3)
+            P.append(pa[ia].reshape(-1, 3, 3))
+            U.append(ua[ia].reshape(-1, 3, 2))
+            C.append(np.ones((len(ia), 3), dtype=np.float32))
+            TEX.append(np.full(len(ia), tid('paving'), dtype=np.int32))
         if not P:
             return None, texlist
         return {'pos': np.concatenate(P), 'uv': np.concatenate(U), 'col': np.concatenate(C), 'tex': np.concatenate(TEX)}, texlist
@@ -402,45 +442,58 @@ def render_topdown(sc, out_path):
                np.array([0.08, 0.27, 0.45])[None, None, :] * deep[..., None])
     cols = np.where(sea[..., None], sea_col, cols)
     img = np.clip(cols, 0, 1).astype(np.float32)
-    eye = (0.0, 800.0, 0.0)
-    Mv = look_at(eye, (0.0, 0.0, 0.0), up=(0.0, 0.0, -1.0))
-    Mp = ortho(-extent, extent, extent, -extent, 1.0, 1400.0)
     tr, texlist = sc.structure_tris()
     if tr is not None:
-        rasterize_top(img, tr, texlist, Mv, Mp)
+        rasterize_top(img, tr, texlist, extent)
     im = Image.fromarray(np.clip(img * 255 + 0.5, 0, 255).astype(np.uint8), 'RGB')
     dr = ImageDraw.Draw(im)
-    f_t = font(22, True); f_l = font(16, True); f_s = font(13)
+    f_t = font(22, True); f_l = font(17, True); f_m = font(13, True); f_s = font(12)
     for name, px, pz, rad in kt.POIS:
         sx = (px + extent) / (2 * extent) * Wt
         sy = (pz + extent) / (2 * extent) * Ht
         tw = dr.textlength(name, font=f_l)
-        dr.rectangle([sx - tw / 2 - 5, sy - 10, sx + tw / 2 + 5, sy + 10], fill=(255, 255, 255))
-        dr.text((sx - tw / 2, sy - 8), name, fill=(20, 28, 36), font=f_l)
+        ly = sy - 30
+        dr.line([sx, sy, sx, ly + 10], fill=(20, 28, 36), width=2)
+        dr.ellipse([sx - 4, sy - 4, sx + 4, sy + 4], fill=(255, 255, 255), outline=(20, 28, 36))
+        dr.rectangle([sx - tw / 2 - 6, ly - 11, sx + tw / 2 + 6, ly + 11], fill=(255, 255, 255), outline=(30, 40, 50))
+        dr.text((sx - tw / 2, ly - 9), name, fill=(14, 22, 30), font=f_l)
+    for name, px, pz, rad in kt.MINOR:
+        sx = (px + extent) / (2 * extent) * Wt
+        sy = (pz + extent) / (2 * extent) * Ht
+        label = name + ' (minor)'
+        tw = dr.textlength(label, font=f_s)
+        ly = sy - 22
+        dr.line([sx, sy, sx, ly + 8], fill=(70, 80, 90), width=1)
+        dr.ellipse([sx - 3, sy - 3, sx + 3, sy + 3], fill=(245, 246, 248), outline=(70, 80, 90))
+        dr.rectangle([sx - tw / 2 - 4, ly - 8, sx + tw / 2 + 4, ly + 8], fill=(245, 246, 248))
+        dr.text((sx - tw / 2, ly - 7), label, fill=(70, 80, 90), font=f_s)
     legend = [('Blue-House', (0.20, 0.46, 0.86)), ('L-House', (0.55, 0.36, 0.20)), ('Stilt-House', (0.62, 0.50, 0.36)), ('Courtyard-Villa', (0.86, 0.50, 0.28)),
               ('Factory-Hall', (0.45, 0.48, 0.52)), ('Warehouse', (0.62, 0.66, 0.70)), ('Shed', (0.78, 0.60, 0.42)), ('Tower', (0.80, 0.42, 0.30)),
-              ('Tank', (0.68, 0.72, 0.75)), ('Container', (0.75, 0.28, 0.2)), ('Low-Wall', (0.62, 0.6, 0.56))]
-    lx, ly = 18, Ht - 18 - 30 * 4 - 6
-    dr.rectangle([lx - 6, ly - 8, lx + 300, ly + 4 + 36 * ((len(legend) + 1) // 2) + 22], fill=(255, 255, 255), outline=(180, 190, 200))
+              ('Tank', (0.68, 0.72, 0.75)), ('Container', (0.75, 0.28, 0.2)), ('Low-Wall', (0.62, 0.6, 0.56)),
+              ('Townhouse', (0.88, 0.80, 0.66)), ('Corner-Shop', (0.30, 0.56, 0.82)), ('Apartment-Block', (0.72, 0.68, 0.60)),
+              ('Square-Hut', (0.86, 0.72, 0.52)), ('Two-Tone-Villa', (0.96, 0.84, 0.66)), ('Tower-Block', (0.58, 0.60, 0.66)),
+              ('Tin-Shed', (0.62, 0.70, 0.72)), ('Clock-Tower', (0.80, 0.32, 0.24)), ('Grand-Mansion', (0.94, 0.66, 0.34))]
+    rows_legend = (len(legend) + 2) // 3
+    lx, ly = 18, Ht - 20 - 22 * rows_legend - 10
+    dr.rectangle([lx - 6, ly - 8, lx + 470, ly + 4 + 22 * rows_legend + 6], fill=(255, 255, 255), outline=(180, 190, 200))
     for i, (nm, c) in enumerate(legend):
-        dr.rectangle([lx + (i % 2) * 150, ly + (i // 2) * 16, lx + (i % 2) * 150 + 11, ly + (i // 2) * 16 + 11], fill=tuple(int(v * 255) for v in c), outline=(40, 40, 40))
-        dr.text((lx + (i % 2) * 150 + 16, ly + (i // 2) * 16 - 2), nm, fill=(20, 28, 36), font=f_s)
-    title = 'Kestrel Cay - actual placements (%d structures, 14 POIs, %d detail props) with textures' % (len(sc.placements), sum(1 for e in sc.scatter if e['type'] not in ('tree', 'rock')))
+        dr.rectangle([lx + (i % 3) * 155, ly + (i // 3) * 22, lx + (i % 3) * 155 + 11, ly + (i // 3) * 22 + 11], fill=tuple(int(v * 255) for v in c), outline=(40, 40, 40))
+        dr.text((lx + (i % 3) * 155 + 16, ly + (i // 3) * 22 - 2), nm, fill=(20, 28, 36), font=f_s)
+    title = 'Kestrel Cay - actual placements (%d structures, 9 POIs + 5 minor clusters, %d detail props) with textures' % (len(sc.placements), sum(1 for e in sc.scatter if e['type'] not in ('tree', 'rock')))
     tw = dr.textlength(title, font=f_t)
     dr.rectangle([(Wt - tw) / 2 - 8, 8, (Wt + tw) / 2 + 8, 38], fill=(255, 255, 255))
     dr.text(((Wt - tw) / 2, 11), title, fill=(14, 22, 30), font=f_t)
     im.save(out_path, optimize=True)
     return im
 
-def rasterize_top(img, tr, texlist, Mv, Mp):
+def rasterize_top(img, tr, texlist, extent):
     Hh, Ww = img.shape[:2]
     pos = tr['pos']; uv = tr['uv']; col = tr['col']; tex = tr['tex']
     V = pos.reshape(-1, 3)
-    Vh = np.concatenate([V, np.ones((len(V), 1))], axis=1) @ (Mp @ Mv).T
     scr = np.empty((len(V), 3), dtype=np.float64)
-    scr[:, 0] = (Vh[:, 0] * 0.5 + 0.5) * Ww
-    scr[:, 1] = (1 - (Vh[:, 1] * 0.5 + 0.5)) * Hh
-    scr[:, 2] = Vh[:, 2]
+    scr[:, 0] = (V[:, 0] + extent) / (2 * extent) * Ww
+    scr[:, 1] = (V[:, 2] + extent) / (2 * extent) * Hh
+    scr[:, 2] = V[:, 1]
     S = scr.reshape(-1, 3, 3)
     sx = S[:, :, 0]; sy = S[:, :, 1]; sd = S[:, :, 2]
     e1 = pos[:, 1] - pos[:, 0]; e2 = pos[:, 2] - pos[:, 0]
@@ -500,9 +553,10 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     sc = Scene(root)
     views = {
-        'hill': dict(eye=(6.0, 15.5, -46.0), target=(0.0, 4.0, -4.0), caption='Kestrel Cay - Kestrel Hill (textured build, real placements + GLBs)'),
-        'harbor-grid': dict(eye=(572.0, 19.0, 18.0), target=(612.0, 3.0, 84.0), caption='Kestrel Cay - Harbor Grid (textured build, real placements + GLBs)'),
-        'old-market': dict(eye=(-242.0, 11.0, 2.0), target=(-196.0, 3.0, 44.0), caption='Kestrel Cay - Old Market (textured build, real placements + GLBs)'),
+        'hill': dict(eye=(16.0, 27.0, -88.0), target=(0.0, 10.0, -6.0), max_dist=320.0, caption='Kestrel Cay - Kestrel Hill and the Grand Mansion (textured build, real placements + GLBs)'),
+        'harbor-grid': dict(eye=(556.0, 24.0, 4.0), target=(608.0, 4.0, 76.0), max_dist=240.0, caption='Kestrel Cay - Harbor Grid cluster (textured build, real placements + GLBs)'),
+        'old-market': dict(eye=(-238.0, 13.0, 0.0), target=(-196.0, 4.0, 44.0), max_dist=200.0, caption='Kestrel Cay - Old Market (textured build, real placements + GLBs)'),
+        'clock-tower': dict(eye=(-354.0, 15.0, 282.0), target=(-319.0, 9.0, 332.0), max_dist=220.0, caption='Kestrel Cay - Clock Tower town (textured build, real placements + GLBs)'),
     }
     for name, v in views.items():
         if args.only and args.only != name:
@@ -510,7 +564,7 @@ def main():
         gh = float(kt.height(v['target'][0], v['target'][2]))
         eye = (v['eye'][0], gh + v['eye'][1], v['eye'][2])
         tgt = (v['target'][0], gh + v['target'][1], v['target'][2])
-        im = render_perspective(sc, eye, tgt, out / f'kestrel-cay-{name}.png', v['caption'])
+        im = render_perspective(sc, eye, tgt, out / f'kestrel-cay-{name}.png', v['caption'], max_dist=v.get('max_dist', 200.0))
         print('rendered', name, im.size, 'ground', round(gh, 2))
     if not args.only or args.only == 'topdown':
         im = render_topdown(sc, out / 'kestrel-cay-topdown.png')

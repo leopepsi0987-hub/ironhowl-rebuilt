@@ -27,19 +27,24 @@ const texAuxKey = (name, suffix) => {
   const f = TEX_FAMILY(name);
   return f ? 'kestrel_tex_' + f + '_' + suffix : null;
 };
-const VARIED = new Set(['Blue-House', 'L-House', 'Shed', 'Stilt-House', 'Container', 'Warehouse']);
+const VARIED = new Set(['Blue-House', 'L-House', 'Shed', 'Stilt-House', 'Container', 'Warehouse', 'Townhouse', 'Corner-Shop',
+  'Apartment-Block', 'Square-Hut', 'Two-Tone-Villa', 'Tower-Block', 'Tin-Shed', 'Courtyard-Villa']);
+const VARIED3 = new Set(['Townhouse', 'Corner-Shop', 'Two-Tone-Villa', 'Apartment-Block', 'Tower-Block', 'Tin-Shed', 'Square-Hut', 'Shed', 'L-House']);
 const TINTS = {
-  plaster: [0.91, 0.97, 1.04],
-  roof_blue: [0.84, 0.93, 1.08],
-  roof_terracotta: [1.07, 0.92, 0.83],
-  wood: [0.9, 0.94, 1.02],
-  concrete: [0.94, 0.97, 1.02],
+  plaster: [[0.94, 0.99, 1.03], [1.02, 0.96, 0.88]],
+  roof_blue: [[0.9, 0.96, 1.05], [1.02, 0.96, 0.94]],
+  roof_terracotta: [[1.06, 0.93, 0.86], [0.96, 0.93, 0.88]],
+  wood: [[0.93, 0.96, 1.02], [1.05, 0.98, 0.9]],
+  concrete: [[0.95, 0.97, 1.0], [1.03, 1.0, 0.95]],
+  metal: [[0.95, 0.98, 1.03], [1.04, 0.96, 0.9]],
+  trim: [[1.0, 1.0, 1.0], [1.0, 0.98, 0.94]],
 };
 function placementVariant(name, o) {
-  if (!VARIED.has(name)) return 0;
-  return ((Math.floor(Math.abs((o.x || 0) * 0.37 + (o.y || 0) * 0.61)) % 2) + 2) % 2;
+  const n = VARIED3.has(name) ? 3 : (VARIED.has(name) ? 2 : 0);
+  if (!n) return 0;
+  return ((Math.floor(Math.abs((o.x || 0) * 0.37 + (o.y || 0) * 0.61)) % n) + n) % n;
 }
-const SPLAT_ORDER = ['grass', 'grass_normal', 'rock', 'rock_normal', 'sand', 'sand_normal', 'asphalt', 'asphalt_normal'];
+const SPLAT_ORDER = ['grass', 'grass_normal', 'rock', 'rock_normal', 'sand', 'sand_normal', 'paving', 'paving_normal'];
 const CHOOSE_LAYERS = `
   vec4 weights = max(texture2D(aSplat,blendUV),0.0);
   weights /= max(0.0001,dot(weights,vec4(1.0)));
@@ -192,6 +197,17 @@ export function composeKestrelWorld() {
   const terrainGltf = A.gltf.kestrel_terrain;
   if (!terrainGltf) throw new Error('kestrel terrain not loaded');
   const terrainScene = terrainGltf.scene.clone(true);
+  // Road ribbons and paved plazas sit a few cm above the terrain: bias their depth
+  // so they never z-fight the smoothed ground under them.
+  terrainScene.traverse(n => {
+    if (!n.isMesh || (n.name !== 'roads' && n.name !== 'paving')) return;
+    const mats = Array.isArray(n.material) ? n.material : [n.material];
+    for (const m of mats) {
+      if (!m) continue;
+      m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2;
+      m.depthWrite = true; m.needsUpdate = true;
+    }
+  });
   visual.add(terrainScene);
   visual.updateMatrixWorld(true);
   const land = terrainScene.getObjectByName('terrain');
@@ -215,7 +231,8 @@ export function composeKestrelWorld() {
     if (!variant) col = src.color.clone();
     else if (src.name === 'Container') col = new THREE.Color(0.24, 0.46, 0.84);
     else {
-      const t = TINTS[src.name] || [1, 1, 1];
+      const list = TINTS[src.name] || [[1, 1, 1]];
+      const t = list[(variant - 1) % list.length];
       col = src.color.clone().multiply(new THREE.Color(t[0], t[1], t[2]));
     }
     const key = [src.name, src.color.r.toFixed(3), src.color.g.toFixed(3), src.color.b.toFixed(3), (src.roughness ?? 0.85).toFixed(2), map ? 't' : 'f', normalMap ? 'n' : 'f', roughnessMap ? 'r' : 'f', variant, src.transparent ? 1 : 0, src.side, src.metalness || 0].join('|');

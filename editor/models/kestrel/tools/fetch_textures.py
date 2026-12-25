@@ -14,6 +14,14 @@ CANDIDATES = {
     'concrete': ['concrete_floor_02', 'concrete_layers_02', 'concrete_wall_008'],
     'metal': ['corrugated_iron_02', 'corrugated_iron', 'box_profile_metal_sheet'],
 }
+# Terrain splat layers + road asphalt (CC0 Poly Haven photos)
+TERRAIN = {
+    'grass': ['grass_ground', 'aerial_grass_rock', 'forrest_ground_01'],
+    'rock': ['dry_ground_rocks', 'aerial_ground_rock', 'aerial_rocks_02'],
+    'sand': ['coast_sand_01', 'aerial_beach_02', 'aerial_sand'],
+    'paving': ['concrete_floor_02', 'concrete_layers_02', 'concrete_floor_worn_001'],
+    'asphalt': ['asphalt_02', 'asphalt_04', 'asphalt_01'],
+}
 UA = {'User-Agent': 'pally-kestrel-build/1.0 (texture fetch for a game map)'}
 
 def fetch(url, timeout=60):
@@ -111,6 +119,45 @@ def main():
         blue = np.stack([Ln * 0.30, Ln * 0.52, Ln * 0.86], axis=-1)
         save_rgb(np.clip(blue, 0, 1), OUT / 'roof_blue.jpg', 1024, 84)
 
+    terr_chosen = {}
+    terr_raw = {}
+    for layer, cands in TERRAIN.items():
+        got = None
+        for asset in cands:
+            try:
+                diff = fetch(BASE.format(asset=asset, kind='diff'))
+                nor = None
+                try:
+                    nor = fetch(BASE.format(asset=asset, kind='nor_gl'))
+                except Exception as e:
+                    print(f'[fetch] terrain {asset}: no normal ({e})')
+                got = (asset, diff, nor)
+                break
+            except Exception as e:
+                print(f'[fetch] terrain {asset} failed: {e}')
+        if got is None:
+            print(f'[fetch] WARNING: no Poly Haven download for terrain {layer}, procedural fallback')
+            continue
+        asset, diff, nor = got
+        terr_chosen[layer] = {'asset': asset, 'diff': BASE.format(asset=asset, kind='diff'),
+                              'nor': BASE.format(asset=asset, kind='nor_gl') if nor else None}
+        a = load(diff)
+        if layer == 'grass':
+            a = sat(norm_exp(a, 0.42), 1.12) * np.array([0.92, 1.08, 0.86], dtype=np.float32)
+            a = np.clip(a, 0, 1)
+        elif layer == 'rock':
+            a = sat(norm_exp(a, 0.46), 0.88)
+        elif layer == 'sand':
+            a = sat(norm_exp(a, 0.64), 1.04)
+        elif layer == 'paving':
+            a = sat(norm_exp(a, 0.6), 0.5)
+        elif layer == 'asphalt':
+            a = sat(norm_exp(a, 0.3), 0.55)
+        save_rgb(a, OUT / f'terrain_{layer}.jpg', 1024, 82)
+        if nor is not None:
+            save_rgb(load(nor), OUT / f'terrain_{layer}_n.jpg', 512, 80)
+        print(f'[fetch] terrain {layer}: {asset} diff={len(diff)//1024}KB nor={"ok" if nor else "-"}')
+
     for fam in ('plaster', 'roof', 'wood', 'concrete', 'metal'):
         if fam in raw and raw[fam][1] is not None:
             n = raw[fam][1]
@@ -158,11 +205,20 @@ def main():
             lines.append(f'- **{fam}**: procedural fallback (download failed in this run)')
     lines += ['', 'Encoding: 1024px colour (JPEG), 512px GL normal (JPEG), 256px roughness (JPEG).',
               'Plaster, metal and the blue roof are exposure-normalised / recoloured so per-house material tint works.',
+              '', '## Terrain layers (splat channels + road asphalt)', '']
+    for layer in ('grass', 'rock', 'sand', 'paving', 'asphalt'):
+        c = terr_chosen.get(layer)
+        if c:
+            lines.append(f'- **terrain_{layer}**: `{c["asset"]}` — {c["diff"]}')
+            lines.append(f'  - normal: {c["nor"] or "procedural fallback"}')
+        else:
+            lines.append(f'- **terrain_{layer}**: procedural fallback (download failed in this run)')
+    lines += ['', 'Terrain layers are embedded into terrain.glb (1024px colour, 512px normal); paving is both the A splat channel and the concrete plaza mesh, asphalt is the road ribbon material.',
               'License: https://polyhaven.com/license (CC0).']
     (OUT / 'SOURCES.md').write_text('\n'.join(lines) + '\n')
     total = sum(p.stat().st_size for p in OUT.glob('*.jpg'))
     print(f'[fetch] textures written: {total/1024:.0f} KB across {len(list(OUT.glob("*.jpg")))} jpgs; chosen={list(chosen)}')
-    assert total < 8 * 1024 * 1024, f'texture pack too large: {total}'
+    assert total < 12 * 1024 * 1024, f'texture pack too large: {total}'
     if len(chosen) < 5:
         print('[fetch] NOTE: some families fell back to procedural textures')
 

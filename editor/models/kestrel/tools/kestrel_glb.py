@@ -115,13 +115,13 @@ class Glb:
 
     def gable_x(self, mat, x0, x1, z0, z1, y_eave, y_ridge, tile=2.0):
         zm = (z0 + z1) / 2
-        self.quad(mat, (x0, y_eave, z0), (x1, y_eave, z0), (x1, y_ridge, zm), (x0, y_ridge, zm), tile)
-        self.quad(mat, (x1, y_eave, z1), (x0, y_eave, z1), (x0, y_ridge, zm), (x1, y_ridge, zm), tile)
+        self.quad(mat, (x0, y_eave, z0), (x0, y_ridge, zm), (x1, y_ridge, zm), (x1, y_eave, z0), tile)
+        self.quad(mat, (x1, y_eave, z1), (x1, y_ridge, zm), (x0, y_ridge, zm), (x0, y_eave, z1), tile)
 
     def gable_z(self, mat, z0, z1, x0, x1, y_eave, y_ridge, tile=2.0):
         xm = (x0 + x1) / 2
-        self.quad(mat, (x0, y_eave, z1), (x0, y_eave, z0), (xm, y_ridge, z0), (xm, y_ridge, z1), tile)
-        self.quad(mat, (x1, y_eave, z0), (x1, y_eave, z1), (xm, y_ridge, z1), (xm, y_ridge, z0), tile)
+        self.quad(mat, (x0, y_eave, z1), (xm, y_ridge, z1), (xm, y_ridge, z0), (x0, y_eave, z0), tile)
+        self.quad(mat, (x1, y_eave, z0), (xm, y_ridge, z0), (xm, y_ridge, z1), (x1, y_eave, z1), tile)
 
     def stairs(self, mat, x0, z0, x1, z1, y0, y1, steps, tile=2.5):
         dx, dz = (x1 - x0, z1 - z0)

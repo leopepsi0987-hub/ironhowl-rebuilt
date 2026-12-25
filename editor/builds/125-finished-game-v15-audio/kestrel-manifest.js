@@ -10,10 +10,21 @@ export const KESTREL_STRUCTURES = [
  {"name": "Tower", "url": "models/kestrel/st/Tower.glb"},
  {"name": "Tank", "url": "models/kestrel/st/Tank.glb"},
  {"name": "Container", "url": "models/kestrel/st/Container.glb"},
- {"name": "Low-Wall", "url": "models/kestrel/st/Low-Wall.glb"}
+ {"name": "Low-Wall", "url": "models/kestrel/st/Low-Wall.glb"},
+ {"name": "Townhouse", "url": "models/kestrel/st/Townhouse.glb"},
+ {"name": "Corner-Shop", "url": "models/kestrel/st/Corner-Shop.glb"},
+ {"name": "Apartment-Block", "url": "models/kestrel/st/Apartment-Block.glb"},
+ {"name": "Square-Hut", "url": "models/kestrel/st/Square-Hut.glb"},
+ {"name": "Two-Tone-Villa", "url": "models/kestrel/st/Two-Tone-Villa.glb"},
+ {"name": "Tower-Block", "url": "models/kestrel/st/Tower-Block.glb"},
+ {"name": "Tin-Shed", "url": "models/kestrel/st/Tin-Shed.glb"},
+ {"name": "Clock-Tower", "url": "models/kestrel/st/Clock-Tower.glb"},
+ {"name": "Grand-Mansion", "url": "models/kestrel/st/Grand-Mansion.glb"}
 ];
 export const KESTREL_PROPS = [
  {"name": "crate", "url": "models/kestrel/props/crate.glb"},
+ {"name": "crate_b", "url": "models/kestrel/props/crate_b.glb"},
+ {"name": "crate_c", "url": "models/kestrel/props/crate_c.glb"},
  {"name": "barrel", "url": "models/kestrel/props/barrel.glb"},
  {"name": "lamp", "url": "models/kestrel/props/lamp.glb"},
  {"name": "bench", "url": "models/kestrel/props/bench.glb"},
