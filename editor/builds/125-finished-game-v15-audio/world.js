@@ -17,6 +17,7 @@ import { PRECOMPUTED_SPAWNS, PRECOMPUTED_BRPOOL } from './precomputed-spawns.js'
 import { composeCompact } from './compact-arenas.js';
 import { composeCrossroads } from './crossroads-world.js';
 import { composeBr2World } from './br2-water-preview.js';
+import { composeKestrelWorld } from './kestrel-world.js';
 import { composeFfWorld } from './ff-world.js';
 import { indexStaticCollider } from './verdant-collision.js';
 const legacyCollision = new URLSearchParams(location.search).has('test') && new URLSearchParams(location.search).has('legacyCollision');
@@ -108,7 +109,7 @@ export function buildWorld(mapId = 'garage', preparedBR = null) {
 
   // baked-feel rig: lower ambient fill + stronger low sun for definition,
   // no dynamic shadow cost (pairs with ACES tone mapping set in main.js)
-  if (mapId === 'br2' || mapId === 'ffbay') {
+  if (mapId === 'br2' || mapId === 'ffbay' || mapId === 'kestrel') {
     // brighter rig, close to the intake preview lighting the pack was authored against
     const hemi = new THREE.HemisphereLight(0xd9e9ff, 0x8c8473, 1.6);
     scene.add(hemi);
@@ -133,7 +134,7 @@ export function buildWorld(mapId = 'garage', preparedBR = null) {
 
   // br2 composes its scene + collision from the supplied pack's placements;
   // every other map is a single prebuilt GLB (optionally with a collider GLB).
-  const composed = mapId === 'br2' ? preparedBR ?? composeBr2World() : mapId === 'ffbay' ? preparedBR ?? composeFfWorld(A) : null;
+  const composed = mapId === 'br2' ? preparedBR ?? composeBr2World() : mapId === 'ffbay' ? preparedBR ?? composeFfWorld(A) : mapId === 'kestrel' ? preparedBR ?? composeKestrelWorld() : null;
   const launchBay = mapId === 'waiting' ? makeLaunchBay() : null;
   world.launchBay = launchBay;
   world.waterMixer = composed ? composed.waterMixer : null;
@@ -194,7 +195,7 @@ export function buildWorld(mapId = 'garage', preparedBR = null) {
   col.traverse(o => { if (o.material) o.material.side = THREE.DoubleSide; });
   col.updateMatrixWorld(true);
   bvhify(col);
-  const useCollisionGrid = (mapId==='br2'||mapId==='ffbay'||cfg.arenaSet)&&!legacyCollision;
+  const useCollisionGrid = (mapId==='br2'||mapId==='ffbay'||mapId==='kestrel'||cfg.arenaSet)&&!legacyCollision;
   castVerdantStatic = (mapId === 'verdant' || useCollisionGrid) && !legacyCollision ? indexStaticCollider(col, useCollisionGrid) : null;
   world.collisionBroadphase = castVerdantStatic ? (useCollisionGrid ? 'grid' : 'flat') : 'none';
   scene.add(col);
