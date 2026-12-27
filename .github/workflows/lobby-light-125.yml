@@ -1,3 +1,4 @@
+# rerun 2: fixed patch2.py (lights block order)
 name: lobby-light-125
 on:
   push:

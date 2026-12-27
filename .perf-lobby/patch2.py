@@ -95,8 +95,8 @@ r'''  for (let i = 0; i < 16; i++) {
 scene.append((
 r'''const fillL = new THREE.DirectionalLight(0xb9c7d2, 0.18);
 fillL.position.set(3, 6, 12); fillL.target.position.set(0, 1.2, 0); scene.add(fillL, fillL.target);
-scene.add(new THREE.AmbientLight(0xdce6ea, 0.03));
 scene.add(new THREE.HemisphereLight(0xdfe8ef, 0x242826, 0.25));
+scene.add(new THREE.AmbientLight(0xdce6ea, 0.03));
 // soft daylight spill from the hangar opening so the eye is pulled outside
 const openL = new THREE.PointLight(0xdbe9ff, 5, 24, 2); openL.position.set(0, 4.2, FAR_Z + 1.4); scene.add(openL);
 const lamp1 = new THREE.PointLight(0xffd2a0, 7, 14, 2); lamp1.position.set(0, 5.8 + CEIL_DY, 2.5); scene.add(lamp1);
@@ -119,16 +119,26 @@ scene.add(new THREE.HemisphereLight(0xdfe8ef, 0x2a2d29, 0.46));'''
 ))
 
 scene.append((
-r'''  const LOBBY_CAM_RADIUS = 5.15; // Fares's numbers 20:19 (radius 5.15, fov 80, pitch 0.075, target 1.15/4.30)
+r'''  // 12.1 is the standalone preview's distance; a menu also has an operative
+  // standing on the podium, so the same rig sits a little closer and keeps the
+  // turntable, rack and opening in frame. Portrait still pulls back for width.
+  const LOBBY_CAM_RADIUS = 5.15; // Fares's numbers 20:19 (radius 5.15, fov 80, pitch 0.075, target 1.15/4.30)
   const state = { t: 0, fov: 0 };''',
-r'''  const LOBBY_CAM_RADIUS = 5.15; // Fares's numbers 20:19 (radius 5.15, fov 80, pitch 0.075, target 1.15/4.30)
+r'''  // 12.1 is the standalone preview's distance; a menu also has an operative
+  // standing on the podium, so the same rig sits a little closer and keeps the
+  // turntable, rack and opening in frame. Portrait still pulls back for width.
+  const LOBBY_CAM_RADIUS = 5.15; // Fares's numbers 20:19 (radius 5.15, fov 80, pitch 0.075, target 1.15/4.30)
   const camTargetBase = camTarget.clone();
   const state = { t: 0, fov: 0 };'''
 ))
 
 scene.append((
-r'''      const tgt = OC ? new THREE.Vector3(0, OC.ty, OC.tz) : camTarget;''',
-r'''      if (OC) camTarget.set(0, OC.ty, OC.tz); else camTarget.copy(camTargetBase);
+r'''      const pitch = OC ? OC.pitch : 0.075;
+      const cp = Math.cos(pitch);
+      const tgt = OC ? new THREE.Vector3(0, OC.ty, OC.tz) : camTarget;''',
+r'''      const pitch = OC ? OC.pitch : 0.075;
+      const cp = Math.cos(pitch);
+      if (OC) camTarget.set(0, OC.ty, OC.tz); else camTarget.copy(camTargetBase);
       const tgt = camTarget; // reused: no per-frame Vector3 allocation'''
 ))
 
