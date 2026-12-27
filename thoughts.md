@@ -241,3 +241,47 @@ Instinct's phone frame-cost report left four levers untested: shadows, environme
 - `?lowfx=1` — drops the six additive floor-glow planes in the lobby, caps live nade puffs at 4 with lower-res spheres, and swaps the buy-cage fragment shader for a cheap path (1 sin per pixel instead of about 12, no hash/speck glint, no fork/trace layers) plus skips the cage floor and edge-strip planes.
 
 Only the three Build 125 files changed; node --check clean; no browser or phone run yet (captures capped). Instinct can A/B each flag on the Realme.
+
+## 2026-12-27 — Pally — Lobby lighting baked: static shadow, sun + hemisphere, floor-baked pools
+
+Fares: the lobby (Frostline Bay, `lobby-scene.js`) is lagging — "Go ahead and see why the
+lobby lagging. If it's lighting problem bake the lighting into it."
+
+What the lobby was actually paying every menu frame, from the code:
+
+- **Shadow map redrawn every frame.** `sunL` (1024, PCFSoftShadowMap) cast shadows and the
+  stage's traverse flagged every standard mesh cast+receive. `renderer.shadowMap.autoUpdate`
+  was left at its default `true`, so the whole static hangar re-rendered into the depth map
+  every frame, and every lit pixel ran the PCFSoft taps, for a scene that never moves.
+- **11 lights in every MeshStandardMaterial fragment.** Sun + fill directional, hemisphere,
+  ambient, 5 PointLights (opening spill, 3 pendant lamps, bay door) and 2 SpotLight pendant
+  pools (68 and 30). On the Realme's GPU that light loop is the heavy part of a full-screen
+  PBR scene; the previous 4edd8ea flags could only turn shadows/env/fx off by URL, not this.
+- **Not the cause:** the PMREM env is generated once when the HDRI lands (not per frame), and
+  `frame()` only allocates one Vector3 when the `?cam=1` debug overlay is on (now hoisted).
+- Overdraw (6 additive glow planes, full-floor grime overlay, decals) and the 15 photo
+  textures (aniso 4) are the remaining per-pixel costs; ?lowfx=1 still drops the glows.
+
+What changed (default behaviour, no URL needed):
+
+- `renderer.shadowMap.type = THREE.PCFShadowMap; autoUpdate = false; needsUpdate = true` at
+  stage build — the sun shadow is baked once on the first menu frame; `stage.bakeShadow()`
+  re-bakes it on menu entry (menuScene) and `startMatch`/`enterBRQueue` restore
+  `autoUpdate = true` so the match renderer keeps its old behaviour. `?lowshadow=off|512|1024`
+  works as before.
+- Light rig is now sun + **one** HemisphereLight (0.46, warm ground bounce 0x2a2d29). Removed:
+  fillL, AmbientLight, openL, lamp1-3, bayLamp, pool, pool2 (9 lights gone).
+- Their spill is **baked into the existing floor grime overlay canvas**: five radial pools
+  in `floorGrimeCanvas` (pendant pool + lamp1 at 0,2.5; pool2 + lamp2 at -6.5,6.0; lamp3 at
+  6.5,-1.6; cool opening spill at 0,-2.4; ember bay-door pool at -8.8,1.9), mapped from
+  world x/z onto the 22.3 x 18.0 plane. Pendant bulbs stay emissive (M_COOL). Zero extra
+  draw calls, zero extra lights.
+- Character, pet, car, showcase guns and the rank badge no longer cast into the frozen
+  shadow map (they keep their blob/contact shadows); the badge also loads async, so a baked
+  shadow would have gone stale on tier change.
+
+Expected gain: one full scene shadow pass and the PCFSoft filter gone from every frame, and
+the fragment light loop cut from 2 directional + 5 point + 2 spot + hemi + ambient to 1
+directional + 1 hemi. Not verified by eye: browser captures are capped until 28 Dec 00:00
+Algiers; node --check clean on all three Build 125 files. Next levers if the phone still
+drops frames: `?dynres=1`, `?lowfx=1`, `?lowenv=off`, and aniso 4 -> 2 on the photo sets.
