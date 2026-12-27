@@ -230,3 +230,14 @@ look, the clock-tower scale, tree density and the LITE brightness are unchecked
 by eye; run `build-125.html?map=ffbay` on his phone and watch the FPS. The
 mode card still says LAST HOWL / NEW ISLAND (only loading title says
 FREEPORT); a real mode entry in the picker can follow if he likes the map.
+
+## 2026-12-27 — Pally — Phone perf URL flags on Build 125 (shadows, env, dynres, overdraw)
+
+Instinct's phone frame-cost report left four levers untested: shadows, environment map, overdraw, dynamic resolution. Added them as opt-in URL flags so Instinct can A/B each one on the Realme; default behaviour is unchanged when no flag is present:
+
+- `?lowshadow=off|512|1024` — shadow pass off, or a 512/1024 shadow map on the single directional sun that casts in the Frostline Bay lobby stage (`lobby-scene.js`; the match rigs in `world.js` have no shadow casters, so match draws carry no shadow pass either way). `off` also turns `renderer.shadowMap.enabled` off.
+- `?lowenv=off` — skips the PMREM environment in the lobby HDRI path and in `ensureWorld` for match scenes (`scene.environment = null`, intensity 0), so no env sampling.
+- `?dynres=1` — rolling 60-frame median in the frame loop: >20 ms for 2 s steps the effective pixel ratio down by 0.8 (floor 0.55) on top of `applyRenderScale`'s preset base; <14 ms for 4 s steps it back up; reset on match exit and quality change; logs `[dynres] ratio`.
+- `?lowfx=1` — drops the six additive floor-glow planes in the lobby, caps live nade puffs at 4 with lower-res spheres, and swaps the buy-cage fragment shader for a cheap path (1 sin per pixel instead of about 12, no hash/speck glint, no fork/trace layers) plus skips the cage floor and edge-strip planes.
+
+Only the three Build 125 files changed; node --check clean; no browser or phone run yet (captures capped). Instinct can A/B each flag on the Realme.
