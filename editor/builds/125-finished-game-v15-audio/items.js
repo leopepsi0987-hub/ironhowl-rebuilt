@@ -9,12 +9,13 @@ export const NADE_INFO = {
   smoke: { fuse: 0,   name: 'SMOKE' },  // puffs on ground impact
 };
 
-export function makeItems() {
+export function makeItems(opts = {}) {
   return {
     kits: 2, kitHeal: 75, kitTime: 3.0, healing: 0,
     nades: { frag: 2, flash: 2, smoke: 2 }, sel: 'frag',
     live: [],   // { mesh, vel, kind, t, bounced }
     puffs: [],  // { mesh, t, life }
+    lowFx: !!opts.lowFx, // ?lowfx=1: cheaper puff spheres and a hard cap on live puffs
   };
 }
 
@@ -36,9 +37,18 @@ export function throwNade(G, world, pos, dir) {
   return true;
 }
 
+function capPuffs(G) {
+  if (!G.items.lowFx) return;
+  while (G.items.puffs.length > 4) {
+    const old = G.items.puffs.shift();
+    old.mesh.removeFromParent();
+  }
+}
+
 function explode(G, n, ctx) {
   const { fighters, damage, thrower, uiFlash, playSnd } = ctx;
   const p = n.mesh.position;
+  const lowFx = !!G.items.lowFx;
   if (n.kind === 'frag') {
     for (const f of fighters()) {
       if (!f.alive) continue;
@@ -48,26 +58,30 @@ function explode(G, n, ctx) {
         if (dmg > 0) damage(f, dmg, thrower(), false);
       }
     }
-    const boom = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffa94d, transparent: true, opacity: 0.85 }));
+    const boom = new THREE.Mesh(new THREE.SphereGeometry(1, lowFx ? 8 : 16, lowFx ? 6 : 12), new THREE.MeshBasicMaterial({ color: 0xffa94d, transparent: true, opacity: 0.85 }));
     boom.position.copy(p); G.items.puffs.push({ mesh: boom, t: 0, life: 0.35, grow: 14 });
     G.items.puffs[G.items.puffs.length - 1].isBoom = true;
+    capPuffs(G);
     if (playSnd) playSnd('shotgun', 0.85);
   } else if (n.kind === 'flash') {
     for (const f of fighters()) {
       if (!f.alive || !f.isPlayer) continue;
       if (f.pos.distanceTo(p) < 11 && uiFlash) uiFlash();
     }
-    const fl = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95 }));
+    const fl = new THREE.Mesh(new THREE.SphereGeometry(1, lowFx ? 8 : 12, lowFx ? 6 : 8), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95 }));
     fl.position.copy(p); G.items.puffs.push({ mesh: fl, t: 0, life: 0.3, grow: 20 });
+    capPuffs(G);
   }
   // smoke handled on impact/fuse below via puffSmoke
 }
 
 function puffSmoke(G, scene, pos) {
+  const lowFx = !!G.items.lowFx;
   const mat = new THREE.MeshBasicMaterial({ color: 0xc9d2d9, transparent: true, opacity: 0.68, depthWrite: false });
-  const s = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 12), mat);
+  const s = new THREE.Mesh(new THREE.SphereGeometry(1, lowFx ? 9 : 18, lowFx ? 6 : 12), mat);
   s.position.copy(pos); s.position.y += 0.8;
   G.items.puffs.push({ mesh: s, t: 0, life: 8, grow: 0.9, targetR: 3.4, isSmoke: true });
+  capPuffs(G);
 }
 
 export function updateItems(G, world, dt, ctx) {

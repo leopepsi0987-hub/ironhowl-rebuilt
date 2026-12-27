@@ -133,7 +133,14 @@ export function hdrTextureFromBytes(bytes) {
 
 export function createLobbyStage(scene, opts = {}) {
   const renderer = opts.renderer || null;
-  if (renderer && renderer.shadowMap) { renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; }
+  // Phone perf A/B flags from main.js (?lowshadow=off|512|1024, ?lowenv=off, ?lowfx=1)
+  const LOW_SHADOW = opts.lowShadow || null;
+  const LOW_ENV_OFF = !!opts.lowEnv;
+  const LOW_FX = !!opts.lowFx;
+  if (renderer && renderer.shadowMap) {
+    if (LOW_SHADOW === 'off') renderer.shadowMap.enabled = false;
+    else { renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; }
+  }
   const ANISO = renderer && renderer.capabilities ? Math.min(4, renderer.capabilities.getMaxAnisotropy()) : 1;
   let photoLoaded = false;
   let photoError = null;
@@ -801,6 +808,7 @@ function addDecal(canvas, w, h, x, y, z, rx = 0, ry = 0, opts = {}) {
   return m;
 }
 function glowPlane(size, x, z, color, opacity) {
+  if (LOW_FX) return null; // ?lowfx=1: skip the additive floor-glow overdraw planes
   const mm = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({
     map: glowTex, color: 0xffc796, transparent: true, opacity: opacity * 0.34, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false
   }));
@@ -1183,16 +1191,18 @@ function applyVistaPhoto(hdr) {
   vistaMat.map = crop;
   vistaMat.color.setRGB(1.08, 1.08, 1.08);
   vistaMat.needsUpdate = true;
-  if (renderer) {
+  if (renderer && !LOW_ENV_OFF) {
     const pmrem = new THREE.PMREMGenerator(renderer);
     pmrem.compileEquirectangularShader();
     const rt = pmrem.fromEquirectangular(hdr);
     scene.environment = rt.texture;
     pmrem.dispose();
+  } else if (LOW_ENV_OFF) {
+    scene.environment = null;
   }
   photoLoaded = true;
 }
-if (scene.environment == null && skyTex) { skyTex.mapping = THREE.EquirectangularReflectionMapping; scene.environment = skyTex; }
+if (scene.environment == null && skyTex && !LOW_ENV_OFF) { skyTex.mapping = THREE.EquirectangularReflectionMapping; scene.environment = skyTex; }
 function loadPhotoWithTimeout(url, timeoutMs) {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
@@ -1244,8 +1254,13 @@ photoReady = (async () => {
 // ---------- lights: hard daylight key through the opening + warm practicals ----------
 const sunL = new THREE.DirectionalLight(0xffe7cc, 2.6);
 sunL.position.set(-6, 4.6, -17); sunL.target.position.set(1.0, 0.1, 3.0);
-sunL.castShadow = true;
-sunL.shadow.mapSize.set(1024, 1024);
+if (LOW_SHADOW === 'off') {
+  sunL.castShadow = false;
+} else {
+  sunL.castShadow = true;
+  const shadowSize = LOW_SHADOW === '512' ? 512 : 1024;
+  sunL.shadow.mapSize.set(shadowSize, shadowSize);
+}
 sunL.shadow.camera.left = -18; sunL.shadow.camera.right = 18; sunL.shadow.camera.top = 18; sunL.shadow.camera.bottom = -18;
 sunL.shadow.camera.near = 1; sunL.shadow.camera.far = 70;
 sunL.shadow.bias = -0.0006; sunL.shadow.normalBias = 0.02; sunL.shadow.radius = 3;

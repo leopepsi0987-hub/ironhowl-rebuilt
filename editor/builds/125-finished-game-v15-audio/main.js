@@ -66,6 +66,11 @@ const BR_LINK = URLQ.has('br2') || URLQ.has('verdant') || URLQ.has('v4col') || U
 const CROSSROADS_LINK = URLQ.has('crossroads') && !BR_LINK;
 let brDiag = null;
 const HQ = URLQ.has('hq'); // real-GPU test captures (cloud browser): full quality
+// Build 125 phone perf A/B flags (URL-only; unset = unchanged behaviour)
+const PERF_SHADOW_Q = (() => { const v = (URLQ.get('lowshadow') || '').toLowerCase(); return v === 'off' || v === '512' || v === '1024' ? v : null; })();
+const PERF_ENV_OFF_Q = (URLQ.get('lowenv') || '').toLowerCase() === 'off';
+const PERF_DYNRES_Q = URLQ.get('dynres') === '1';
+const PERF_LOWFX_Q = URLQ.get('lowfx') === '1';
 // real GPUs get MSAA; the local headless software renderer can't afford it
 const savedQuality = (() => { try { return JSON.parse(localStorage.getItem('ih_settings') || '{}').quality; } catch (e) { return undefined; } })();
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: (!TESTMODE || HQ) && !(IS_TOUCH && savedQuality === 'low'), powerPreference: 'high-performance' }); // review F4: low quality on touch skips MSAA
@@ -130,10 +135,56 @@ try {
   for (const k of ['sens','adsSens','assist','assistWin','scopePull','musicOn','sfxVol','showFps','quality','fov','invertY'])
     if (saved[k] !== undefined) G[k] = saved[k];
 } catch (e) {}
+// Dynamic resolution (?dynres=1): frame-time driven, layered on top of the
+// quality preset's base ratio from applyRenderScale. Reset on match exit or
+// quality change (both go through applyRenderScale again).
+const DYN_MIN_RATIO = 0.55;
+const dynRes = { base: 1, mult: 1, active: false, samples: [], overT: 0, underT: 0 };
+function dynResEffective() { return dynRes.mult >= 1 ? dynRes.base : Math.max(DYN_MIN_RATIO, dynRes.base * dynRes.mult); }
+function dynResReset() { dynRes.mult = 1; dynRes.samples.length = 0; dynRes.overT = 0; dynRes.underT = 0; }
+function setRenderRatio(r) {
+  if (Math.abs(renderer.getPixelRatio() - r) < 1e-4) return;
+  renderer.setPixelRatio(r);
+  if (PERF_DYNRES_Q) console.info('[dynres]', +r.toFixed(3));
+}
+function dynResSample(dtMs) {
+  if (!PERF_DYNRES_Q || !dynRes.active) return;
+  if (!(dtMs > 0) || dtMs > 500) return; // ignore tab switches and one-off stalls
+  const arr = dynRes.samples;
+  arr.push(dtMs);
+  if (arr.length > 60) arr.shift();
+  if (arr.length < 20) return;
+  const sorted = arr.slice().sort((a, b) => a - b);
+  const median = sorted[sorted.length >> 1];
+  if (median > 20) {
+    dynRes.overT += dtMs / 1000; dynRes.underT = 0;
+    if (dynRes.overT >= 2) {
+      dynRes.overT = 0;
+      if (dynResEffective() > DYN_MIN_RATIO + 1e-3) {
+        dynRes.mult = Math.max(DYN_MIN_RATIO / dynRes.base, dynRes.mult * 0.8);
+        arr.length = 0;
+        setRenderRatio(dynResEffective());
+      }
+    }
+  } else if (median < 14) {
+    dynRes.underT += dtMs / 1000; dynRes.overT = 0;
+    if (dynRes.underT >= 4) {
+      dynRes.underT = 0;
+      if (dynRes.mult < 1) {
+        dynRes.mult = Math.min(1, dynRes.mult / 0.8);
+        arr.length = 0;
+        setRenderRatio(dynResEffective());
+      }
+    }
+  } else { dynRes.overT = 0; dynRes.underT = 0; }
+}
 function applyRenderScale(inMatch) {
   const low = G.quality === 'low';
   const ratio = low ? (inMatch && (world.mapId === 'verdant' || world.mapId === 'br2' || world.mapId === 'ffbay') ? 0.65 : 1) : Math.min(devicePixelRatio, 2);
-  if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
+  dynRes.base = ratio;
+  dynResReset();
+  dynRes.active = PERF_DYNRES_Q && inMatch;
+  setRenderRatio(dynRes.active ? dynResEffective() : ratio);
 }
 applyRenderScale(false);
 setSfxVolume(G.sfxVol);
@@ -537,7 +588,7 @@ function startRound(deployByAir = false) {
     for (const n of G.items.live) world.scene.remove(n.mesh);
     for (const pf of G.items.puffs) { const sc = pf.mesh.parent; if (sc) sc.remove(pf.mesh); }
   }
-  G.items = makeItems();
+  G.items = makeItems({ lowFx: PERF_LOWFX_Q });
   const br=isLastHowl(curMode().id);
   G.items.walls = br ? 0 : curMode().br ? 3 : null;
   if(br){G.items.kits=0;G.items.nades={frag:0,flash:0,smoke:0};G.brFinishDirty=false;G.brDropWindow=0;G.brZoneStarted=false;}
@@ -675,7 +726,7 @@ function openApprovedBuy(){
 // animated box, 20 seconds, shop while inside)
 let cages = [];
 let cageCrestTexture;
-function addCageEffects(mesh,w,d,tint,exitDir){
+function addCageEffects(mesh,w,d,tint,exitDir,lowFx=false){
   // Four faces in one batch. The UV field draws refraction, current and frost
   // motes on the glass without a particle emitter or bloom pass.
   const verts=[],uvs=[],indices=[];
@@ -687,10 +738,7 @@ function addCageEffects(mesh,w,d,tint,exitDir){
   }
   const shell=new THREE.BufferGeometry();shell.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));
   shell.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));shell.setIndex(indices);
-  const fx=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,
-    uniforms:{clock:{value:0},release:{value:0},teamColor:{value:new THREE.Color(tint)}},
-    vertexShader:`varying vec2 shellUV;void main(){shellUV=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`uniform float clock,release;uniform vec3 teamColor;varying vec2 shellUV;
+  const cageFxFull=`uniform float clock,release;uniform vec3 teamColor;varying vec2 shellUV;
       float strand(float d,float w){return 1.-smoothstep(w,w*2.3,abs(d));}
       float hash(vec2 v){return fract(sin(dot(v,vec2(127.1,311.7)))*43758.5453);}
       void main(){
@@ -716,7 +764,29 @@ function addCageEffects(mesh,w,d,tint,exitDir){
         vec3 color=mix(teamColor*.72,vec3(.88,.97,1.),clamp(neon*.79+glint*.76+frame*.43,0.,1.));
         gl_FragColor=vec4(color,alpha*(1.-.63*release));
         #include <colorspace_fragment>
-      }`});
+      }`;
+  // ?lowfx=1: fewer per-pixel sin calls, no hash/speck glints, no fork/trace layers
+  const cageFxCheap=`uniform float clock,release;uniform vec3 teamColor;varying vec2 shellUV;
+      float strand(float d,float w){return 1.-smoothstep(w,w*2.3,abs(d));}
+      void main(){
+        float cycle=mod(shellUV.x,4.)*1.570796;
+        float y=shellUV.y, t=clock;
+        float edge=min(y,1.-y);
+        float spine=.19+sin(cycle*3.-t*1.4)*.055;
+        float lower=strand(y-spine,.012);
+        float upper=strand(y-(1.-spine),.008);
+        float haze=strand(y-spine,.084)*.33+strand(y-(1.-spine),.070)*.22;
+        float neon=max(lower,upper*.73);
+        float frame=strand(edge,.011);
+        float alpha=clamp(.028+.28*haze+.80*neon+.55*frame,0.,.91);
+        vec3 color=mix(teamColor*.72,vec3(.88,.97,1.),clamp(neon*.79+frame*.43,0.,1.));
+        gl_FragColor=vec4(color,alpha*(1.-.63*release));
+        #include <colorspace_fragment>
+      }`;
+  const fx=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,
+    uniforms:{clock:{value:0},release:{value:0},teamColor:{value:new THREE.Color(tint)}},
+    vertexShader:`varying vec2 shellUV;void main(){shellUV=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:lowFx?cageFxCheap:cageFxFull});
   const shellMesh=new THREE.Mesh(shell,fx);shellMesh.name='cage-energy';shellMesh.renderOrder=2;mesh.add(shellMesh);
   // A single set of eight phase crystals, instanced so they cost one draw.
   const crystalMat=new THREE.MeshBasicMaterial({color:new THREE.Color(tint).lerp(new THREE.Color(0xffffff),.54)});
@@ -756,8 +826,8 @@ function makeCages() {
     m.position.set(cx, (groundAt(cx,cz,Math.max(...pts.map(p=>p.y))+3,10)??pts[0].y)+1.7, cz);
     const edge = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), new THREE.LineBasicMaterial({ color:team==='blue'?0xa8ebff:0xffc1a0,transparent:modern,opacity:modern?.51:1 }));
     m.add(edge);
-    const effects=modern?addCageEffects(m,effectiveW,effectiveD,tint,Math.sign(world.center.z-cz)||1):null;
-    if(modern){
+    const effects=modern?addCageEffects(m,effectiveW,effectiveD,tint,Math.sign(world.center.z-cz)||1,PERF_LOWFX_Q):null;
+    if(modern&&!PERF_LOWFX_Q){
       const floor=new THREE.Mesh(new THREE.PlaneGeometry(effectiveW,effectiveD),new THREE.MeshBasicMaterial({color:tint,transparent:true,opacity:.060,depthWrite:false,side:THREE.DoubleSide}));
       floor.rotation.x=-Math.PI/2; floor.position.y=-1.56; m.add(floor);
       // Lightweight emissive-looking strips mark the transparent boundary where it meets the floor.
@@ -1444,7 +1514,7 @@ function buildLobbyScene() {
   lobby.scene = s;
   lobby.cam = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.25, 340);
   try {
-    lobby.stage = createLobbyStage(s, { renderer });
+    lobby.stage = createLobbyStage(s, { renderer, lowShadow: PERF_SHADOW_Q, lowEnv: PERF_ENV_OFF_Q, lowFx: PERF_LOWFX_Q });
     // the stage's contact shade doubles as the party guests' shadow source
     lobby.partyShadow = lobby.stage.shadow;
   } catch (err) {
@@ -2035,10 +2105,17 @@ function ensureWorld(mapKey = 'garage', preparedBR = null) {
     matchFill = new THREE.PointLight(0xd8ecff, 30, 12, 1.6);
     matchFill.position.set(0.4, 0.8, 1.2);
     camera.add(matchFill);
-    if (!pmremGen) pmremGen = new THREE.PMREMGenerator(renderer); // reused, old env disposed below (review F12)
-    if (world.scene.environment) world.scene.environment.dispose();
-    world.scene.environment = pmremGen.fromScene(new RoomEnvironment(), 0.04).texture;
-    world.scene.environmentIntensity = 0.8;
+    if (PERF_ENV_OFF_Q) {
+      // ?lowenv=off: skip PMREM generation and env sampling
+      if (world.scene.environment) world.scene.environment.dispose();
+      world.scene.environment = null;
+      world.scene.environmentIntensity = 0;
+    } else {
+      if (!pmremGen) pmremGen = new THREE.PMREMGenerator(renderer); // reused, old env disposed below (review F12)
+      if (world.scene.environment) world.scene.environment.dispose();
+      world.scene.environment = pmremGen.fromScene(new RoomEnvironment(), 0.04).texture;
+      world.scene.environmentIntensity = 0.8;
+    }
   }
   if (G.effects) G.effects.dispose();
   G.effects = new Effects(world.scene);
@@ -2473,6 +2550,7 @@ const aim = createAimAssist();
 function loop() {
   requestAnimationFrame(loop);
   const raw = clock.getDelta();
+  if (PERF_DYNRES_Q) dynResSample(raw * 1000);
   frame(Math.min(raw, 0.05), true, raw);
 }
 
