@@ -138,8 +138,24 @@ export function createLobbyStage(scene, opts = {}) {
   const LOW_ENV_OFF = !!opts.lowEnv;
   const LOW_FX = !!opts.lowFx;
   if (renderer && renderer.shadowMap) {
-    if (LOW_SHADOW === 'off') renderer.shadowMap.enabled = false;
-    else { renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; }
+    if (LOW_SHADOW === 'off') {
+      renderer.shadowMap.enabled = false;
+    } else {
+      renderer.shadowMap.enabled = true;
+      // Baked static shadow (Fares 27 Dec): the hangar rig never moves, so the
+      // sun's shadow map is drawn once (autoUpdate off, needsUpdate one frame)
+      // instead of re-rendering the whole room every menu frame, with the
+      // cheaper 4-tap PCF filter instead of PCFSoft.
+      renderer.shadowMap.type = THREE.PCFShadowMap;
+      renderer.shadowMap.autoUpdate = false;
+      renderer.shadowMap.needsUpdate = true;
+    }
+  }
+  // Re-run the one-off shadow bake (the renderer is shared with the match).
+  function bakeShadow() {
+    if (!renderer || !renderer.shadowMap || !renderer.shadowMap.enabled) return;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = true;
   }
   const ANISO = renderer && renderer.capabilities ? Math.min(4, renderer.capabilities.getMaxAnisotropy()) : 1;
   let photoLoaded = false;
@@ -1265,21 +1281,14 @@ sunL.shadow.camera.left = -18; sunL.shadow.camera.right = 18; sunL.shadow.camera
 sunL.shadow.camera.near = 1; sunL.shadow.camera.far = 70;
 sunL.shadow.bias = -0.0006; sunL.shadow.normalBias = 0.02; sunL.shadow.radius = 3;
 scene.add(sunL, sunL.target);
-const fillL = new THREE.DirectionalLight(0xb9c7d2, 0.18);
-fillL.position.set(3, 6, 12); fillL.target.position.set(0, 1.2, 0); scene.add(fillL, fillL.target);
-scene.add(new THREE.HemisphereLight(0xdfe8ef, 0x242826, 0.25));
-scene.add(new THREE.AmbientLight(0xdce6ea, 0.03));
-// soft daylight spill from the hangar opening so the eye is pulled outside
-const openL = new THREE.PointLight(0xdbe9ff, 5, 24, 2); openL.position.set(0, 4.2, FAR_Z + 1.4); scene.add(openL);
-const lamp1 = new THREE.PointLight(0xffd2a0, 7, 14, 2); lamp1.position.set(0, 5.8 + CEIL_DY, 2.5); scene.add(lamp1);
-const lamp2 = new THREE.PointLight(0xffd2a0, 6, 12, 2); lamp2.position.set(-6.5, 5.4 + CEIL_DY, 6.0); scene.add(lamp2);
-const lamp3 = new THREE.PointLight(0xffd2a0, 6, 12, 2); lamp3.position.set(6.5, 5.0 + CEIL_DY, -1.6); scene.add(lamp3);
-const bayLamp = new THREE.PointLight(0xffb877, 7, 9, 2); bayLamp.position.set(-9.2, 2.3, 1.9); scene.add(bayLamp);
-// warm pendant pools on the floor
-const pool = new THREE.SpotLight(0xffc58a, 68, 20, 0.62, 0.8, 2);
-pool.position.set(0, 5.72 + CEIL_DY, 2.5); pool.target.position.set(0, 0, 2.5); scene.add(pool, pool.target);
-const pool2 = new THREE.SpotLight(0xffc58a, 30, 16, 0.55, 0.85, 2);
-pool2.position.set(-6.5, 5.32 + CEIL_DY, 6.0); pool2.target.position.set(-6.5, 0, 6.0); scene.add(pool2, pool2.target);
+// Baked lighting (Fares 27 Dec: "if it's lighting problem bake the lighting into it").
+// Sun (static shadow map, rendered once) + one hemisphere fill is the whole rig.
+// The old fill light, ambient, five point practicals and two pendant spot pools
+// were 9 extra lights evaluated per fragment on every standard material; their
+// spill is now baked into the floor overlay canvas (floorGrimeCanvas) and the
+// pendant bulbs stay emissive (M_COOL). One-directional-light + hemisphere
+// keeps the hangar's look without flattening it into unlit colour.
+scene.add(new THREE.HemisphereLight(0xdfe8ef, 0x2a2d29, 0.46));
 
 // ---------- contact shading: soft discs under props, grime at wall base, floor oil and wet patches ----------
 function shadowCanvas() {
@@ -1341,6 +1350,31 @@ function floorGrimeCanvas() {
     rg.addColorStop(0, 'rgba(230,228,220,0.09)'); rg.addColorStop(1, 'rgba(230,228,220,0)');
     g.fillStyle = rg; g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
   }
+  // Baked practicals (Fares 27 Dec, lobby lag): the five warm/cool point lights
+  // and two pendant SpotLight pools that used to cost a 9-light loop per
+  // fragment on every standard material are painted here as soft pools on this
+  // same floor overlay, so the lobby runs on the sun + one hemisphere light.
+  // Canvas -> world: overlay plane is x -11.15..11.15, z ROOM_MID +- (ROOM_LEN-0.1)/2.
+  const Z0 = ROOM_MID - (ROOM_LEN - 0.1) / 2;
+  const sPool = (x, z, rad, cr, cg, cb, a) => {
+    const cx = (x + 11.15) / 22.3 * 1024, cy = (z - Z0) / (ROOM_LEN - 0.1) * 1024;
+    const rx = rad / 22.3 * 1024, ry = rad / (ROOM_LEN - 0.1) * 1024;
+    g.save();
+    g.translate(cx, cy); g.scale(1, ry / rx);
+    const rg = g.createRadialGradient(0, 0, 0, 0, 0, rx);
+    rg.addColorStop(0, `rgba(${cr},${cg},${cb},${a})`);
+    rg.addColorStop(0.45, `rgba(${cr},${cg},${cb},${+(a * 0.55).toFixed(3)})`);
+    rg.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
+    g.globalCompositeOperation = 'lighter';
+    g.fillStyle = rg;
+    g.beginPath(); g.arc(0, 0, rx, 0, TAU); g.fill();
+    g.restore();
+  };
+  sPool(0, 2.5, 5.2, 255, 190, 130, 0.18);      // pendant pool 1 + lamp1 (was SpotLight 68 + Point 7)
+  sPool(-6.5, 6.0, 4.4, 255, 190, 130, 0.14);   // pendant pool 2 + lamp2 (was SpotLight 30 + Point 6)
+  sPool(6.5, -1.6, 4.0, 255, 190, 130, 0.10);   // lamp3 (was Point 6)
+  sPool(0, -2.4, 5.6, 205, 224, 255, 0.12);     // daylight spill at the opening (was Point 5)
+  sPool(-8.8, 1.9, 3.4, 255, 168, 105, 0.16);   // ember bay-door lamp (was Point 7)
   return c;
 }
 const grimeTex = T(floorGrimeCanvas(), 1, 1, true);
@@ -1451,6 +1485,7 @@ floor.castShadow = false;
   // standing on the podium, so the same rig sits a little closer and keeps the
   // turntable, rack and opening in frame. Portrait still pulls back for width.
   const LOBBY_CAM_RADIUS = 5.15; // Fares's numbers 20:19 (radius 5.15, fov 80, pitch 0.075, target 1.15/4.30)
+  const camTargetBase = camTarget.clone();
   const state = { t: 0, fov: 0 };
   const proj = new THREE.Vector3();
 
@@ -1523,7 +1558,8 @@ floor.castShadow = false;
       const yaw = Math.sin(t * 0.12) * 0.06; // slow drift, the standalone's idle sway
       const pitch = OC ? OC.pitch : 0.075;
       const cp = Math.cos(pitch);
-      const tgt = OC ? new THREE.Vector3(0, OC.ty, OC.tz) : camTarget;
+      if (OC) camTarget.set(0, OC.ty, OC.tz); else camTarget.copy(camTargetBase);
+      const tgt = camTarget; // reused: no per-frame Vector3 allocation
       cam.position.set(
         tgt.x + Math.sin(yaw) * cp * radius,
         tgt.y + Math.sin(pitch) * radius,
@@ -1573,6 +1609,7 @@ floor.castShadow = false;
   return {
     anchors,
     shadow,
+    bakeShadow,
     frame,
     update,
     dispose,

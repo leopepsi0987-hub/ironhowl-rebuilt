@@ -556,6 +556,7 @@ function runWarmJob(prep) {
 function startMatch(deployByAir = false) {
   clearTimeout(G._menuT);
   applyRenderScale(true);
+  if (renderer.shadowMap) renderer.shadowMap.autoUpdate = true; // lobby bakes its static shadow map with autoUpdate off
   G._layoutApplied = false;
   applyStoredLayout();
   G.score.blue = 0; G.score.red = 0;
@@ -1589,7 +1590,7 @@ async function stageRankBadge() {
   root.name = 'lobby-rank-' + tier;
   root.traverse((o) => {
     if (!o.isMesh) return;
-    o.castShadow = true; o.receiveShadow = true;
+    o.castShadow = false; o.receiveShadow = true; // static shadow map is baked before the badge arrives
     const mats = Array.isArray(o.material) ? o.material : [o.material];
     for (const m of mats) if (m) { m.envMapIntensity = 1.2; m.needsUpdate = true; }
   });
@@ -1630,6 +1631,9 @@ function menuScene() {
   else lobby.char.group.position.set(0, 0, 0);
   lobby.char.group.rotation.y = 0; // model faces +Z, toward the camera
   lobby.scene.add(lobby.char.group);
+  // the sun's shadow map is baked once for the static hangar: animated lobby
+  // extras keep their blob contact shadows and cast nothing dynamic
+  lobby.char.group.traverse((o) => { if (o.isMesh) o.castShadow = false; });
   playAnim(lobby.char, idleClip());
   // like the original lobby: no gun in hand here; weapons show in-match only
   attachPack(lobby.char, G.sel.pack);
@@ -1647,6 +1651,7 @@ function menuScene() {
     else if (petAnchor) pet.position.set(petAnchor.x, petAnchor.y - box2.min.y, petAnchor.z);
     else pet.position.set(-0.95, -box2.min.y, 0.3);
     lobby.petBaseY = pet.position.y; lobby.petBaseX = pet.position.x;
+    pet.traverse((o) => { if (o.isMesh) o.castShadow = false; });
     lobby.scene.add(pet);
     lobby.pet = pet; lobby.petBaseScale=pet.scale.clone();
   }
@@ -1664,6 +1669,7 @@ function menuScene() {
       if (!src || !src.scene) return;
       if (lobby.car) { lobby.car.removeFromParent(); lobby.car = null; }
       const car = makeLobbyCar(src.scene, key, { carId, skinId });
+      car.traverse((o) => { if (o.isMesh) o.castShadow = false; });
       car.position.set(0, -0.018, 0); // tyres sit on the turntable plate, 1.8 cm below the anchor origin
       carAnchor.add(car);
       lobby.car = car;
@@ -1690,6 +1696,7 @@ function menuScene() {
         const src = A.weapons[id];
         if (!src) return;
         const m = src.clone(true);
+        m.traverse((o) => { if (o.isMesh) o.castShadow = false; });
         const box = new THREE.Box3().setFromObject(m);
         const size = box.getSize(new THREE.Vector3());
         const c = box.getCenter(new THREE.Vector3());
@@ -1712,6 +1719,7 @@ function menuScene() {
   }
   refreshGuestStage();
   void stageRankBadge();
+  if (lobby.stage && lobby.stage.bakeShadow) lobby.stage.bakeShadow();
 }
 
 function refreshGuestStage(){
@@ -2220,6 +2228,7 @@ async function enterBRQueue(mapKey=curMode().mapKey,keys=matchList(G.sel,mapKey)
     if(brQueue!==q)return;
     if(!bayReady){returnToPlay('COULD NOT OPEN LAUNCH BAY. TAP PLAY TO RETRY.');return;}
     ui.showMenu(false);ensureWorld('waiting');
+    if (renderer.shadowMap) renderer.shadowMap.autoUpdate = true; // lobby bakes its static shadow map with autoUpdate off
     if(G.musicOn)musicStart();
     world.launchBay.applyTextures();world.launchBay.step();world.launchBay.show({solo:BR_NO_BOTS});
     q.entry=gameMotion('bay').setupEntry({THREE,Mover,makeCharacter,playAnim,unarmedGroundGait,flattenVerdantProp,LITE,liteConvert,groundAt,rayHit,world});
