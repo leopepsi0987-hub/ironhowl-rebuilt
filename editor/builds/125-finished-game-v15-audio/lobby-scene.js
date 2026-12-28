@@ -1584,11 +1584,14 @@ floor.castShadow = false;
         if (zoom.fov !== state.fov) { state.fov = zoom.fov; cam.fov = zoom.fov; cam.updateProjectionMatrix(); }
         cam.position.set(zoom.x, zoom.y, zoom.z);
         tgt.set(zoom.tx, zoom.ty, zoom.tz);
+        // lobby-zoom.js may roll the close-up (portrait rack gun); base view is upright
+        cam.up.set(zoom.upx == null ? 0 : zoom.upx, zoom.upy == null ? 1 : zoom.upy, zoom.upz == null ? 0 : zoom.upz);
       } else {
         computeBaseCam(cam, t, baseCam);
         if (baseCam.fov !== state.fov) { state.fov = baseCam.fov; cam.fov = baseCam.fov; cam.updateProjectionMatrix(); }
         cam.position.set(baseCam.x, baseCam.y, baseCam.z);
         tgt.set(baseCam.tx, baseCam.ty, baseCam.tz);
+        cam.up.set(0, 1, 0);
       }
       cam.lookAt(tgt);
       cam.updateMatrixWorld();

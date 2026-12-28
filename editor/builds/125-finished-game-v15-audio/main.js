@@ -35,6 +35,7 @@ import { createLobbyStage } from './lobby-scene.js';
 import { makeLobbyCar, resolveStarterCarSkin, STARTER_CAR_SKINS, disposeLobbyCar } from './lobby-car.js';
 import { resolveRank, rankLabel } from './ranks.js';
 import { createLobbyZoom } from './lobby-zoom.js';
+import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 
 import { bodyPoint, trackBody } from './br-target.js';
 import { makeCar, stepCar, carFooting, setCarFooting } from './br-vehicles.js';
@@ -1700,6 +1701,38 @@ function refreshRackGun(id) {
   const entry = makeRackGun(id, i, lobby.showcase);
   if (entry) lobby.rackGuns.push(entry);
 }
+// ---- lobby pet sizing (2026-12-28) ----
+// Pets are cloned with SkeletonUtils so a skinned pet (puppy, doberman, the
+// leminha snail) binds to its OWN cloned bones: a plain clone(true) keeps the
+// source skeleton, so the skinned body rendered at the source bones' origin
+// (huge for the two dogs, body missing on the snail) and ignored the pet
+// transform. Each pet is then sized from its own bound box to a lobby
+// envelope (<= 0.8 m tall, <= 0.9 m footprint), base on the pad, centred.
+const PET_LOBBY_MAX_H = 0.8;
+const PET_LOBBY_MAX_FOOT = 0.9;
+const petNormCache = new Map();
+function petLobbyNorm(modelKey) {
+  if (petNormCache.has(modelKey)) return petNormCache.get(modelKey);
+  const gltf = A.gltf[modelKey];
+  const src = gltf && gltf.scene;
+  if (!src) return null;
+  const probe = skClone(src);
+  probe.position.set(0, 0, 0); probe.rotation.set(0, 0, 0); probe.scale.set(1, 1, 1);
+  probe.updateMatrixWorld(true);
+  probe.traverse((o) => {
+    if (o.isSkinnedMesh) { o.boundingBox = null; o.boundingSphere = null; }
+  });
+  const box = new THREE.Box3().setFromObject(probe);
+  if (box.isEmpty()) return null;
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  const h = Math.max(size.y, 1e-3);
+  const foot = Math.max(size.x, size.z, 1e-3);
+  const s = Math.min(PET_LOBBY_MAX_H / h, PET_LOBBY_MAX_FOOT / foot);
+  const norm = { s, cx: center.x, minY: box.min.y, cz: center.z, h: size.y, w: size.x, d: size.z };
+  petNormCache.set(modelKey, norm);
+  return norm;
+}
 function refreshLobbyPet() {
   if (!lobby.scene) return;
   if (lobby.pet) { lobby.pet.removeFromParent(); lobby.pet = null; }
@@ -1707,17 +1740,29 @@ function refreshLobbyPet() {
   const petAnchor = lobby.stage ? lobby.stage.anchorPos('pet') : null;
   const petDef = PETS.find(pt => pt.id === G.sel.pet);
   if (petDef && petDef.model && A.gltf[petDef.model]) {
-    const pet = A.gltf[petDef.model].scene.clone(true);
-    const box = new THREE.Box3().setFromObject(pet);
-    const size = box.getSize(new THREE.Vector3());
-    pet.scale.multiplyScalar(0.42 / Math.max(size.x, size.y, size.z));
-    const box2 = new THREE.Box3().setFromObject(pet);
+    const src = A.gltf[petDef.model].scene;
+    const norm = petLobbyNorm(petDef.model);
+    const inner = skClone(src);
+    inner.traverse((o) => {
+      if (!o.isMesh) return;
+      o.castShadow = false;
+      o.frustumCulled = false; // skinned bounds are bind-pose; never cull a posing pet
+      if (o.isSkinnedMesh) { o.boundingBox = null; o.boundingSphere = null; }
+    });
+    if (norm) {
+      inner.scale.multiplyScalar(norm.s);
+      inner.position.set(-norm.cx * norm.s, -norm.minY * norm.s, -norm.cz * norm.s);
+    }
+    const pet = new THREE.Group();
+    pet.name = 'lobby-pet';
+    if (norm) pet.userData.lobbyBox = { hx: (norm.w * norm.s) * 0.5, y0: 0, y1: norm.h * norm.s, hz: (norm.d * norm.s) * 0.5 };
+    pet.add(inner);
     // on the pet pad in the bay; on the old backdrop, left of the character
-    if (petAnchor && charAnchor) pet.position.set(charAnchor.x + 1.05, petAnchor.y - box2.min.y, charAnchor.z - 0.75);
-    else if (petAnchor) pet.position.set(petAnchor.x, petAnchor.y - box2.min.y, petAnchor.z);
-    else pet.position.set(-0.95, -box2.min.y, 0.3);
+    if (petAnchor && charAnchor) pet.position.set(charAnchor.x + 1.05, petAnchor.y, charAnchor.z - 0.75);
+    else if (petAnchor) pet.position.set(petAnchor.x, petAnchor.y, petAnchor.z);
+    else pet.position.set(-0.95, 0, 0.3);
+    pet.updateMatrixWorld(true);
     lobby.petBaseY = pet.position.y; lobby.petBaseX = pet.position.x;
-    pet.traverse((o) => { if (o.isMesh) o.castShadow = false; });
     lobby.scene.add(pet);
     lobby.pet = pet; lobby.petBaseScale = pet.scale.clone();
   }
@@ -1786,8 +1831,8 @@ function refreshGuestStage(){
     const op=resolveOperative(member.op).id;
     const char=makeCharacter(isLoaded(op)?op:DEFAULT_OP); char.group.rotation.y=0;
     playAnim(char,idleClip());lobby.scene.add(char.group);
-    const pet=lobby.pet?.clone(true);
-    if(pet)lobby.scene.add(pet);
+    const pet=lobby.pet?skClone(lobby.pet):null;
+    if(pet){pet.traverse((o)=>{if(o.isMesh)o.frustumCulled=false;});lobby.scene.add(pet);}
     const shadow=lobby.partyShadow.clone();lobby.scene.add(shadow);
     const label=document.createElement('span'); label.textContent=member.name;labels.append(label);
     return {char,pet,shadow,label};
@@ -2432,6 +2477,8 @@ const DEFS_PET_OK = (k) => PET_KEYS.has(k);
   } else {
     // light first load: lobby only (character + pet + car + music + bg)
     G.sel.car = ownedLobbyCarId();
+    const petQuery = (URLQ.get('pet') || '').toLowerCase();
+    if (petQuery && PETS.some((pt) => pt.id === petQuery)) G.sel.pet = petQuery;
     try { await loadLobby(ui.showLoading, renderer, G.sel); }
     catch (e) { bootError(e); return; }
   }
@@ -2586,6 +2633,9 @@ const DEFS_PET_OK = (k) => PET_KEYS.has(k);
     getCam: () => lobby.cam,
     getState: () => G.state,
     getRackGuns: () => lobby.rackGuns,
+    getWeapons: () => RACK_SHOWCASE_GUNS
+      .filter((id) => lobby.rackGuns.some((g) => g && g.id === id))
+      .map((id) => ({ id, slot: id, name: WEAPONS[id] ? WEAPONS[id].name : '' })),
     getBadge: () => rankRoot,
     getPet: () => lobby.pet,
     getCar: () => lobby.car,
