@@ -608,6 +608,16 @@ export async function composeSaltbreakSpread(renderer, THREE) {
         return { root, w: size.x * fit, d: size.z * fit, h: size.y * fit };
       });
       preparedHeights = prepared.map((p) => +p.h.toFixed(1));
+      // the ground plates are 13x13 meshes: the height formula can be metres off
+      // the surface that is actually there, so probe the real plates
+      visual.updateMatrixWorld(true);
+      const gRay = new THREE.Raycaster();
+      const gDown = new THREE.Vector3(0, -1, 0);
+      const realGround = (X, Z, fromY) => {
+        gRay.set(new THREE.Vector3(X, fromY, Z), gDown);
+        const h = gRay.intersectObjects(groundVisual, false);
+        return h.length ? h[0].point.y : null;
+      };
       const rand2 = rng(4242);
       const placed = [];
       const tooClose = (x, z, r) => placed.some((p) => Math.hypot(p.x - x, p.z - z) < r);
@@ -627,14 +637,16 @@ export async function composeSaltbreakSpread(renderer, THREE) {
           if (tooClose(X, Z, 34)) continue;
           const near2 = nearestPlate(X, Z);
           if (near2.cl && near2.d < near2.cl.r + 14) continue;
-          const Y = newLandY(X, Z);
+          let Y = newLandY(X, Z);
           if (Y < 1.6) continue;
-          // reject steep ground so a house never half-buries itself
-          const slope = Math.max(
-            Math.abs(newLandY(X + 6, Z) - Y), Math.abs(newLandY(X - 6, Z) - Y),
-            Math.abs(newLandY(X, Z + 6) - Y), Math.abs(newLandY(X, Z - 6) - Y),
-          );
-          if (slope > 1.6) continue;
+          const probe = [[0, 0], [7, 0], [-7, 0], [0, 7], [0, -7]]
+            .map(([dx, dz]) => realGround(X + dx, Z + dz, Y + 90))
+            .filter((v) => v !== null);
+          if (probe.length < 4) continue;
+          const gMax = Math.max(...probe), gMin = Math.min(...probe);
+          if (gMax < 1.6) continue;         // never out in the sea
+          if (gMax - gMin > 2.2) continue;  // never half-buried in a slope
+          Y = gMax;                         // stand on the highest ground: never floating
           const pick = prepared[Math.floor(rand2() * prepared.length)];
           const m = pick.root.clone(true);
           m.name = 'gap house';
