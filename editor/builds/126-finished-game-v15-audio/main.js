@@ -11,7 +11,7 @@ import { BAY_DANCE_ICONS } from "./bay-dance-icons.js";
 // Ironhowl Rebuilt — main game orchestration.
 import * as THREE from 'three';
 import { buildParkedVisual, showParkedVisual, disposeParkedVisual } from './br-parked-visuals.js';
-import { gameMotion, confirmBRPlan, BAY_DANCE_IDS, loadAll, loadLobby, forceLoaded, glideWind, ensureKeys, ensureWithPrompt, ensureQuiet, dlDone, isLoaded, matchList, A, audioUnlock, playSound, musicStart, musicStop, musicSet, WEAPON_IDS , setSfxVolume, friendRainAudio, engineLoop } from './assets.js';
+import { gameMotion, confirmBRPlan, BAY_DANCE_IDS, loadAll, loadLobby, forceLoaded, glideWind, ensureKeys, ensureWithPrompt, ensureQuiet, dlDone, isLoaded, matchList, A, audioUnlock, playSound, musicStart, musicStop, musicSet, WEAPON_IDS , setSfxVolume, friendRainAudio, engineLoop } from './assets.js?v=126';
 import { makeItems, throwNade, updateItems, useMedkit, cycleNade, NADE_INFO, NADE_KINDS } from './items.js';
 import { buildWorld, cullFriendScenery, cullVerdantScenery, updateLocalColliderDebug, world, deployWall, previewWall, clearWallPreview, clearWalls, damageWall, updateWalls, zoneStart, zoneReset, updateZone, inZone, groundAt, rayHit, brSpawnPoints, placeCars, spawnClear, losClear } from './world.js';
 import { makeCharacter, obtainCharacter, releaseCharacter, playAnim, playDance, unarmedGroundGait, seatCrouchShoes, Mover } from './actors.js';
@@ -187,7 +187,7 @@ function setViewModel(wepId) {
   camera.add(viewModel);
 }
 
-const BUILD = 125;
+const BUILD = 126;
 for (const id of ['buildtag', 'hudbuild']) {
   const tag = document.getElementById(id);
   if (tag) tag.textContent = 'Build ' + BUILD + (BR_NO_BOTS ? (id === 'hudbuild' ? '\n0 bots' : ' · No-bot BR test') : '');
@@ -3302,10 +3302,10 @@ let saltPanel=null,saltMessage=null,saltCtrls=null,saltLobbyBtns=null,saltToggle
 // and tapping again puts the original material back. Nothing else in the scene changes.
 if (URLQ.has('saltDiag')) {
   const diagBox=document.createElement('div');
-  diagBox.style.cssText='position:fixed;left:8px;top:64px;z-index:9999;display:flex;gap:8px;align-items:center;font:600 12px system-ui;color:#fff;background:rgba(0,0,0,.62);padding:6px 9px;border-radius:9px;pointer-events:auto';
+  diagBox.style.cssText='position:fixed;left:50%;top:58px;transform:translateX(-50%);z-index:99999;display:flex;gap:10px;align-items:center;font:700 14px system-ui;color:#fff;background:rgba(0,0,0,.78);padding:8px 12px;border-radius:10px;pointer-events:auto';
   const groundBtn=document.createElement('button');
   groundBtn.type='button';groundBtn.textContent='Ground: normal';
-  groundBtn.style.cssText='font:600 12px system-ui;padding:4px 8px;border-radius:6px;border:1px solid #fff6;background:#ffffff1a;color:#fff';
+  groundBtn.style.cssText='font:700 14px system-ui;padding:6px 10px;border-radius:7px;border:1px solid #fff8;background:#ffffff26;color:#fff';
   const diagRead=document.createElement('span');diagRead.textContent='-- fps';
   diagBox.append(groundBtn,diagRead);document.body.append(diagBox);
   const diagGrounds=()=>{const a=[];world.scene.traverse(o=>{if(o.isMesh&&o.name==='Ground')a.push(o);});return a;};
