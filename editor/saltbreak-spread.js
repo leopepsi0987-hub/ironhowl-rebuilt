@@ -1168,5 +1168,9 @@ export async function composeSaltbreakSpread(renderer, THREE) {
     update: (camera, pos) => base.update(camera, pos),
     cullBr2,
     terrainGroundAt: (x, z) => newLandY(x, z),
+    // world.js brSpawnPoints reads world.bigHouseLoot to put crates inside the
+    // house; it must sit at the top level, not only inside stats
+    bigHouseLoot,
+    bigHouse,
   };
 }
