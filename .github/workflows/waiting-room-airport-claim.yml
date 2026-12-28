@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
-      - name: Claim OPEN: airport departure hall waiting room (Build 187)
+      - name: "Claim OPEN: airport departure hall waiting room (Build 187)"
         run: |
           set -e
           python3 - <<'PYEOF'
