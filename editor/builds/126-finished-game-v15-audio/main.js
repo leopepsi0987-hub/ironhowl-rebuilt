@@ -732,7 +732,7 @@ function addCageEffects(mesh,w,d,tint,exitDir){
   }
   mesh.add(pylons);
   if(!cageCrestTexture){
-    cageCrestTexture=new THREE.TextureLoader().load('builds/125-finished-game-v15-audio/icons/containment-crest.webp');
+    cageCrestTexture=new THREE.TextureLoader().load('builds/126-finished-game-v15-audio/icons/containment-crest.webp');
     cageCrestTexture.colorSpace=THREE.SRGBColorSpace;
   }
   const crest=new THREE.Sprite(new THREE.SpriteMaterial({map:cageCrestTexture,color:new THREE.Color(tint).lerp(new THREE.Color(0xffffff),.48),transparent:true,depthWrite:false}));
@@ -1831,7 +1831,7 @@ function squadViewTarget(x,y,terrainKind){
   const kind=type==='house'||/house|building|tunnelportal/i.test(n)?'house':type||(/wall|stone|rock/i.test(n)?'cover':'place');
   return {position:pos.clone(),kind};
 }
-const squadTools=setupSquadTools({worldMap:'builds/125-finished-game-v15-audio/local-art/new-island-tactical.webp',pickWorld:squadViewTarget,groundPoint:mapGroundPoint,camera});
+const squadTools=setupSquadTools({worldMap:'builds/126-finished-game-v15-audio/local-art/new-island-tactical.webp',pickWorld:squadViewTarget,groundPoint:mapGroundPoint,camera});
 function manageBRCars(p) {
   if(G.state!=='live'||!p.ammoPool){brCarBtn.hidden=true;input.vehiclePressed=false;return;}
   let nearby=null,best=4;
@@ -1900,7 +1900,7 @@ function lootAmount(p,e) {
   return G.items[e.kind==='wall'?'walls':'kits']||0;
 }
 function lootLabel(e) {return e.kind==='armor'?'LIGHT ARMOR':e.kind==='gun'?WEAPONS[e.id].name:e.kind==='ammo'?AMMO[e.id].label:e.kind==='nade'?NADE_INFO[e.id].name:e.kind==='wall'?'GLOO WALL':'MEDKIT';}
-function lootIcon(e) {return e.kind==='armor'?'builds/125-finished-game-v15-audio/icons/armor.webp':e.kind==='gun'?gunArt(e.id):e.kind==='ammo'?ammoArt(e.id):e.kind==='nade'?nadeArt(e.id):hudArt(e.kind==='wall'?'wall':'medkit');}
+function lootIcon(e) {return e.kind==='armor'?'builds/126-finished-game-v15-audio/icons/armor.webp':e.kind==='gun'?gunArt(e.id):e.kind==='ammo'?ammoArt(e.id):e.kind==='nade'?nadeArt(e.id):hudArt(e.kind==='wall'?'wall':'medkit');}
 function takeNearby(p,c,e,slot=null) {
   if (p.pos.distanceTo(c.pos)>3.2 || !p.alive || G.state!=='live' || !c.entries.includes(e) || e.count<=0) return false;
   if (e.kind==='gun') {

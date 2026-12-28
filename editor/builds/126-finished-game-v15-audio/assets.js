@@ -39,7 +39,7 @@ const DEFS = {
   ammo_sniper:  { url: 'models/ammo-sniper.glb', kind: 'gltf' },
   music:     { url: 'audio/lobby.mp3', kind: 'music' },
 };
-const motionPaths=Object.freeze({"lobby":"builds/125-finished-game-v15-audio/runtime/lobby.js","bay":"builds/125-finished-game-v15-audio/runtime/bay.js","match":"builds/125-finished-game-v15-audio/runtime/match.js","classic":"builds/125-finished-game-v15-audio/runtime/classic.js","muse":"builds/125-finished-game-v15-audio/runtime/muse.js"});
+const motionPaths=Object.freeze({"lobby":"builds/126-finished-game-v15-audio/runtime/lobby.js","bay":"builds/126-finished-game-v15-audio/runtime/bay.js","match":"builds/126-finished-game-v15-audio/runtime/match.js","classic":"builds/126-finished-game-v15-audio/runtime/classic.js","muse":"builds/126-finished-game-v15-audio/runtime/muse.js"});
 const motionGroups=Object.freeze({"lobby":["anims"],"bay":["anims_bay","animsx"],"match":["anims_combat","idlef","operative_jumps","mixamo_1","mixamo_2","mixamo_3","mixamo_4","mixamo_5","mixamo_6","mixamo_7","mixamo_8"],"classic":["dances","bay_dance_bboy","bay_dance_breakdance_1","bay_dance_breakdance_3","bay_dance_gangnam_style","bay_dance_hip_hop_dancing","bay_dance_robot_hip_hop","bay_dance_thriller"],"muse":["bay_dance_muse_chicken","bay_dance_muse_house","bay_dance_muse_macarena","bay_dance_muse_northern_soul","bay_dance_muse_robot_hip_hop","bay_dance_muse_samba","bay_dance_muse_step_hip_hop","bay_dance_muse_swing","bay_dance_muse_twist","bay_dance_muse_ymca"]});
 const motionRuntime=new Map(), motionInflight=new Map();
 export const gameMotion=n=>motionRuntime.get(n);

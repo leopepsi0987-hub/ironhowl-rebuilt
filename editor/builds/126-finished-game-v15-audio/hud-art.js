@@ -1,4 +1,4 @@
-const BASE='builds/125-finished-game-v15-audio/icons/';
+const BASE='builds/126-finished-game-v15-audio/icons/';
 export const hudArt=name=>`${BASE}hud/${name}.webp`;
 export const nadeIconName=kind=>kind==='flash'?'nade-flash':kind==='smoke'?'nade-smoke':'nade';
 export const nadeArt=kind=>hudArt(nadeIconName(kind));

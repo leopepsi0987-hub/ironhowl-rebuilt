@@ -15,5 +15,5 @@ export function normalizeRoster(players) {
   const seen = new Set();
   return players.filter(p=>p?.id && !seen.has(p.id) && seen.add(p.id)).map(p=>({id:p.id,name:String(p.name||'Friend').slice(0,32),op:typeof p.op==='string'?p.op.slice(0,32):undefined,avatarId:typeof p.avatarId==='string'?p.avatarId.slice(0,48):undefined}));
 }
-export const generatedIcon = name => `<img class="generated-icon" src="builds/125-finished-game-v15-audio/icons/${name}.webp" alt="">`;
+export const generatedIcon = name => `<img class="generated-icon" src="builds/126-finished-game-v15-audio/icons/${name}.webp" alt="">`;
 export function peopleIcon(size){return generatedIcon(({1:'solo',2:'duo',4:'squad'})[size]);}

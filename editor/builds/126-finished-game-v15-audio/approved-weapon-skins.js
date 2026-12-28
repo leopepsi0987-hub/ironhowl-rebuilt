@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { finishCinderSkin, makeCinderCurl } from './cinder-approved.js';
-const dir='builds/125-finished-game-v15-audio/skins/';
+const dir='builds/126-finished-game-v15-audio/skins/';
 const row=(id,wep,name,sub,wrap,focal,at,dims)=>Object.freeze({id,wep,name,sub,wrap,focal,at,dims,img:dir+id+'.webp',review:true});
 export const APPROVED_SKINS=Object.freeze([
   row('arctic-howl','ak47','ARCTIC HOWL','VYPR-7', 'ak','wolf',[-.99,.057],[.25,.18]),

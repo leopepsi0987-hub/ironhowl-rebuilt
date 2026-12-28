@@ -33,7 +33,7 @@ export function showBuyView({lone=false,roster=[],goodsState={},buy,clock}){
     const b=make('button',`buy-good ${id==='armor'?'armor':''}`);b.type='button';b.dataset.good=id;
     b.append(make('div','buy-kind',item.category.toUpperCase()));
     if(id==='armor'){
-      const img=make('img','buy-vest');img.alt='';img.src='builds/125-finished-game-v15-audio/icons/armor.webp';b.append(img);
+      const img=make('img','buy-vest');img.alt='';img.src='builds/126-finished-game-v15-audio/icons/armor.webp';b.append(img);
     } else {
       const img=make('img');img.alt='';img.src=gun?gunArt(id):hudArt(item.icon);b.append(img);
     }
