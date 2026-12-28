@@ -30,7 +30,8 @@ import { loadBuildModel } from './assets.js';
 
 export const SPREAD = {
   k: 2.5,            // how much further apart the districts sit
-  groundQuads: 24,   // quads per tile edge (was 12) — detail after the stretch
+  groundQuads: 36,   // quads per tile edge: 6.7 m cells, so a 32 m trench
+                     // gets five samples across instead of three
   ring: 26,          // metres of blend between a plate and the new land
   platePad: 16,      // plate margin around the buildings it carries
 };
@@ -153,6 +154,10 @@ function distToSegment(px, pz, ax, az, bx, bz) {
   return { d: Math.hypot(wx - vx * t, wz - vz * t), t };
 }
 
+// the longest dry run along the path, in along-units (0..1), filled in once the
+// terrain sampler exists: the trench must never run out over water
+TRENCH.span = null;
+
 function trenchField(x, z) {
   let best = { d: 1e9, t: 0, i: 0 };
   const pts = TRENCH.points;
@@ -162,7 +167,11 @@ function trenchField(x, z) {
   }
   const along = (best.i + best.t) / (pts.length - 1);
   const wall = smooth((best.d - TRENCH.halfWidth) / TRENCH.wallRun);
-  const ramp = Math.min(smooth(along / 0.10), smooth((1 - along) / 0.10));
+  let ramp = Math.min(smooth(along / 0.06), smooth((1 - along) / 0.06));
+  if (TRENCH.span) {
+    const { a, b } = TRENCH.span;
+    ramp *= smooth((along - a) / 0.04) * smooth((b - along) / 0.04);
+  }
   // the point on the centre line this sample projects to, so the floor can be
   // cut relative to the local rim instead of a constant depth
   const seg = pts[best.i];
@@ -194,6 +203,31 @@ export async function composeSaltbreakSpread(renderer, THREE) {
     return { ...t, key: Math.floor((t.x0 + 384) / 96) + ',' + Math.floor((t.z0 + 384) / 96) };
   });
   const src = makeSamplers(tiles);
+
+  // ---- the trench only exists where there is land: find the longest dry run
+  try {
+    const N2 = 400;
+    const dry = [];
+    for (let i = 0; i <= N2; i++) {
+      const u = i / N2;
+      const f = u * (TRENCH.points.length - 1);
+      const i0 = Math.min(TRENCH.points.length - 2, Math.floor(f));
+      const t2 = f - i0;
+      const x = lerp(TRENCH.points[i0][0], TRENCH.points[i0 + 1][0], t2);
+      const z = lerp(TRENCH.points[i0][1], TRENCH.points[i0 + 1][1], t2);
+      dry.push((src.height(x, z) ?? -1) > 1.0);
+    }
+    let bestA = 0, bestB = 0, runA = -1;
+    for (let i = 0; i <= N2; i++) {
+      if (dry[i] && runA < 0) runA = i;
+      if ((!dry[i] || i === N2) && runA >= 0) {
+        const runB = dry[i] ? i : i - 1;
+        if (runB - runA > bestB - bestA) { bestA = runA; bestB = runB; }
+        runA = -1;
+      }
+    }
+    TRENCH.span = { a: bestA / N2, b: bestB / N2 };
+  } catch (e) { TRENCH.span = null; }
 
   // ---- 2. districts
   const SKIP = new Set(['Ground', 'Green camera-facing grass pictures', 'Perimeter sea']);
@@ -773,10 +807,13 @@ export async function composeSaltbreakSpread(renderer, THREE) {
       c.needsUpdate = true;
       return c;
     };
-    const wallMat = mkMat(wallMats[0], 0xd6d2ca);
-    const trimMat = mkMat(wallMats[Math.min(wallMats.length - 1, 2)] || wallMats[0], 0xc9c4bb);
-    const floorMat = mkMat(floorMats[0] || wallMats[0], 0xbdb8b0);
-    const glassMat = mkMat(glassMats[0], 0x8fb2c4, { transparent: true, opacity: 0.5 });
+    // the sun never reaches the inside of a room, and box faces point outward, so
+    // interiors came out black: double-sided with a little emissive floor
+    const indoor = { side: THREE.DoubleSide, emissive: new THREE.Color(0x2a2a2a) };
+    const wallMat = mkMat(wallMats[0], 0xd6d2ca, indoor);
+    const trimMat = mkMat(wallMats[Math.min(wallMats.length - 1, 2)] || wallMats[0], 0xc9c4bb, indoor);
+    const floorMat = mkMat(floorMats[0] || wallMats[0], 0xbdb8b0, indoor);
+    const glassMat = mkMat(glassMats[0], 0x8fb2c4, { transparent: true, opacity: 0.5, side: THREE.DoubleSide });
     if (!wallMats.some((m) => m && m.map)) console.warn('[spread] big house: no wall texture on the map materials, falling back to the map material itself');
     const W = 26, D = 18, S = 3.8, TH = 0.45;      // house
     const CELL = 3, N = 13, MW = 2.45, MT = 0.35;  // maze cell, half-count, wall height/thickness
@@ -816,7 +853,9 @@ export async function composeSaltbreakSpread(renderer, THREE) {
         for (let f = 0; f < 6; f++) {
           for (let i = 0; i < 4; i++) {
             const q = f * 4 + i;
-            uv.setXY(q, uv.getX(q) * dims[f][0] * UV_PER_M, uv.getY(q) * dims[f][1] * UV_PER_M);
+            // one texture tile per 6 m: at the map's 1-per-metre density an
+            // atlas tiles three times across a single wall and reads as stripes
+            uv.setXY(q, uv.getX(q) * dims[f][0] / 6, uv.getY(q) * dims[f][1] / 6);
           }
         }
         const p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv, ix = g.index;
@@ -1180,6 +1219,26 @@ export async function composeSaltbreakSpread(renderer, THREE) {
     }
   };
 
+  // The trench has been reported missing twice. These are the numbers that say
+  // whether it is cut, computed from the same function the mesh is built from.
+  let trenchProfile = null;
+  try {
+    const P = TRENCH.points;
+    trenchProfile = [];
+    for (let i = 0; i < P.length; i++) {
+      const X = P[i][0] * k, Z = P[i][1] * k;
+      const t = trenchField(P[i][0], P[i][1]);
+      trenchProfile.push({
+        x: Math.round(X), z: Math.round(Z),
+        d: +t.d.toFixed(1), wall: +t.wall.toFixed(2), ramp: +t.ramp.toFixed(2),
+        centreY: +newLandY(X, Z).toFixed(1),
+        sideY: +newLandY(X + 60, Z).toFixed(1),
+        side2Y: +newLandY(X, Z + 60).toFixed(1),
+        dry: (src.height(P[i][0], P[i][1]) ?? -1) > 0.5,
+      });
+    }
+  } catch (e) { trenchProfile = null; }
+
   const stats = {
     ...(base.stats || {}),
     spreadK: k,
@@ -1195,6 +1254,8 @@ export async function composeSaltbreakSpread(renderer, THREE) {
     bigHouse,
     bigHouseLoot,
     bigHouseMats,
+    trenchProfile,
+    trenchSpan: TRENCH.span,
     roadSegments: roadGroup.children.length,
     roadVerts,
   };
