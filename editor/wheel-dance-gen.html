@@ -53,7 +53,7 @@ const DANCES = [
   ['muse_step_hip_hop', 'muse'], ['muse_chicken', 'muse'], ['muse_twist', 'muse'],
   ['muse_ymca', 'muse'], ['muse_macarena', 'muse'],
 ];
-const CAND_FRACS = [0.10, 0.25, 0.40, 0.55, 0.70];
+const CAND_FRACS = (Q.get('fracs') || '0.10,0.25,0.40,0.55,0.70').split(',').map(Number).filter(n => Number.isFinite(n));
 
 const ktx2Renderer = new THREE.WebGLRenderer({ alpha: true });
 const ktx2 = new KTX2Loader().setTranscoderPath('vendor/basis/').detectSupport(ktx2Renderer);
