@@ -183,7 +183,8 @@ export async function composeSaltbreakSpread(renderer, THREE) {
   });
   const tiles = groundVisual.map((m) => {
     const t = readTile(m);
-    return { ...t, key: Math.round(t.x0 / 96) + ',' + Math.round(t.z0 / 96) };
+    // the sampler indexes tiles the same way it looks them up: (x+384)/96
+    return { ...t, key: Math.floor((t.x0 + 384) / 96) + ',' + Math.floor((t.z0 + 384) / 96) };
   });
   const src = makeSamplers(tiles);
 

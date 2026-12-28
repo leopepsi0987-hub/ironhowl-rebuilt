@@ -46,7 +46,7 @@ export const ARENA = { x0: -180, x1: 100, z0: -50, z1: 130 };
 export const VARENA = { x0: -400, x1: 400, z0: -400, z1: 400 };
 
 export const MAPS = {
-  saltbreakReview: {mapKey:'saltbreakReview',colKey:null,arena:{x0:-365,x1:365,z0:-365,z1:343},land:[.65,65],sky:0xbacfd7,fog:[105,387],camFar:570},
+  saltbreakReview: {mapKey:'saltbreakReview',colKey:null,arena:{x0:-912,x1:912,z0:-912,z1:857},land:[.65,65],sky:0xbacfd7,fog:[105,387],camFar:570},
   waiting: { mapKey:'waiting', colKey:null, arena:{x0:-20,x1:26,z0:-20,z1:20}, sky:0x6f95b0, fog:[150,340],camFar:360 },
   ...Object.fromEntries(Object.entries(SQUAD_ARENAS).map(([id,a])=>[id,{mapKey:id,arenaSet:true,arena:{x0:-a.w/2,x1:a.w/2,z0:-a.h/2,z1:a.h/2},sky:a.sky,fog:[120,310],camFar:200}])),
   // New Island: 2 km archipelago with its approved terrain and composed structures

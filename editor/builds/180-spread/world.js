@@ -223,10 +223,10 @@ export function buildWorld(mapId = 'garage', preparedBR = null) {
     world.spawns=crossroads.protectedStart?.spawns??{blue:squad(-spawnX),red:squad(spawnX)};
     world.zone.cx=world.zone.cz=0;world.zone.r0=Math.hypot(SQUAD_ARENAS[mapId].w,SQUAD_ARENAS[mapId].h)/2*0.92;
   } else if (mapId==='saltbreakReview') {
-    // Saltbreak spread (build 180): the island is stretched 2.5x horizontally, so the
-    // mill spawns move out with their district. Heights are unchanged by the stretch.
+    // Saltbreak spread: the island is stretched 2.5x horizontally, so the mill
+    // spawns move out with their district. Heights are unchanged by the stretch.
     const SK=2.5;
-    const ground=(x,z)=>{const y=groundAt(x*SK,z*SK,42,65);if(y===null)throw Error('Saltbreak review spawn unsupported');return new THREE.Vector3(x,y,z);};
+    const ground=(x,z)=>{const y=groundAt(x*SK,z*SK,42,65);if(y===null)throw Error('Saltbreak review spawn unsupported');return new THREE.Vector3(x*SK,y,z*SK);};
     world.spawns={blue:[ground(-90,223),ground(-88,223),ground(-93,224),ground(-96,225)],red:[ground(-88,198),ground(-95,198),ground(-101,199),ground(-83,202)]};
     world.openingHeading={blue:Math.PI,red:0};
   } else if (mapId !== 'waiting') findSpawns(cfg);
