@@ -254,7 +254,12 @@ async function cachedKeys(keys) {
   const out = new Set();
   try {
     const c = await caches.open(CACHE_NAME);
-    for (const k of keys) if (motionRuntime.has(DEFS[k].stage)||await c.match(cacheURL(DEFS[k].url))) out.add(k);
+    // Parallel, not one key at a time: a serial walk of a few hundred keys on a cold
+    // cache can blow the caller's wait and kill the whole launch.
+    await Promise.all(keys.map(async (k) => {
+      if (motionRuntime.has(DEFS[k].stage)) { out.add(k); return; }
+      if (await c.match(cacheURL(DEFS[k].url))) out.add(k);
+    }));
   } catch (e) {}
   return out;
 }
@@ -534,7 +539,7 @@ export async function confirmBRPlan(keys,extras,title,signal) {
   signal?.throwIfAborted();
   await entryWait(manifest(),signal,10000,'Reading asset list');
   const pending=[...new Set(keys)].filter(k=>!loaded.has(k));
-  const cached=await entryWait(cachedKeys(pending),signal,8000,'Checking saved assets');
+  const cached=await entryWait(cachedKeys(pending),signal,20000,'Checking saved assets');
   const planned=new Set();
   const absolute=url=>new URL(url,location.href).href;
   const addSidecar=(url)=>{if(!brSidecarTextures.has(absolute(url)))planned.add(url);};
@@ -573,7 +578,7 @@ export async function ensureKeys(keys, opts = {}) {
   const missing = keys.filter(k => !loaded.has(k));
   if (!missing.length) return true;
   await entryWait(manifest(), signal, signal ? 10000 : 0, 'Reading asset list');
-  const cached = await entryWait(cachedKeys(missing), signal, signal ? 8000 : 0, 'Checking saved assets');
+  const cached = await entryWait(cachedKeys(missing), signal, signal ? 20000 : 0, 'Checking saved assets');
   const seen=new Set();
   const needNet=missing.filter(k=>!cached.has(k)&&!seen.has(DEFS[k].url)&&seen.add(DEFS[k].url));
   const bytes = needNet.reduce((s, k) => s + (MANIFEST.files[DEFS[k].url] || 0), 0);

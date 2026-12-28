@@ -3296,6 +3296,27 @@ window.__damage = (i, amt) => { const f = G.fighters[i]; if (f) damageFighter(f,
 
 // This panel and mode are deliberately excluded from public playlists and normal boot.
 let saltPanel=null,saltMessage=null,saltCtrls=null,saltLobbyBtns=null,saltToggle=null,saltReadout=null,saltTime=0,saltFrames=0;
+
+// ?saltDiag=1 on a match: on-screen "Ground: normal / simple" toggle plus an fps/ms readout,
+// so the ground shader's cost can be measured on a phone. Only meshes named Ground are touched,
+// and tapping again puts the original material back. Nothing else in the scene changes.
+if (URLQ.has('saltDiag')) {
+  const diagBox=document.createElement('div');
+  diagBox.style.cssText='position:fixed;left:8px;top:64px;z-index:9999;display:flex;gap:8px;align-items:center;font:600 12px system-ui;color:#fff;background:rgba(0,0,0,.62);padding:6px 9px;border-radius:9px;pointer-events:auto';
+  const groundBtn=document.createElement('button');
+  groundBtn.type='button';groundBtn.textContent='Ground: normal';
+  groundBtn.style.cssText='font:600 12px system-ui;padding:4px 8px;border-radius:6px;border:1px solid #fff6;background:#ffffff1a;color:#fff';
+  const diagRead=document.createElement('span');diagRead.textContent='-- fps';
+  diagBox.append(groundBtn,diagRead);document.body.append(diagBox);
+  const diagGrounds=()=>{const a=[];world.scene.traverse(o=>{if(o.isMesh&&o.name==='Ground')a.push(o);});return a;};
+  const diagPlain=new THREE.MeshBasicMaterial({color:0x6d7c66});
+  const diagSaved=new Map();let diagSimple=false;
+  const diagApply=()=>{for(const m of diagGrounds()){if(diagSimple){if(!diagSaved.has(m)){diagSaved.set(m,m.material);m.material=diagPlain;}}else if(diagSaved.has(m)){m.material=diagSaved.get(m);diagSaved.delete(m);}}};
+  groundBtn.onclick=()=>{diagSimple=!diagSimple;diagApply();groundBtn.textContent='Ground: '+(diagSimple?'simple':'normal');};
+  let diagFrames=0,diagT0=performance.now();
+  const diagTick=()=>{diagFrames++;if(diagSimple)diagApply();const now=performance.now();const dt=now-diagT0;if(dt>=500){diagRead.textContent=(diagFrames*1000/dt).toFixed(0)+' fps · '+(dt/diagFrames).toFixed(1)+' ms';diagFrames=0;diagT0=now;}requestAnimationFrame(diagTick);};
+  requestAnimationFrame(diagTick);
+}
 function saltAt(spot){
  const p=G.player,s=saltSpots[spot];if(!p||!s||world.mapId!=='saltbreakReview')return false;
  const y=groundAt(s[0],s[1],43,70);if(y===null)return false;
