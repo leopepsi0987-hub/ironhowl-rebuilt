@@ -1,0 +1,50 @@
+name: lobby-wheel2-land
+on:
+  push:
+    paths:
+      - .github/workflows/lobby-wheel2-land.yml
+permissions:
+  contents: write
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Unpack and verify payload
+        env:
+          PAYLOAD: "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"
+          PAYLOAD_SHA: "f31f1a5f3abe5732ad0521116880abacd79747b4beb0528e5228888999c469df"
+        run: |
+          set -e
+          printf '%s' "$PAYLOAD" | base64 -d > /tmp/wheel2.tgz
+          echo "$PAYLOAD_SHA  /tmp/wheel2.tgz" | sha256sum -c -
+          mkdir -p .wheel2
+          tar xzf /tmp/wheel2.tgz -C .wheel2
+      - name: Land wheel fix, verify, close claim + thoughts, remove temp generator
+        run: |
+          set -e
+          git config user.name "pally-bot"
+          git config user.email "pally-bot@users.noreply.github.com"
+          python3 .wheel2/apply2.py
+          D=editor/builds/125-finished-game-v15-audio
+          node --input-type=module --check < $D/main.js
+          node --input-type=module --check < $D/lobby-wheel.js
+          grep -c "LOBBY_PET_CLIP_ICONS" $D/main.js
+          grep -c "getPetIcon" $D/main.js
+          grep -c "LOBBY_PET_MOVES" $D/main.js || true
+          test ! -f editor/wheel-icon-gen.html
+          test ! -f $D/icons/wheel/paw.svg
+          test -f $D/icons/wheel/pet-leminha-idle.webp
+          test -f $D/icons/wheel/muse-chicken.webp
+          echo "webp count: $(ls $D/icons/wheel/*.webp | wc -l)"
+          rm -rf .wheel2
+          git add -A
+          git commit -m "Build 125 lobby wheel: each pet wheel shows only its own GLB clips; real rendered icons replace SVG stick figures"
+          git push origin HEAD:main
+          git rm -q .github/workflows/lobby-wheel2-land.yml
+          git add -A
+          git commit -m "Remove lobby wheel landing workflow (temp clean)"
+          git push origin HEAD:main
