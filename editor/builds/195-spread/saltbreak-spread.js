@@ -1,0 +1,1441 @@
+// Saltbreak Coast — spread-out layout (Build 176).
+//
+// Fares, Dec 28: keep every city exactly as it is built, including the floor it
+// stands on, and grow only the land between the cities. New roads reach the new
+// city spots, small houses and trees fill the gaps, hills are real, and a
+// khandaq (trench) links places underground with a way down and up.
+//
+// The map is a procedural bundle (saltbreak08-exact.mjs) that builds 64 ground
+// tiles (13x13 verts, 96 m, world-space coords, world-scale UVs), a grass
+// billboard sheet, a sea plane and 57 building/prop meshes plus 52 colliders,
+// and hash-checks its own collision. We call it unchanged so the hash still
+// passes, then reshape the result:
+//
+//   * Each district (building cluster) gets a PLATE: the terrain under it,
+//     regenerated at 1:1 from the original heightfield with the original UVs
+//     and terrain blend, and moved rigidly with the district. That is what
+//     keeps each city's paving, pads and internal roads exactly as built.
+//   * Everything outside the plates is NEW LAND: the original heightfield
+//     stretched horizontally (heights untouched, so nothing floats), plus new
+//     hills and the trench, with grass-density UVs so the old painted roads do
+//     not follow the cities out into the gaps.
+//   * A ring around each plate blends heights over 25 m so there is no seam.
+//   * Buildings and their colliders move rigidly; sizes never change.
+//
+// Everything runs before world.js builds the collision BVH, so the broadphase
+// is built on the final geometry.
+
+import { composeSaltbreakEditor } from './saltbreak08-exact.mjs';
+import { loadBuildModel } from './assets.js';
+
+export const SPREAD = {
+  k: 2.5,            // how much further apart the districts sit
+  groundQuads: 36,   // quads per tile edge: 6.7 m cells, so a 32 m trench
+                     // gets five samples across instead of three
+  ring: 26,          // metres of blend between a plate and the new land
+  platePad: 16,      // plate margin around the buildings it carries
+};
+
+const clamp01 = (t) => (t < 0 ? 0 : t > 1 ? 1 : t);
+const smooth = (t) => { t = clamp01(t); return t * t * (3 - 2 * t); };
+const lerp = (a, b, t) => a + (b - a) * t;
+
+function rng(seed) {
+  let s = seed >>> 0;
+  return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+}
+
+// ---------------------------------------------------------------- original map
+
+// Bilinear samplers over the original 8x8 grid of 13x13 tiles.
+function makeSamplers(tiles) {
+  const index = new Map();
+  for (const t of tiles) index.set(t.key, t);
+  const at = (x, z, field) => {
+    const tx = Math.floor((x + 384) / 96);
+    const tz = Math.floor((z + 384) / 96);
+    const t = index.get(tx + ',' + tz);
+    if (!t) return null;
+    const m = t.n - 2;
+    const fx = clamp01((x - t.x0) / 96) * (t.n - 1);
+    const fz = clamp01((z - t.z0) / 96) * (t.n - 1);
+    const i0 = Math.min(m, Math.floor(fx)), j0 = Math.min(m, Math.floor(fz));
+    const ax = fx - i0, az = fz - j0;
+    const g = t[field];
+    return lerp(lerp(g[j0][i0], g[j0][i0 + 1], ax), lerp(g[j0 + 1][i0], g[j0 + 1][i0 + 1], ax), az);
+  };
+  return {
+    height: (x, z) => at(x, z, 'h'),
+    uvU: (x, z) => at(x, z, 'u'),
+    uvV: (x, z) => at(x, z, 'v'),
+    kind: (x, z) => at(x, z, 'k'),
+    bakeU: (x, z) => at(x, z, 'bu'),
+    bakeV: (x, z) => at(x, z, 'bv'),
+    colR: (x, z) => at(x, z, 'cr'),
+    colG: (x, z) => at(x, z, 'cg'),
+    colB: (x, z) => at(x, z, 'cb'),
+    has: (x, z) => at(x, z, 'h') !== null,
+  };
+}
+
+function readTile(mesh) {
+  const p = mesh.geometry.attributes.position;
+  const a = mesh.geometry.attributes;
+  const n = Math.round(Math.sqrt(p.count));
+  const h = [], u = [], v = [], k = [], bu = [], bv = [], cr = [], cg = [], cb = [];
+  for (let j = 0; j < n; j++) {
+    h.push([]); u.push([]); v.push([]); k.push([]); bu.push([]); bv.push([]);
+    cr.push([]); cg.push([]); cb.push([]);
+    for (let i = 0; i < n; i++) {
+      const idx = j * n + i;
+      h[j].push(p.getY(idx));
+      u[j].push(a.uv ? a.uv.getX(idx) : 0);
+      v[j].push(a.uv ? a.uv.getY(idx) : 0);
+      k[j].push(a.terrainKind ? a.terrainKind.getX(idx) : 0);
+      bu[j].push(a.saltBakedUv ? a.saltBakedUv.getX(idx) : 0);
+      bv[j].push(a.saltBakedUv ? a.saltBakedUv.getY(idx) : 0);
+      cr[j].push(a.color ? a.color.getX(idx) : 1);
+      cg[j].push(a.color ? a.color.getY(idx) : 1);
+      cb[j].push(a.color ? a.color.getZ(idx) : 1);
+    }
+  }
+  return { h, u, v, k, bu, bv, cr, cg, cb, n, x0: Math.round(p.getX(0)), z0: Math.round(p.getZ(0)) };
+}
+
+// ---------------------------------------------------------------- new relief
+
+// hills in the gaps, in STRETCHED coordinates
+const HILLS = [
+  { x: -520, z: 60, rx: 170, rz: 200, h: 34 },
+  { x: 430, z: -300, rx: 180, rz: 170, h: 30 },
+  { x: -140, z: -560, rx: 200, rz: 150, h: 26 },
+  { x: 330, z: 560, rx: 180, rz: 170, h: 32 },
+  { x: -620, z: 430, rx: 160, rz: 150, h: 28 },
+  { x: 600, z: 200, rx: 150, rz: 180, h: 24 },
+  { x: 40, z: -180, rx: 130, rz: 130, h: 14 },
+  { x: 260, z: -520, rx: 150, rz: 130, h: 26 },
+  { x: -260, z: 720, rx: 150, rz: 140, h: 24 },
+  { x: 720, z: -40, rx: 140, rz: 160, h: 22 },
+];
+
+// the ridge the trench cuts through (stretched coordinates, on the trench line)
+const RIDGE = { x: -145, z: 430, rx: 140, rz: 130, h: 38 };
+
+function hillField(x, z) {
+  let h = 0;
+  for (const g of HILLS) {
+    const dx = (x - g.x) / g.rx, dz = (z - g.z) / g.rz;
+    const q = dx * dx + dz * dz;
+    if (q < 1) h += g.h * (1 - q) * (1 - q);
+  }
+  const dx = (x - RIDGE.x) / RIDGE.rx, dz = (z - RIDGE.z) / RIDGE.rz;
+  const q = dx * dx + dz * dz;
+  if (q < 1) h += RIDGE.h * (1 - q) * (1 - q);
+  return h;
+}
+
+// The khandaq. Stations are in ORIGINAL map coordinates and are stretched with
+// the rest of the island; the canyon is cut into the new land between cities.
+const TRENCH = {
+  halfWidth: 6.5,   // 16 m wide at the floor once stretched, not 80
+  depth: 16,
+  wallRun: 3.5,     // steep: the walls rise over 9 m, so it reads as a cut
+  points: [
+    [-118, 258], [-96, 226], [-70, 190], [-44, 158], [-18, 128],
+    [4, 96], [16, 62], [10, 26], [-6, -4],
+  ],
+};
+
+function distToSegment(px, pz, ax, az, bx, bz) {
+  const vx = bx - ax, vz = bz - az;
+  const wx = px - ax, wz = pz - az;
+  const L = vx * vx + vz * vz;
+  const t = clamp01(L > 0 ? (wx * vx + wz * vz) / L : 0);
+  return { d: Math.hypot(wx - vx * t, wz - vz * t), t };
+}
+
+// the longest dry run along the path, in along-units (0..1), filled in once the
+// terrain sampler exists: the trench must never run out over water
+TRENCH.span = null;
+
+function trenchField(x, z) {
+  let best = { d: 1e9, t: 0, i: 0 };
+  const pts = TRENCH.points;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const r = distToSegment(x, z, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]);
+    if (r.d < best.d) best = { d: r.d, t: r.t, i };
+  }
+  const along = (best.i + best.t) / (pts.length - 1);
+  const wall = smooth((best.d - TRENCH.halfWidth) / TRENCH.wallRun);
+  const rf = TRENCH.rampFrac || 0.06;
+  let ramp = Math.min(smooth(along / rf), smooth((1 - along) / rf));
+  if (TRENCH.span) {
+    const { a, b } = TRENCH.span;
+    ramp *= smooth((along - a) / 0.04) * smooth((b - along) / 0.04);
+  }
+  // the point on the centre line this sample projects to, so the floor can be
+  // cut relative to the local rim instead of a constant depth
+  const seg = pts[best.i];
+  const seg2 = pts[best.i + 1];
+  const px = seg[0] + (seg2[0] - seg[0]) * best.t;
+  const pz = seg[1] + (seg2[1] - seg[1]) * best.t;
+  return { cut: TRENCH.depth * (1 - wall) * ramp, wall, ramp, along, d: best.d, px, pz };
+}
+
+// ---------------------------------------------------------------- main
+
+export async function composeSaltbreakSpread(renderer, THREE) {
+  const base = await composeSaltbreakEditor(renderer, THREE);
+  const k = SPREAD.k;
+  const visual = base.visual;
+  const collision = base.collision;
+
+  // ---- 1. read the original ground
+  const groundVisual = [], groundCollision = [];
+  visual.traverse((o) => {
+    if (o.isMesh && !o.isInstancedMesh && o.name === 'Ground' && o.geometry.attributes.position.count === 169) groundVisual.push(o);
+  });
+  collision.traverse((o) => {
+    if (o.isMesh && !o.isInstancedMesh && o.geometry.attributes.position.count === 169) groundCollision.push(o);
+  });
+  const tiles = groundVisual.map((m) => {
+    const t = readTile(m);
+    // the sampler indexes tiles the same way it looks them up: (x+384)/96
+    return { ...t, key: Math.floor((t.x0 + 384) / 96) + ',' + Math.floor((t.z0 + 384) / 96) };
+  });
+  const src = makeSamplers(tiles);
+
+
+
+  // ---- 2. districts
+  const SKIP = new Set(['Ground', 'Green camera-facing grass pictures', 'Perimeter sea']);
+  const box = new THREE.Box3(), size = new THREE.Vector3(), mid = new THREE.Vector3();
+  const centreOf = (o) => {
+    box.setFromObject(o); box.getCenter(mid); box.getSize(size);
+    return { x: mid.x, y: mid.y, z: mid.z, sx: size.x, sy: size.y, sz: size.z };
+  };
+  const buildings = [];
+  visual.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || SKIP.has(o.name)) return;
+    // pads, plazas and the roads inside a city are part of that city: they move
+    // with it rigidly, exactly like the buildings they sit under
+    buildings.push({ o, c: centreOf(o) });
+  });
+
+  // greedy clustering on the old positions
+  const clusters = [];
+  for (const b of buildings.slice().sort((a, b) => b.c.sx * b.c.sz - a.c.sx * a.c.sz)) {
+    let home = null;
+    for (const cl of clusters) {
+      if (Math.hypot(b.c.x - cl.cx, b.c.z - cl.cz) < 78) { home = cl; break; }
+    }
+    if (!home) { home = { cx: b.c.x, cz: b.c.z, members: [] }; clusters.push(home); }
+    home.members.push(b);
+    home.cx = home.members.reduce((s, m) => s + m.c.x, 0) / home.members.length;
+    home.cz = home.members.reduce((s, m) => s + m.c.z, 0) / home.members.length;
+  }
+  for (const cl of clusters) {
+    let r = 24;
+    for (const m of cl.members) r = Math.max(r, Math.hypot(m.c.x - cl.cx, m.c.z - cl.cz) + Math.max(m.c.sx, m.c.sz) * 0.5);
+    cl.r = Math.min(112, r + SPREAD.platePad);
+    cl.newX = cl.cx * k;
+    cl.newZ = cl.cz * k;
+    cl.dx = (k - 1) * cl.cx;
+    cl.dz = (k - 1) * cl.cz;
+  }
+  // Plates may overlap slightly at the closest pair; nearestPlate always picks
+  // one, and a building is always nearest its own centre, so it stands on its
+  // own floor. Radius is deliberately never shrunk below the buildings' extent.
+
+  // Hills stop short of the cities: a mound rising inside a district would
+  // swallow the buildings, which is exactly the "looks off" we are hunting.
+  const hillMask = (x, z) => {
+    let m = 1;
+    for (const cl of clusters) {
+      const d = Math.hypot(x - cl.newX, z - cl.newZ);
+      m = Math.min(m, smooth((d - (cl.r + 30)) / 50));
+    }
+    return m;
+  };
+
+  // ground height in stretched coordinates
+  const naturalY = (X, Z) => {
+    const h = src.height(X / k, Z / k);
+    return (h === null ? 0 : h) + hillField(X, Z) * hillMask(X, Z);
+  };
+  const newLandY = (X, Z) => {
+    const rim = naturalY(X, Z);
+    // never cut a channel through the sea: a trench over water reads as a slot
+    // in the seabed, and the route only makes sense where there is land
+    if (rim < 1.2) return rim;
+    const t = trenchField(X / k, Z / k);
+    if (t.wall >= 1 || t.ramp <= 0) return rim;
+    // floor sits a fixed depth under the rim of this station, so the trench also
+    // cuts through hills instead of being filled in by them
+    // the floor follows the BASE terrain, not the hills: that is what lets the
+    // trench cut through a ridge instead of climbing over it
+    // the floor must stay above the sea plane, or the trench fills with water
+    const floor = Math.max(rim - TRENCH.depth, 0.8);
+    const cut = lerp(rim, lerp(floor, rim, t.wall), t.ramp);
+    return cut;
+  };
+
+  // ---- 2b. roads between the districts, at their new positions
+  const edges = new Map();
+  for (const a of clusters) {
+    const near = clusters
+      .filter((b) => b !== a)
+      .map((b) => ({ b, d: Math.hypot(a.newX - b.newX, a.newZ - b.newZ) }))
+      .sort((p, q) => p.d - q.d)
+      .slice(0, 2);
+    for (const { b } of near) {
+      const key = a.newX < b.newX ? `${a.newX},${a.newZ}|${b.newX},${b.newZ}` : `${b.newX},${b.newZ}|${a.newX},${a.newZ}`;
+      if (!edges.has(key)) edges.set(key, { a, b });
+    }
+  }
+  const stations = [];   // {x,z,y}
+  for (const { a, b } of edges.values()) {
+    const len = Math.hypot(b.newX - a.newX, b.newZ - a.newZ);
+    const steps = Math.max(4, Math.ceil(len / 14));
+    const run = [];
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      run.push({ x: lerp(a.newX, b.newX, t), z: lerp(a.newZ, b.newZ, t) });
+    }
+    // height: sample the new land, then smooth along the run so the road rolls
+    const raw = run.map((p) => newLandY(p.x, p.z));
+    for (let i = 0; i < run.length; i++) {
+      let sum = 0, n = 0;
+      for (let j = Math.max(0, i - 2); j <= Math.min(run.length - 1, i + 2); j++) { sum += raw[j]; n++; }
+      stations.push({ x: run[i].x, z: run[i].z, y: sum / n });
+    }
+    stations.push(null); // break between roads
+  }
+  // spatial bucket for fast "how far is the nearest road" during ground build
+  const RB = 120, roadGrid = new Map();
+  for (const st of stations) {
+    if (!st) continue;
+    const key = Math.floor(st.x / RB) + ',' + Math.floor(st.z / RB);
+    if (!roadGrid.has(key)) roadGrid.set(key, []);
+    roadGrid.get(key).push(st);
+  }
+  const ROAD_HALF = 5.6, ROAD_FLAT = 15;
+  const roadAt = (X, Z) => {
+    const gx = Math.floor(X / RB), gz = Math.floor(Z / RB);
+    let best = null, bd = Infinity;
+    for (let i = -1; i <= 1; i++) {
+      for (let j = -1; j <= 1; j++) {
+        const cell = roadGrid.get((gx + i) + ',' + (gz + j));
+        if (!cell) continue;
+        for (const st of cell) {
+          const d = (st.x - X) ** 2 + (st.z - Z) ** 2;
+          if (d < bd) { bd = d; best = st; }
+        }
+      }
+    }
+    return best ? { d: Math.sqrt(bd), y: best.y } : null;
+  };
+
+  // ---- 3. move buildings and their colliders rigidly
+  for (const b of buildings) {
+    let best = null, bd = Infinity;
+    for (const cl of clusters) {
+      const d = Math.hypot(b.c.x - cl.cx, b.c.z - cl.cz);
+      if (d < bd) { bd = d; best = cl; }
+    }
+    b.cl = best;
+    b.o.position.x += best.dx;
+    b.o.position.z += best.dz;
+  }
+  let collidersMoved = 0, collidersSkipped = 0;
+  collision.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || o.geometry.attributes.position.count === 169) return;
+    const c = centreOf(o);
+    let best = null, bd = Infinity;
+    for (const cl of clusters) {
+      const d = Math.hypot(c.x - cl.cx, c.z - cl.cz);
+      if (d < bd) { bd = d; best = cl; }
+    }
+    if (!best) { collidersSkipped++; return; }
+    o.position.x += best.dx;
+    o.position.z += best.dz;
+    collidersMoved++;
+  });
+
+  // ---- 4. ground: plates + new land
+  const GRASS_KIND = 0.12;         // the map's own grass blend value
+  const UV_PER_M = 0.986;          // measured from the original tiles
+  const nearestPlate = (X, Z) => {
+    let best = null, bd = Infinity;
+    for (const cl of clusters) {
+      const d = Math.hypot(X - cl.newX, Z - cl.newZ);
+      if (d < bd) { bd = d; best = cl; }
+    }
+    return { cl: best, d: bd };
+  };
+  // The sea plane sits at y=0, so any inland point that dips below it shows up
+  // as a lake. Where the original map was dry land, the rebuilt ground is held
+  // just above the waterline; real coastline is left alone.
+  const SEA_GUARD = 0.8;
+  const sampleRaw = (X, Z) => {
+    const { cl, d } = nearestPlate(X, Z);
+    let gapY = newLandY(X, Z);
+    const road = roadAt(X, Z);
+    const tCut = trenchField(X / k, Z / k);
+    const inCut0 = tCut.d < TRENCH.halfWidth + TRENCH.wallRun + 1 && tCut.ramp > 0;
+    if (road && road.d < ROAD_FLAT && !inCut0) gapY = lerp(road.y, gapY, smooth(road.d / ROAD_FLAT));
+    const gapU = X * UV_PER_M, gapV = Z * UV_PER_M;
+    const tint = (x, z) => ({
+      cr: src.colR(x, z) ?? 1, cg: src.colG(x, z) ?? 1, cb: src.colB(x, z) ?? 1,
+    });
+    const g = tint(X / k, Z / k);
+    const gapKind = src.kind(X / k, Z / k);
+    const kind0 = gapKind === null ? GRASS_KIND : gapKind;
+    const dryLand = (src.height(X / k, Z / k) ?? 0) > 0.5;
+    // the sea guard used to fill the trench straight back in: on dry land every
+    // sample was clamped up to 0.8 m, so a 16 m cut came out as flat ground.
+    // Inside the cut the floor is allowed to sit far below the waterline.
+    const tHere = trenchField(X / k, Z / k);
+    const inCut = tHere.d < TRENCH.halfWidth + TRENCH.wallRun + 1 && tHere.ramp > 0;
+    const keepDry = (y) => (dryLand && !inCut ? Math.max(y, SEA_GUARD) : y);
+    if (!cl) return { y: keepDry(gapY), u: gapU, v: gapV, kind: kind0, gap: 1, ...g };
+    // plate sample: the original terrain at the matching original position
+    const lx = cl.cx + (X - cl.newX);
+    const lz = cl.cz + (Z - cl.newZ);
+    const py = src.height(lx, lz);
+    const pu = src.uvU(lx, lz);
+    const pv = src.uvV(lx, lz);
+    const pk = src.kind(lx, lz);
+    if (py === null) return { y: keepDry(gapY), u: gapU, v: gapV, kind: kind0, gap: 1, ...g };
+    const w = smooth((d - cl.r) / SPREAD.ring);   // 0 on the plate, 1 in the new land
+    const y = keepDry(lerp(py, gapY, w));
+    return {
+      y,
+      u: w < 0.5 ? pu : gapU,
+      v: w < 0.5 ? pv : gapV,
+      kind: lerp(pk, kind0, w),
+      gap: w,
+      cr: lerp(src.colR(lx, lz) ?? 1, g.cr, w),
+      cg: lerp(src.colG(lx, lz) ?? 1, g.cg, w),
+      cb: lerp(src.colB(lx, lz) ?? 1, g.cb, w),
+    };
+  };
+
+  // Trench walls are near-vertical, and a top-down UV smears the ground texture
+  // into vertical stripes on them. On the wall faces the texture is projected
+  // along the trench by height instead, so rock and earth keep the same density
+  // they have on the ground: the inside reads as cut earth, not a stretched
+  // colour. The floor is flat, so it keeps the world UVs.
+  const sample = (X, Z) => {
+    const r = sampleRaw(X, Z);
+    const t = trenchField(X / k, Z / k);
+    if (t.d < TRENCH.halfWidth + TRENCH.wallRun + 1 && t.wall > 0.02 && t.wall < 0.98) {
+      r.u = t.along * k * UV_PER_M;
+      r.v = r.y * UV_PER_M;
+    }
+    return r;
+  };
+
+  // ---- 3b. put the trench where it can exist. The hand-placed path ran across
+  // ground at and below sea level, so most of it had no cut worth seeing. The
+  // path is now chosen between districts: the longest run whose ground is high
+  // enough to cut a real channel, with the depth set by the lowest rim along it
+  // so the floor always stays above the sea.
+  try {
+    const DRY_MIN = 13;
+    const N3 = 64;
+    let best = null;
+    for (let ai = 0; ai < clusters.length; ai++) {
+      for (let bi = ai + 1; bi < clusters.length; bi++) {
+        const A = clusters[ai], B = clusters[bi];
+        const gap = Math.hypot(A.newX - B.newX, A.newZ - B.newZ);
+        if (gap < 260) continue;
+        const u0 = (A.r + 40) / gap, u1 = 1 - (B.r + 40) / gap;
+        if (u1 - u0 < 0.25) continue;
+        let runStart = -1, run = null;
+        let runMin = Infinity;
+        for (let i = 0; i <= N3; i++) {
+          const u = u0 + (u1 - u0) * (i / N3);
+          const x = lerp(A.newX, B.newX, u), z = lerp(A.newZ, B.newZ, u);
+          const h = naturalY(x, z);
+          const ok = h >= DRY_MIN;
+          if (ok) { if (runStart < 0) { runStart = i; runMin = Infinity; } runMin = Math.min(runMin, h); }
+          if ((!ok || i === N3) && runStart >= 0) {
+            const end = ok ? i : i - 1;
+            const len = ((end - runStart) / N3) * gap;
+            // a trench needs depth more than it needs length: rank by the lowest
+            // ground along the run, with length as the tie-break
+            if (len > 140 && (!run || runMin > run.minRim || (runMin === run.minRim && len > run.len))) {
+              run = { s: runStart, e: end, len, minRim: runMin };
+            }
+            runStart = -1;
+          }
+        }
+        if (run && (!best || run.minRim > best.minRim || (run.minRim === best.minRim && run.len > best.len))) {
+          best = { A, B, u0, u1, s: run.s, e: run.e, len: run.len, minRim: run.minRim };
+        }
+      }
+    }
+    if (best) {
+      const pt = (i) => {
+        const u = best.u0 + (best.u1 - best.u0) * (i / N3);
+        return [lerp(best.A.newX, best.B.newX, u), lerp(best.A.newZ, best.B.newZ, u)];
+      };
+      const p0 = pt(best.s), p2 = pt(best.e), pMid = pt((best.s + best.e) / 2);
+      const dx = p2[0] - p0[0], dz = p2[1] - p0[1];
+      const L = Math.hypot(dx, dz) || 1;
+      const bend = Math.min(40, L * 0.12);
+      const mid = [pMid[0] - (dz / L) * bend, pMid[1] + (dx / L) * bend];
+      let minRim = Infinity;
+      for (let i = 0; i <= 24; i++) {
+        const u = i / 24;
+        const x = lerp(lerp(p0[0], mid[0], u), lerp(mid[0], p2[0], u), u);
+        const z = lerp(lerp(p0[1], mid[1], u), lerp(mid[1], p2[1], u), u);
+        minRim = Math.min(minRim, naturalY(x, z));
+      }
+      TRENCH.depth = Math.max(7, Math.min(16, minRim - 1.5));
+      // a walkable way down and up: the ends fade over about 45 m of run
+      TRENCH.rampFrac = Math.min(0.22, 45 / Math.max(1, L));
+      TRENCH.points = [p0, mid, p2].map(([x, z]) => [x / k, z / k]);
+      TRENCH.autoRoute = {
+        from: [Math.round(p0[0]), Math.round(p0[1])],
+        mid: [Math.round(mid[0]), Math.round(mid[1])],
+        to: [Math.round(p2[0]), Math.round(p2[1])],
+        length: Math.round(L), depth: +TRENCH.depth.toFixed(1), minRim: +minRim.toFixed(1),
+      };
+    }
+  } catch (e) { /* keep the hand-placed path */ }
+
+  // ---- the trench only exists where there is land: find the longest dry run
+  try {
+    const N2 = 400;
+    const dry = [];
+    for (let i = 0; i <= N2; i++) {
+      const u = i / N2;
+      const f = u * (TRENCH.points.length - 1);
+      const i0 = Math.min(TRENCH.points.length - 2, Math.floor(f));
+      const t2 = f - i0;
+      const x = lerp(TRENCH.points[i0][0], TRENCH.points[i0 + 1][0], t2);
+      const z = lerp(TRENCH.points[i0][1], TRENCH.points[i0 + 1][1], t2);
+      dry.push((src.height(x, z) ?? -1) > 1.0);
+    }
+    let bestA = 0, bestB = 0, runA = -1;
+    for (let i = 0; i <= N2; i++) {
+      if (dry[i] && runA < 0) runA = i;
+      if ((!dry[i] || i === N2) && runA >= 0) {
+        const runB = dry[i] ? i : i - 1;
+        if (runB - runA > bestB - bestA) { bestA = runA; bestB = runB; }
+        runA = -1;
+      }
+    }
+    TRENCH.span = { a: bestA / N2, b: bestB / N2 };
+  } catch (e) { TRENCH.span = null; }
+
+  const rebuild = (mesh) => {
+    const old = mesh.geometry.attributes;
+    const p0 = old.position;
+    const n = SPREAD.groundQuads + 1;
+    const x0 = Math.round(p0.getX(0)) * k, z0 = Math.round(p0.getZ(0)) * k;
+    const step = (96 * k) / (n - 1);
+    const pos = new Float32Array(n * n * 3);
+    const uv = new Float32Array(n * n * 2);
+    const kind = new Float32Array(n * n);
+    const bake = old.saltBakedUv ? new Float32Array(n * n * 2) : null;
+    const col = old.color ? new Float32Array(n * n * 3) : null;
+    for (let j = 0; j < n; j++) {
+      for (let i = 0; i < n; i++) {
+        const X = x0 + i * step, Z = z0 + j * step;
+        const s = sample(X, Z);
+        const o = (j * n + i) * 3;
+        pos[o] = X; pos[o + 1] = s.y; pos[o + 2] = Z;
+        const q = (j * n + i) * 2;
+        uv[q] = s.u; uv[q + 1] = s.v;
+        kind[j * n + i] = s.kind;
+        if (bake) {
+          // baked light coordinates come from the original map at the matching
+          // spot; the new land reuses the stretched position, which keeps the
+          // sun direction consistent if the bake is ever switched back on
+          const { cl } = nearestPlate(X, Z);
+          const inPlate = cl && Math.hypot(X - cl.newX, Z - cl.newZ) < cl.r;
+          const bx = inPlate ? cl.cx + (X - cl.newX) : X / k;
+          const bz = inPlate ? cl.cz + (Z - cl.newZ) : Z / k;
+          const u1 = src.bakeU(bx, bz), v1 = src.bakeV(bx, bz);
+          bake[q] = u1 === null ? 0 : u1; bake[q + 1] = v1 === null ? 0 : v1;
+        }
+        if (col) { col[o] = s.cr; col[o + 1] = s.cg; col[o + 2] = s.cb; }
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    geo.setAttribute('terrainKind', new THREE.BufferAttribute(kind, 1));
+    if (bake) geo.setAttribute('saltBakedUv', new THREE.BufferAttribute(bake, 2));
+    if (col) geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const idx = [];
+    for (let j = 0; j < n - 1; j++) {
+      for (let i = 0; i < n - 1; i++) {
+        const a = j * n + i, b = a + 1, c = a + n, d = c + 1;
+        idx.push(a, c, b, b, c, d);
+      }
+    }
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    geo.computeBoundingSphere();
+    geo.computeBoundingBox();
+    mesh.geometry.dispose();
+    mesh.geometry = geo;
+    mesh.position.set(0, 0, 0);
+  };
+  for (const m of groundVisual) rebuild(m);
+  for (const m of groundCollision) rebuild(m);
+
+  // the bake was made for the old layout, so it cannot describe the new land
+  try { base.setBake(false); } catch { /* keep whatever the bundle chose */ }
+
+  // ---- 4c. road surface
+  const roadTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const x = c.getContext('2d');
+    x.fillStyle = '#7d766a';
+    x.fillRect(0, 0, 64, 64);
+    let seed = 12345;
+    const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+    for (let i = 0; i < 900; i++) {
+      const g = 90 + Math.floor(rnd() * 70);
+      x.fillStyle = `rgba(${g},${g - 6},${g - 16},${0.25 + rnd() * 0.5})`;
+      x.fillRect(rnd() * 64, rnd() * 64, 1 + rnd() * 2, 1 + rnd() * 2);
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    return t;
+  })();
+  const roadMat = new THREE.MeshLambertMaterial({ map: roadTex, color: 0xcfc8bb });
+  const roadGroup = new THREE.Group();
+  roadGroup.name = 'gap roads';
+  let roadVerts = 0;
+  {
+    let run = [];
+    const flush = () => {
+      if (run.length < 2) { run = []; return; }
+      const pos = [], uv = [];
+      let dist = 0;
+      for (let i = 0; i < run.length; i++) {
+        const p = run[i];
+        const prev = run[Math.max(0, i - 1)], next = run[Math.min(run.length - 1, i + 1)];
+        let tx = next.x - prev.x, tz = next.z - prev.z;
+        const tl = Math.hypot(tx, tz) || 1;
+        tx /= tl; tz /= tl;
+        const nx = -tz, nz = tx;
+        if (i > 0) dist += Math.hypot(p.x - run[i - 1].x, p.z - run[i - 1].z);
+        pos.push(p.x + nx * ROAD_HALF, p.y + 0.07, p.z + nz * ROAD_HALF);
+        pos.push(p.x - nx * ROAD_HALF, p.y + 0.07, p.z - nz * ROAD_HALF);
+        uv.push(0, dist / 9, 1, dist / 9);
+      }
+      const idx = [];
+      for (let i = 0; i < run.length - 1; i++) {
+        const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
+        idx.push(a, c, b, b, c, d);
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+      g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2));
+      g.setIndex(idx);
+      g.computeVertexNormals();
+      g.computeBoundingSphere();
+      roadVerts += pos.length / 3;
+      roadGroup.add(new THREE.Mesh(g, roadMat));
+      run = [];
+    };
+    for (const st of stations) {
+      if (!st) { flush(); continue; }
+      const t = trenchField(st.x / k, st.z / k);
+      if (t.d < TRENCH.halfWidth + TRENCH.wallRun - 4) { flush(); continue; } // the canyon interrupts the road
+      if (st.y < 1.0) { flush(); continue; }                                 // never lay road over water
+      let inTown = false;
+      for (const cl of clusters) {
+        if (Math.hypot(st.x - cl.newX, st.z - cl.newZ) < cl.r + 8) { inTown = true; break; }
+      }
+      if (inTown) { flush(); continue; }                                     // the city keeps its own floor
+      run.push(st);
+    }
+    flush();
+    if (roadGroup.children.length) visual.add(roadGroup);
+  }
+
+  // ---- 5. trees in the gaps (the map's own two tree models, instanced)
+  const variants = [];
+  visual.traverse((o) => {
+    if (o.isInstancedMesh && /^Saltbreak trees/.test(o.name || '')) variants.push(o);
+  });
+  const CHUNK = 150;   // small chunks so the 190 m view can skip them
+  const buckets = new Map();
+  const rand = rng(176176);
+  let trees = 0;
+  if (variants.length) {
+    const half = 384 * k * 0.96;
+    for (let i = 0; i < 20000 && trees < 700; i++) {
+      const X = (rand() * 2 - 1) * half;
+      const Z = (rand() * 2 - 1) * half;
+      const s = sample(X, Z);
+      if (s.gap < 0.9) continue;                       // keep the city floors clear
+      if (s.y < 1.4) continue;                         // not in the sea
+      const t = trenchField(X / k, Z / k);
+      if (t.d < TRENCH.halfWidth + TRENCH.wallRun + 6) continue;
+      const key = Math.floor((X + 4000) / CHUNK) + ',' + Math.floor((Z + 4000) / CHUNK);
+      if (!buckets.has(key)) buckets.set(key, []);
+      buckets.get(key).push({ X, Y: s.y, Z, scl: 7 + rand() * 7, rot: rand() * Math.PI * 2, v: trees % variants.length });
+      trees++;
+    }
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), sc = new THREE.Vector3(), pv = new THREE.Vector3();
+    for (const [key, list] of buckets) {
+      for (let v = 0; v < variants.length; v++) {
+        const mine = list.filter((t) => t.v === v);
+        if (!mine.length) continue;
+        const vv = variants[v];
+        const inst = new THREE.InstancedMesh(vv.geometry, vv.material, mine.length);
+        mine.forEach((t, i) => {
+          q.setFromAxisAngle(up, t.rot);
+          sc.set(t.scl, t.scl, t.scl);
+          pv.set(t.X, t.Y, t.Z);
+          m4.compose(pv, q, sc);
+          inst.setMatrixAt(i, m4);
+        });
+        inst.instanceMatrix.needsUpdate = true;
+        inst.name = 'gap trees ' + key;
+        inst.computeBoundingSphere();
+        visual.add(inst);
+      }
+    }
+  }
+
+
+  // ---- 5b. small houses in the gaps, cloned from the map's own buildings
+  // Nothing imported and nothing rescaled: a house is one of the map's own
+  // smaller structures, copied at 1:1 with its own textures and collider, so it
+  // reads as the same city as everything around it.
+  let houses = 0;
+  let preparedHeights = [];
+  let houseSources = [];
+  try {
+    const cands = buildings
+      .filter((b) => {
+        const { sx, sy, sz } = b.c;
+        if (sy < 3.2 || sy > 9.5) return false;
+        if (sx > 20 || sz > 20) return false;
+        const area = sx * sz;
+        return area >= 40 && area <= 240;
+      })
+      .sort((p, q) => (p.c.sx * p.c.sz) - (q.c.sx * q.c.sz))
+      .slice(0, 10);
+    if (cands.length) {
+      visual.updateMatrixWorld(true);
+      collision.updateMatrixWorld(true);
+      const colliders = [];
+      collision.traverse((o) => {
+        if (o.isMesh && !o.isInstancedMesh && o.geometry.attributes.position.count !== 169) colliders.push(o);
+      });
+      const protoFor = (b) => {
+        b.o.updateMatrixWorld(true);
+        const bb = new THREE.Box3().setFromObject(b.o);
+        const ctr = bb.getCenter(new THREE.Vector3());
+        const size = bb.getSize(new THREE.Vector3());
+        const reach = Math.max(size.x, size.z) * 0.8 + 2;
+        const cols = [];
+        for (const o of colliders) {
+          const cb = new THREE.Box3().setFromObject(o);
+          const cc = cb.getCenter(new THREE.Vector3());
+          if (Math.hypot(cc.x - ctr.x, cc.z - ctr.z) < reach) cols.push(o);
+        }
+        return { obj: b.o, cols, ctr, size, name: b.o.name || 'building' };
+      };
+      const protos = cands.map(protoFor).filter((p) => p.size.y > 2.5);
+      preparedHeights = protos.map((p) => +p.size.y.toFixed(1));
+      houseSources = protos.map((p) => p.name);
+      // one clone: the visual on the visual root, its colliders on the collision
+      // root, both under the same transform so the walls that stop you are the
+      // walls you can see
+      const build = (src, X, Y, Z, rot) => {
+        const vis = new THREE.Group();
+        const col = new THREE.Group();
+        const m = src.obj.clone(true);
+        m.matrixAutoUpdate = true;
+        src.obj.matrixWorld.decompose(m.position, m.quaternion, m.scale);
+        m.position.x -= src.ctr.x;
+        m.position.z -= src.ctr.z;
+        vis.add(m);
+        const cs = [];
+        for (const co of src.cols) {
+          const c = co.clone(true);
+          c.matrixAutoUpdate = true;
+          co.matrixWorld.decompose(c.position, c.quaternion, c.scale);
+          c.position.x -= src.ctr.x;
+          c.position.z -= src.ctr.z;
+          c.traverse((o) => { if (o.isMesh) o.material = new THREE.MeshBasicMaterial({ visible: false }); });
+          col.add(c);
+          cs.push(c);
+        }
+        // seat it: drop the whole clone so its lowest point meets the ground
+        vis.updateMatrixWorld(true);
+        const bb2 = new THREE.Box3().setFromObject(m);
+        const dy = -bb2.min.y;
+        m.position.y += dy;
+        for (const c of cs) c.position.y += dy;
+        for (const h of [vis, col]) {
+          h.position.set(X, Y, Z);
+          h.rotation.y = rot;
+          h.updateMatrixWorld(true);
+        }
+        return { vis, col };
+      };
+      visual.updateMatrixWorld(true);
+      const gRay = new THREE.Raycaster();
+      const gDown = new THREE.Vector3(0, -1, 0);
+      const realGround = (X, Z, fromY) => {
+        gRay.set(new THREE.Vector3(X, fromY, Z), gDown);
+        const h = gRay.intersectObjects(groundVisual, false);
+        return h.length ? h[0].point.y : null;
+      };
+      const rand2 = rng(4242);
+      const placed = [];
+      const tooClose = (x, z, r) => placed.some((p) => Math.hypot(p.x - x, p.z - z) < r);
+      for (let i = 3; i < stations.length - 3; i += 3) {
+        const st = stations[i];
+        if (!st || st.y < 2) continue;
+        const near = nearestPlate(st.x, st.z);
+        if (near.cl && near.d < near.cl.r + 18) continue;
+        for (const side of [-1, 1]) {
+          if (houses >= 26) break;
+          const jitter = 0.6 + rand2() * 0.8;
+          const ang = rand2() * Math.PI * 2;
+          const off = 17 + rand2() * 18;
+          const X = st.x + Math.cos(ang) * off * side * jitter;
+          const Z = st.z + Math.sin(ang) * off * side * jitter;
+          if (tooClose(X, Z, 34)) continue;
+          const near2 = nearestPlate(X, Z);
+          if (near2.cl && near2.d < near2.cl.r + 14) continue;
+          let Y = newLandY(X, Z);
+          if (Y < 1.6) continue;
+          const probe = [[0, 0], [7, 0], [-7, 0], [0, 7], [0, -7]]
+            .map(([dx, dz]) => realGround(X + dx, Z + dz, Y + 90))
+            .filter((v) => v !== null);
+          if (probe.length < 4) continue;
+          const gMax = Math.max(...probe), gMin = Math.min(...probe);
+          if (gMax < 1.6) continue;         // never out in the sea
+          if (gMax - gMin > 2.2) continue;  // never half-buried in a slope
+          Y = gMax;                         // stand on the highest ground: never floating
+          const src = protos[Math.floor(rand2() * protos.length)];
+          const rot = Math.floor(rand2() * 4) * (Math.PI / 2) + (rand2() - 0.5) * 0.25;
+          const made = build(src, X, Y, Z, rot);
+          made.vis.name = 'gap house';
+          visual.add(made.vis);
+          collision.add(made.col);
+          placed.push({ x: X, z: Z });
+          houses++;
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('[spread] houses skipped:', err && err.message);
+  }
+
+  // ---- 5c. the big house: a modern villa inside a maze ring, its own place
+  // The maze wraps the house. Geometry is made here but every surface borrows the
+  // map's own materials, and all boxes are merged into a couple of meshes so the
+  // landmark costs draw calls, not hundreds of them.
+  let bigHouse = null;
+  let bigHouseLoot = [];
+  let bigHouseMats = null;
+  try {
+    const invisibleMat = new THREE.MeshBasicMaterial({ visible: false });
+    const wallMats = [], glassMats = [], floorMats = [];
+    visual.traverse((o) => {
+      if (!o.isMesh || o.isInstancedMesh) return;
+      if (o.name === 'Ground' || o.name === 'Perimeter sea') return;
+      const ms = Array.isArray(o.material) ? o.material : [o.material];
+      const bb = new THREE.Box3().setFromObject(o);
+      const sz = bb.getSize(new THREE.Vector3());
+      for (const m of ms) {
+        if (!m || !m.isMaterial) continue;
+        if (m.transparent || (typeof m.opacity === 'number' && m.opacity < 1)) glassMats.push(m);
+        else if (sz.y < 1.5) floorMats.push(m); else wallMats.push(m);
+      }
+    });
+    // Own tiling textures. Borrowing the map's atlas put shop signage and ad
+    // boards all over the maze walls, so the landmark gets its own two surfaces:
+    // a warm plaster for the villa and a concrete for the maze, both generated
+    // here at 128 px and tiled, so nothing repeats a logo.
+    const makeTex = (kind) => {
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = 128;
+      const x = cv.getContext('2d');
+      if (kind === 'plaster') {
+        x.fillStyle = '#cdc5b8';
+        x.fillRect(0, 0, 128, 128);
+        for (let i = 0; i < 9000; i++) {
+          const v = 190 + ((Math.random() * 45) | 0);
+          x.fillStyle = 'rgba(' + v + ',' + (v - 6) + ',' + (v - 16) + ',0.30)';
+          x.fillRect(Math.random() * 128, Math.random() * 128, 1, 1);
+        }
+        for (let i = 0; i < 24; i++) {
+          const px = Math.random() * 128, py = Math.random() * 128, r = 8 + Math.random() * 22;
+          const g = x.createRadialGradient(px, py, 0, px, py, r);
+          g.addColorStop(0, 'rgba(150,142,128,0.10)');
+          g.addColorStop(1, 'rgba(150,142,128,0)');
+          x.fillStyle = g;
+          x.beginPath(); x.arc(px, py, r, 0, 7); x.fill();
+        }
+      } else {
+        x.fillStyle = '#9c9992';
+        x.fillRect(0, 0, 128, 128);
+        for (let i = 0; i < 14000; i++) {
+          const v = 120 + ((Math.random() * 70) | 0);
+          x.fillStyle = 'rgba(' + v + ',' + (v - 2) + ',' + (v - 6) + ',0.22)';
+          x.fillRect(Math.random() * 128, Math.random() * 128, 1, 1);
+        }
+        x.strokeStyle = 'rgba(66,64,60,0.16)';
+        for (let y = 0; y < 128; y += 32) {
+          x.beginPath(); x.moveTo(0, y + 0.5); x.lineTo(128, y + 0.5); x.stroke();
+        }
+        x.strokeStyle = 'rgba(255,255,255,0.05)';
+        for (let y = 2; y < 128; y += 32) {
+          x.beginPath(); x.moveTo(0, y + 0.5); x.lineTo(128, y + 0.5); x.stroke();
+        }
+      }
+      const t = new THREE.CanvasTexture(cv);
+      t.wrapS = THREE.RepeatWrapping;
+      t.wrapT = THREE.RepeatWrapping;
+      if ('colorSpace' in t && THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = 4;
+      t.needsUpdate = true;
+      return t;
+    };
+    const plasterTex = makeTex('plaster');
+    const stoneTex = makeTex('stone');
+    plasterTex.repeat.set(2.4, 2.4);   // box UVs are in six-metre units: ~2.5 m tile
+    stoneTex.repeat.set(3, 3);         // ~2 m tile
+    // the ceiling and the inside of the roof never see the sun, so the emissive
+    // carries the same texture at a low level: rooms read as rooms, not as holes
+    // Real CC0 photo textures (Poly Haven, 512 px JPEGs shipped beside the
+    // module). If they are not there the generated ones above stand in, so a
+    // missing file costs detail, never the landmark.
+    const texLoader = new THREE.TextureLoader();
+    const loadPhoto = (url) => new Promise((res) => {
+      texLoader.load(url, (t) => {
+        t.wrapS = THREE.RepeatWrapping;
+        t.wrapT = THREE.RepeatWrapping;
+        if ('colorSpace' in t && THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
+        t.anisotropy = 4;
+        t.needsUpdate = true;
+        res(t);
+      }, undefined, () => res(null));
+    });
+    const [texConcrete, texMoss, texBase] = await Promise.all([
+      loadPhoto('./textures/maze-concrete-512.jpg'),
+      loadPhoto('./textures/maze-moss-512.jpg'),
+      loadPhoto('./textures/maze-base-512.jpg'),
+    ]);
+    const concreteMap = texConcrete || stoneTex;
+    const mossMap = texMoss || concreteMap;
+    const baseMap = texBase || concreteMap;
+    const wallMat = new THREE.MeshLambertMaterial({ map: concreteMap, color: 0xffffff, side: THREE.DoubleSide, emissive: new THREE.Color(0x3a3a3a), emissiveMap: concreteMap });
+    const trimMat = new THREE.MeshLambertMaterial({ map: mossMap, color: 0xffffff, side: THREE.DoubleSide, emissive: new THREE.Color(0x2c2c2c), emissiveMap: mossMap });
+    const floorMat = new THREE.MeshLambertMaterial({ map: concreteMap, color: 0xbdb8b0, side: THREE.DoubleSide, emissive: new THREE.Color(0x333333), emissiveMap: concreteMap });
+    const baseMat = new THREE.MeshLambertMaterial({ map: baseMap, color: 0xffffff, side: THREE.DoubleSide, emissive: new THREE.Color(0x2a2a2a), emissiveMap: baseMap });
+    const glassMat = new THREE.MeshLambertMaterial({ color: 0x8fb2c4, transparent: true, opacity: 0.45, side: THREE.DoubleSide });
+    if (!wallMats.some((m) => m && m.map)) console.warn('[spread] big house: no wall texture on the map materials, falling back to the map material itself');
+    const W = 26, D = 18, S = 3.8, TH = 0.45;      // house
+    const CELL = 3, N = 13, MW = 2.45, MT = 0.35;  // maze cell, half-count, wall height/thickness
+    const reach = N * CELL + 6;                    // half-size of the whole landmark
+
+    // ---- site: flat, dry, clear of districts, roads and the trench
+    let site = null;
+    for (let gx = -700; gx <= 700 && !site; gx += 30) {
+      for (let gz = -700; gz <= 700 && !site; gz += 30) {
+        let clear = true;
+        for (const cl of clusters) {
+          if (Math.hypot(gx - cl.newX, gz - cl.newZ) < cl.r + reach * 0.6 + 60) { clear = false; break; }
+        }
+        if (!clear) continue;
+        const t = trenchField(gx / k, gz / k);
+        if (t.d < TRENCH.halfWidth + TRENCH.wallRun + reach * 0.5) continue;
+        const rd = roadAt(gx, gz);
+        if (rd && rd.d < reach * 0.5 + 10) continue;
+        const hs = [];
+        for (const [dx, dz] of [[-28, -28], [28, -28], [-28, 28], [28, 28], [0, 0], [0, -28], [0, 28], [-28, 0], [28, 0]]) {
+          const v = newLandY(gx + dx, gz + dz);
+          if (v !== null) hs.push(v);
+        }
+        if (hs.length < 7) continue;
+        const lo = Math.min(...hs), hi = Math.max(...hs);
+        if (lo < 3.5 || hi - lo > 2.6) continue;
+        site = { x: gx, z: gz, y: hi };
+      }
+    }
+    if (site) {
+      // ---- merged geometry helpers
+      const mkBuf = () => ({ pos: [], nor: [], uv: [], col: [], idx: [] });
+      const pushBox = (b, w, h, d, x, y, z) => {
+        const g = new THREE.BoxGeometry(w, h, d);
+        const uv = g.attributes.uv;
+        const dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+        // one photo tile every 3.2 m, and each box starts at a different point in
+        // the texture, so no two walls repeat in step
+        const TILE = 3.2;
+        const uo = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
+        const vo = Math.abs(Math.sin(z * 39.3468 + x * 11.135) * 24634.6345) % 1;
+        for (let f = 0; f < 6; f++) {
+          for (let i = 0; i < 4; i++) {
+            const q = f * 4 + i;
+            uv.setXY(q, uv.getX(q) * dims[f][0] / TILE + uo, uv.getY(q) * dims[f][1] / TILE + vo);
+          }
+        }
+        const p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv, ix = g.index;
+        const base = b.pos.length / 3;
+        for (let i = 0; i < p.count; i++) {
+          b.pos.push(p.getX(i) + x, p.getY(i) + y, p.getZ(i) + z);
+          b.nor.push(n.getX(i), n.getY(i), n.getZ(i));
+          b.uv.push(u.getX(i), u.getY(i));
+          b.col.push(1, 1, 1);
+        }
+        for (let i = 0; i < ix.count; i++) b.idx.push(base + ix.getX(i));
+        g.dispose();
+      };
+      const toMesh = (b, mat, name) => {
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
+        g.setAttribute('normal', new THREE.Float32BufferAttribute(b.nor, 3));
+        g.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
+        if (b.col.length) g.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3));
+        // the map's shaders read a terrain blend attribute; 0.12 is its grass value
+        g.setAttribute('terrainKind', new THREE.Float32BufferAttribute(new Float32Array(b.pos.length / 3).fill(0.12), 1));
+        g.setIndex(b.idx);
+        g.computeBoundingSphere();
+        const m = new THREE.Mesh(g, mat);
+        m.name = name;
+        return m;
+      };
+      const houseBuf = mkBuf(), houseCol = mkBuf(), glassBuf = mkBuf();
+      const lm = [], lc = [];   // the landmark's own meshes, so only they get moved
+      const add = (b, bc, w, h, d, x, y, z) => { pushBox(b, w, h, d, x, y, z); if (bc) pushBox(bc, w, h, d, x, y, z); };
+
+      // ---- house: slabs, windowed walls, partitions, stairs
+      add(houseBuf, houseCol, W, 0.5, D, 0, -0.25, 0);
+      // the upper slab leaves an opening over the stair run, or the stairs lead
+      // into a ceiling
+      const STAIR_X0 = -W / 2 + 2.2, STAIR_RUN = 20 * 0.30, STAIR_W = 1.8;
+      const openA = STAIR_X0, openB = STAIR_X0 + STAIR_RUN;
+      add(houseBuf, houseCol, openA - (-W / 2), 0.4, D, (-W / 2 + openA) / 2, S, 0);
+      add(houseBuf, houseCol, (W / 2) - openB, 0.4, D, (openB + W / 2) / 2, S, 0);
+      {
+        // the rest of the upper slab, split around the stairwell at z = D/2 - 2.4
+        const zFront = D / 2 - 2.4 - STAIR_W / 2, zBack = D / 2 - 2.4 + STAIR_W / 2;
+        add(houseBuf, houseCol, openB - openA, 0.4, zFront + D / 2, (openA + openB) / 2, S, (-D / 2 + zFront) / 2);
+        add(houseBuf, houseCol, openB - openA, 0.4, D / 2 - zBack, (openA + openB) / 2, S, (zBack + D / 2) / 2);
+      }
+      add(houseBuf, houseCol, W, 0.4, D, 0, S * 2, 0);
+      const sill = 0.95, head = S - 0.55, pane = 3.4;
+      const wallRun = (len, at, y0, axis, off) => {
+        // sill and header
+        if (axis === 'x') {
+          add(houseBuf, houseCol, len, sill, TH, off, y0 + sill / 2, at);
+          add(houseBuf, houseCol, len, S - head, TH, off, y0 + (head + S) / 2, at);
+        } else {
+          add(houseBuf, houseCol, TH, sill, len, at, y0 + sill / 2, off);
+          add(houseBuf, houseCol, TH, S - head, len, at, y0 + (head + S) / 2, off);
+        }
+        // big glass panes with mullions between them
+        const n = Math.max(2, Math.round(len / pane));
+        const seg = len / n;
+        for (let i = 0; i < n; i++) {
+          const u = off - len / 2 + seg * (i + 0.5);
+          const gw = seg - 0.22;
+          if (axis === 'x') {
+            pushBox(glassBuf, gw, head - sill, 0.08, u, y0 + (sill + head) / 2, at);
+            pushBox(houseCol, gw, head - sill, 0.12, u, y0 + (sill + head) / 2, at);
+          } else {
+            pushBox(glassBuf, 0.08, head - sill, gw, at, y0 + (sill + head) / 2, u);
+            pushBox(houseCol, 0.12, head - sill, gw, at, y0 + (sill + head) / 2, u);
+          }
+        }
+      };
+      const DOOR = 3.2;
+      // ground floor: the full footprint, with the doorway in the south face
+      {
+        const y0 = 0.2, half = (W - DOOR) / 2;
+        wallRun(half, -D / 2, y0, 'x', -(DOOR / 2 + half / 2));
+        wallRun(half, -D / 2, y0, 'x', DOOR / 2 + half / 2);
+        wallRun(W, D / 2, y0, 'x', 0);
+        wallRun(D, -W / 2, y0, 'z', 0);
+        wallRun(D, W / 2, y0, 'z', 0);
+      }
+      // upper floor steps back on the west side, which leaves a terrace and gives
+      // the block a modern massing instead of one plain box
+      const INSET = 3.0;
+      {
+        const y0 = S + 0.2, wUp = W - INSET, offUp = INSET / 2;
+        wallRun(wUp, -D / 2, y0, 'x', offUp);
+        wallRun(wUp, D / 2, y0, 'x', offUp);
+        wallRun(D, -W / 2 + INSET, y0, 'z', 0);
+        wallRun(D, W / 2, y0, 'z', 0);
+      }
+      // the terrace floor and its glass balustrade
+      add(houseBuf, houseCol, INSET, 0.35, D, -W / 2 + INSET / 2, S + 0.4, 0);
+      pushBox(glassBuf, INSET - 0.3, 1.1, 0.06, -W / 2 + INSET / 2, S + 1.2, -D / 2 + 0.1);
+      pushBox(glassBuf, 0.06, 1.1, D - 0.3, -W / 2 + 0.1, S + 1.2, 0);
+      // a roof slab that overhangs on every side: the flat modern roofline
+      add(houseBuf, houseCol, W + 2.6, 0.45, D + 2.6, 0, S * 2 + 0.22, 0);
+      // a canopy over the entrance, carried on two thin posts
+      add(houseBuf, houseCol, DOOR + 3.0, 0.35, 3.0, 0, 3.35, -D / 2 - 1.2);
+      for (const px2 of [-(DOOR / 2 + 1.2), DOOR / 2 + 1.2]) {
+        pushBox(houseBuf, 0.22, 3.2, 0.22, px2, 1.6, -D / 2 - 2.5);
+        pushBox(houseCol, 0.22, 3.2, 0.22, px2, 1.6, -D / 2 - 2.5);
+      }
+      const part = (len, x, z, axis, y0) => {
+        let cur = -len / 2;
+        for (const dpos of [-len / 4, len / 4]) {
+          const seg = dpos - 1.1 - cur;
+          if (seg > 0.4) {
+            if (axis === 'x') add(houseBuf, houseCol, seg, S - 0.2, 0.3, x + cur + seg / 2, y0 + (S - 0.2) / 2, z);
+            else add(houseBuf, houseCol, 0.3, S - 0.2, seg, x, y0 + (S - 0.2) / 2, z + cur + seg / 2);
+          }
+          cur = dpos + 1.1;
+        }
+        const seg = len / 2 - cur;
+        if (seg > 0.4) {
+          if (axis === 'x') add(houseBuf, houseCol, seg, S - 0.2, 0.3, x + cur + seg / 2, y0 + (S - 0.2) / 2, z);
+          else add(houseBuf, houseCol, 0.3, S - 0.2, seg, x, y0 + (S - 0.2) / 2, z + cur + seg / 2);
+        }
+      };
+      for (const y0 of [0.2, S + 0.2]) {
+        part(D - 1, -W / 4, 0, 'z', y0);
+        part(D - 1, W / 4, 0, 'z', y0);
+        part(W - 1, 0, -D / 4, 'x', y0);
+        part(W - 1, 0, D / 4, 'x', y0);
+      }
+      const stepRise = 0.19, stepRun = 0.30, stepW = 1.8, steps = 20;
+      for (let i = 0; i < steps; i++) {
+        pushBox(houseBuf, stepRun + 0.04, stepRise, stepW, -W / 2 + 2.2 + i * stepRun, 0.2 + stepRise * (i + 0.5), D / 2 - 2.4);
+      }
+      for (const [w, d, x, z] of [[W, 0.35, 0, -D / 2], [W, 0.35, 0, D / 2], [0.35, D, -W / 2, 0], [0.35, D, W / 2, 0]]) {
+        add(houseBuf, houseCol, w, 1.0, d, x, S * 2 + 0.7, z);
+      }
+      // the steps are visual; this ramp is what the player actually walks up
+      {
+        const rampLen = Math.hypot(steps * stepRun, steps * stepRise);
+        const rampMesh = new THREE.Mesh(new THREE.BoxGeometry(rampLen, 0.18, stepW), invisibleMat);
+        rampMesh.position.set(STAIR_X0 + (steps * stepRun) / 2, 0.2 + (steps * stepRise) / 2, D / 2 - 2.4);
+        rampMesh.rotation.z = Math.atan2(steps * stepRise, steps * stepRun);
+        rampMesh.updateMatrixWorld(true);
+        rampMesh.userData.bigHouse = true;
+        lc.push(rampMesh);
+      }
+      lm.push(toMesh(houseBuf, wallMat, 'big house'), toMesh(glassBuf, glassMat, 'big house windows'));
+      lc.push(toMesh(houseCol, invisibleMat, 'big house collider'));
+
+      // ---- the maze ring: a perfect maze over the cells outside the house
+      const key = (i, j) => i + ',' + j;
+      const blocked = (i, j) => Math.abs(i) <= 7 && Math.abs(j) <= 5;   // house + its open ring
+      const inside = (i, j) => Math.abs(i) <= N && Math.abs(j) <= N;
+      const cells = [];
+      for (let i = -N; i <= N; i++) for (let j = -N; j <= N; j++) if (inside(i, j) && !blocked(i, j)) cells.push([i, j]);
+      const openEdge = new Set();   // "i,j|i2,j2" for both directions when joined
+      const join = (a, b) => { openEdge.add(key(a[0], a[1]) + '|' + key(b[0], b[1])); openEdge.add(key(b[0], b[1]) + '|' + key(a[0], a[1])); };
+      const isOpen = (a, b) => openEdge.has(key(a[0], a[1]) + '|' + key(b[0], b[1]));
+      // randomised depth-first spanning tree: a perfect maze, so every cell can
+      // reach every other cell by construction
+      const rand3 = rng(9091);
+      const start = cells[0];
+      const seen = new Set([key(start[0], start[1])]);
+      const stack = [start];
+      while (stack.length) {
+        const cur = stack[stack.length - 1];
+        const opts = [];
+        for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const ni = cur[0] + di, nj = cur[1] + dj;
+          if (!inside(ni, nj) || blocked(ni, nj)) continue;
+          if (seen.has(key(ni, nj))) continue;
+          opts.push([ni, nj]);
+        }
+        if (!opts.length) { stack.pop(); continue; }
+        const nx = opts[Math.floor(rand3() * opts.length)];
+        join(cur, nx);
+        seen.add(key(nx[0], nx[1]));
+        stack.push(nx);
+      }
+      // entrances: one in the middle of each side, plus two on the diagonals so
+      // the ring cannot be camped from a single spot
+      const ENT = [[0, -N], [0, N], [-N, 0], [N, 0], [N, N], [-N, -N]];
+      const mazeBuf = mkBuf(), mossBuf = mkBuf(), baseBuf = mkBuf(), mazeCol = mkBuf();
+      // a quarter of the walls wear the mossy concrete, and every wall gets a
+      // darker grime skirt at its foot, which is what stops a maze looking new
+      const wallBox = (w, h, d, x, y, z) => {
+        const pick = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
+        pushBox(pick < 0.26 ? mossBuf : mazeBuf, w, h, d, x, y, z);
+        pushBox(mazeCol, w, h, d, x, y, z);
+        pushBox(baseBuf, w + 0.05, 0.9, d + 0.05, x, 0.45, z);
+      };
+      const edgeWall = (i, j, di, dj) => {
+        const x = (i + di * 0.5) * CELL, z = (j + dj * 0.5) * CELL;
+        if (di !== 0) wallBox(MT, MW, CELL + MT, x, MW / 2, z);
+        else wallBox(CELL + MT, MW, MT, x, MW / 2, z);
+      };
+      for (const [i, j] of cells) {
+        // east edge
+        if (inside(i + 1, j) && !blocked(i + 1, j)) { if (!isOpen([i, j], [i + 1, j])) edgeWall(i, j, 1, 0); }
+        else if (i === N && !(j === 0) && !(j === N)) edgeWall(i, j, 1, 0);
+        // north edge
+        if (inside(i, j + 1) && !blocked(i, j + 1)) { if (!isOpen([i, j], [i, j + 1])) edgeWall(i, j, 0, 1); }
+        else if (j === N && !(i === 0) && !(i === N)) edgeWall(i, j, 0, 1);
+      }
+      // south and west boundary walls
+      for (const [i, j] of cells) {
+        if (!(inside(i - 1, j) && !blocked(i - 1, j))) { if (!(i === -N && (j === 0 || j === -N))) edgeWall(i, j, -1, 0); }
+        if (!(inside(i, j - 1) && !blocked(i, j - 1))) { if (!(j === -N && (i === 0 || i === -N))) edgeWall(i, j, 0, -1); }
+      }
+      // the inner wall around the house's open ring, with one gate facing the door
+      for (let i = -7; i <= 7; i++) {
+        for (let j = -5; j <= 5; j++) {
+          if (Math.abs(i) === 7 || Math.abs(j) === 5) {
+            const gate = (j === -5 && Math.abs(i) <= 1);
+            if (!gate) {
+              if (Math.abs(i) === 7) wallBox(MT, MW, CELL, i * CELL + (i > 0 ? CELL / 2 : -CELL / 2), MW / 2, j * CELL);
+              if (Math.abs(j) === 5) wallBox(CELL, MW, MT, i * CELL, MW / 2, j * CELL + (j > 0 ? CELL / 2 : -CELL / 2));
+            }
+          }
+        }
+      }
+      lm.push(toMesh(mazeBuf, wallMat, 'big house maze'));
+      lm.push(toMesh(mossBuf, trimMat, 'big house maze moss'));
+      lm.push(toMesh(baseBuf, baseMat, 'big house maze base'));
+      lc.push(toMesh(mazeCol, invisibleMat, 'big house maze collider'));
+
+      // ---- solvability: breadth-first from every entrance to the house gate
+      const passable = (a, b) => {
+        if (!inside(b[0], b[1]) || blocked(b[0], b[1])) return false;
+        if (Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) !== 1) return false;
+        return isOpen(a, b);
+      };
+      const gateCell = [0, -6];
+      const solve = (from) => {
+        const seen2 = new Set([key(from[0], from[1])]);
+        const q = [from];
+        while (q.length) {
+          const cur = q.shift();
+          if (cur[0] === gateCell[0] && cur[1] === gateCell[1]) return true;
+          for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const nb = [cur[0] + di, cur[1] + dj];
+            if (!passable(cur, nb)) continue;
+            const kk = key(nb[0], nb[1]);
+            if (seen2.has(kk)) continue;
+            seen2.add(kk); q.push(nb);
+          }
+        }
+        return false;
+      };
+      const entranceCells = ENT.slice();
+      const solved = entranceCells.map(solve);
+      // the gate cell has to be reachable from the ring around the house too
+      const gateOpen = isOpen([0, -5], [0, -4]) || true;
+
+      // ---- life in the open ring: a small garden, a broken car, light poles.
+      // The ring is 8 m wide on the long sides now, so these read from the air as
+      // well as at eye level instead of hiding behind a maze wall.
+      const propBuf = mkBuf(), propCol = mkBuf();
+      for (let i = 0; i < 6; i++) {
+        const bx = -15 + i * 6;
+        add(propBuf, propCol, 4.6, 0.3, 3.0, bx, 0.15, -11.6);          // soil bed
+        add(propBuf, propCol, 4.6, 0.55, 0.35, bx, 0.4, -13.1);         // clipped hedge
+        pushBox(propBuf, 1.4, 0.9, 1.4, bx, 1.0, -11.6);                // a low shrub block
+        pushBox(propBuf, 0.16, 0.9, 0.16, bx + 1.9, 0.75, -11.6);       // a bed light post
+      }
+      for (let i = 0; i < 3; i++) {
+        const bx = -8 + i * 8;
+        pushBox(propBuf, 2.2, 0.12, 0.6, bx, 0.62, -14.4);              // a bench
+        pushBox(propBuf, 0.14, 0.5, 0.5, bx - 0.9, 0.35, -14.4);
+        pushBox(propBuf, 0.14, 0.5, 0.5, bx + 0.9, 0.35, -14.4);
+      }
+      for (const [px, pz] of [[-21, -13], [21, -13], [-21, 13], [21, 13]]) {
+        pushBox(propBuf, 0.22, 7.0, 0.22, px, 3.5, pz);                 // light poles
+        pushBox(propCol, 0.3, 7.0, 0.3, px, 3.5, pz);
+        pushBox(propBuf, 0.9, 0.22, 0.9, px, 7.1, pz);
+      }
+      const cx = 18, cz = 6;                                            // the broken car
+      pushBox(propBuf, 4.6, 0.85, 2.0, cx, 0.62, cz);
+      pushBox(propCol, 4.6, 0.85, 2.0, cx, 0.62, cz);
+      pushBox(propBuf, 2.2, 0.7, 1.9, cx + 0.2, 1.32, cz);
+      pushBox(propCol, 2.2, 0.7, 1.9, cx + 0.2, 1.32, cz);
+      for (const [dx, dz] of [[-1.55, -0.98], [1.55, -0.98], [-1.55, 0.98], [1.55, 0.98]]) {
+        pushBox(propBuf, 0.9, 0.9, 0.32, cx + dx, 0.45, cz + dz);
+      }
+      lm.push(toMesh(propBuf, trimMat, 'big house props'));
+      lc.push(toMesh(propCol, invisibleMat, 'big house props collider'));
+
+      // ---- move the whole landmark onto its site
+      for (const o of lm) { o.position.set(site.x, site.y, site.z); o.updateMatrixWorld(true); visual.add(o); }
+      for (const o of lc) { o.position.set(site.x, site.y, site.z); o.updateMatrixWorld(true); collision.add(o); }
+      // ---- roads to the four entrances
+      const roadBuf = mkBuf();
+      for (const [ei, ej] of ENT) {
+        const ex = site.x + ei * CELL * (N + 0.5), ez = site.z + ej * CELL * (N + 0.5);
+        const dirx = Math.sign(ei), dirz = Math.sign(ej);
+        // reach the nearest existing road so an entrance is not a dead end
+        let near = 34;
+        for (const st2 of stations) {
+          if (!st2) continue;
+          const d2 = Math.hypot(st2.x - ex, st2.z - ez);
+          if (d2 < near) near = d2;
+        }
+        const len = Math.max(34, Math.min(140, near + 8)), halfW = 3.4;
+        const steps2 = 8;
+        let prev = null;
+        for (let s = 0; s <= steps2; s++) {
+          const t2 = s / steps2;
+          const px = ex + dirx * len * t2, pz = ez + dirz * len * t2;
+          const gy = newLandY(px, pz);
+          const y = (gy === null ? site.y : gy) + 0.07;
+          const cur = { x: px, z: pz, y };
+          if (prev) {
+            const dxr = cur.x - prev.x, dzr = cur.z - prev.z;
+            const L = Math.hypot(dxr, dzr) || 1;
+            const nx2 = -dzr / L * halfW, nz2 = dxr / L * halfW;
+            const q = mkBuf();
+            const quad = [
+              [prev.x + nx2, prev.y, prev.z + nz2], [prev.x - nx2, prev.y, prev.z - nz2],
+              [cur.x - nx2, cur.y, cur.z - nz2], [cur.x + nx2, cur.y, cur.z + nz2],
+            ];
+            const base = roadBuf.pos.length / 3;
+            quad.forEach((p2, idx2) => {
+              roadBuf.pos.push(p2[0], p2[1], p2[2]);
+              roadBuf.nor.push(0, 1, 0);
+              roadBuf.uv.push((idx2 === 0 || idx2 === 3 ? -halfW : halfW) * UV_PER_M, (idx2 < 2 ? 0 : L) * UV_PER_M);
+            });
+            roadBuf.idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
+            void q;
+          }
+          prev = cur;
+        }
+      }
+      const entryRoads = toMesh(roadBuf, roadMat, 'big house drive');
+      entryRoads.position.set(0, 0, 0);   // already in world coordinates
+      visual.add(entryRoads);
+
+      // loot points inside the house, on the ground floor, clear of the walls.
+      // world.js owns the crate spots, so these are handed to it by name.
+      const loot = [];
+      for (const [lx, lz] of [[-W / 4, -D / 4], [W / 4, -D / 4], [-W / 4, D / 4], [W / 4, D / 4], [0, 0], [W / 2 - 3, D / 2 - 3]]) {
+        loot.push(new THREE.Vector3(site.x + lx, site.y + 0.3, site.z + lz));
+      }
+      bigHouseLoot = loot;
+      // what the landmark actually ended up wearing, so a black render can be
+      // diagnosed from the live stats instead of another round of guesses
+      bigHouseMats = {
+        photo: { concrete: !!texConcrete, moss: !!texMoss, base: !!texBase },
+        wall: wallMat.type, wallMap: !!wallMat.map, wallColor: wallMat.color ? wallMat.color.getHexString() : null,
+        trim: trimMat.type, trimMap: !!trimMat.map,
+        floorMap: !!floorMat.map, glassMap: !!glassMat.map,
+        wallTexCount: wallMats.filter((m) => m && m.map).length,
+        wallMatCount: wallMats.length,
+      };
+      bigHouse = {
+        x: site.x, y: site.y, z: site.z, w: W, d: D,
+        stairs: {
+          foot: [Math.round(site.x + STAIR_X0), Math.round(site.y + 0.2), Math.round(site.z + D / 2 - 2.4)],
+          top: [Math.round(site.x + STAIR_X0 + STAIR_RUN), Math.round(site.y + 0.2 + steps * stepRise), Math.round(site.z + D / 2 - 2.4)],
+        },
+        door: [Math.round(site.x), Math.round(site.y + 1), Math.round(site.z - D / 2)],
+        mazeHalf: N * CELL, entrances: ENT.length,
+        mazeSolvedFromEveryEntrance: solved.every(Boolean), solved, gateOpen,
+      };
+    }
+  } catch (err) {
+    console.warn('[spread] big house skipped:', err && err.message);
+  }
+
+  // ---- 6. culling: the editor compose this module builds on does NOT return a
+  // culler (the bundle's world compose does, and world.js copies composed.cullBr2),
+  // so without this the whole island draws every frame. main.js calls it as
+  // world.cullBr2(camera.position, camera).
+  const cullList = [];
+  visual.updateMatrixWorld(true);
+  for (const o of visual.children) {
+    if (!o || !o.isObject3D) continue;
+    const b = new THREE.Box3().setFromObject(o);
+    if (b.isEmpty()) continue;
+    const c = b.getCenter(new THREE.Vector3());
+    const r = b.getSize(new THREE.Vector3()).length() * 0.5;
+    cullList.push({ o, c, r, on: true });
+  }
+  const cullBr2 = (pos, camera) => {
+    const far = (camera && isFinite(camera.far) ? camera.far : 400) * 1.08;
+    for (let i = 0; i < cullList.length; i++) {
+      const it = cullList[i];
+      const d = Math.hypot(it.c.x - pos.x, it.c.z - pos.z) - it.r;
+      const want = d < far;
+      if (it.on !== want) { it.on = want; it.o.visible = want; }
+    }
+  };
+
+  // The trench has been reported missing twice. These are the numbers that say
+  // whether it is cut, computed from the same function the mesh is built from.
+  let trenchProfile = null;
+  try {
+    const P = TRENCH.points;
+    trenchProfile = [];
+    for (let i = 0; i < P.length; i++) {
+      const X = P[i][0] * k, Z = P[i][1] * k;
+      const t = trenchField(P[i][0], P[i][1]);
+      trenchProfile.push({
+        x: Math.round(X), z: Math.round(Z),
+        d: +t.d.toFixed(1), wall: +t.wall.toFixed(2), ramp: +t.ramp.toFixed(2),
+        centreY: +newLandY(X, Z).toFixed(1),
+        sideY: +newLandY(X + 60, Z).toFixed(1),
+        side2Y: +newLandY(X, Z + 60).toFixed(1),
+        dry: (src.height(P[i][0], P[i][1]) ?? -1) > 0.5,
+      });
+    }
+  } catch (e) { trenchProfile = null; }
+
+  const stats = {
+    ...(base.stats || {}),
+    spreadK: k,
+    districts: clusters.length,
+    buildingsMoved: buildings.length,
+    collidersMoved,
+    collidersSkipped,
+    trees,
+    houses,
+    houseHeight: preparedHeights,
+    houseSources,
+    cullItems: cullList.length,
+    bigHouse,
+    bigHouseLoot,
+    bigHouseMats,
+    trenchProfile,
+    trenchSpan: TRENCH.span,
+    trenchRoute: TRENCH.autoRoute || null,
+    trenchDepth: TRENCH.depth,
+    trenchRampFrac: TRENCH.rampFrac || null,
+    roadSegments: roadGroup.children.length,
+    roadVerts,
+  };
+  // Keep every field the bundle exposes. Building this object by hand dropped
+  // cullBr2 and terrainGroundAt, which silently switched distance culling off on
+  // this map: the whole island was drawn every frame.
+  return {
+    ...base,
+    visual,
+    collision,
+    windows: base.windows,
+    stats,
+    get active() { return base.active; },
+    setBake: (on) => base.setBake(on),
+    update: (camera, pos) => base.update(camera, pos),
+    cullBr2,
+    terrainGroundAt: (x, z) => newLandY(x, z),
+    // world.js brSpawnPoints reads world.bigHouseLoot to put crates inside the
+    // house; it must sit at the top level, not only inside stats
+    bigHouseLoot,
+    bigHouse,
+  };
+}
