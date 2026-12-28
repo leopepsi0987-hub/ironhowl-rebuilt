@@ -444,3 +444,18 @@ What was actually there: the 7 bay dances pointed at icons/hud/emote-*.webp (ren
 Fix: 12 new icons under icons/wheel/dance-<id>.webp, all drawn by one routine from the real dance skeletons. The temp generator loaded operative-gold-v1.glb (KTX2 wired through ktx2-compatible.js), applied each clip (7 bay from models/bay-dances/*.glb, 5 muse from runtime/muse.js createMotion), read 18 joints (hips, Spine2, neck, head, shoulders, elbows, hands, up-legs, knees, feet, toes — all resolved on the gold rig, bay clips bound straight onto it), projected through one fixed 18-degree view and drew the same generic capsule figure every time: amber/gold gradient with a dark rim, transparent 128x128 webp, no face, no outfit, no model. Poses picked from a 10-fraction candidate sheet per clip (bboy 0.05, breakdance_1 0.45, breakdance_3 0.55, gangnam_style 0.25, hip_hop_dancing 0.75, robot_hip_hop 0.05, thriller 0.25, muse_step_hip_hop 0.35, muse_chicken 0.15, muse_twist 0.35, muse_ymca 0.05, muse_macarena 0.85).
 
 main.js lobbyDanceEntries() now points every dance slice at icons/wheel/dance-<id>.webp (bay and muse); the pet wheel icons (pet-*.webp), lobby-wheel.js layout, close button and PETS pill are untouched, and the old emote-*.webp / muse-*.webp files stay on disk. Temp generator editor/wheel-dance-gen.html removed on close. Static: node --check clean on main.js; 12 files verified in icons/wheel; live ?wheel=dance screenshot check next.
+
+
+## 2026-12-28 — Pally — Dance wheel icons back to the emote render style + glassy wheel
+
+Fares on WhatsApp after seeing the last landing: "No I don't like it at all the art looks bad" on the 12 flat gold capsule pictograms, and "And make the wheel bit glassy so you can see bit behind it don't over it tho".
+
+What was wrong with the capsules: they were drawn from joint positions as uniform round-ended sticks with one amber gradient; next to the existing bay emote icons (full coloured 3D renders of the blue-gold armoured knight) they read as placeholder art. The earlier "one style, no character pics" note was about the mixed wheel (blue-gold knight renders for the 7 bay dances next to blonde character renders for the 5 muse dances); the emote renders are the look he was fine with.
+
+Fix:
+- The 7 bay dance-*.webp are now byte copies of icons/hud/emote-*.webp (same files the bay slices always used).
+- The 5 Muse dances (muse_step_hip_hop, muse_chicken, muse_twist, muse_ymca, muse_macarena) got new 128x128 transparent webp icons in that exact style: blue-gold ornate armoured knight, closed faceless visor/crest (no face, no skin, no hair, still character-agnostic for future characters), posed in each dance (hip-hop step, chicken wings, twist, YMCA arms-up Y, macarena hand-behind-head + arm out). Generated at 1024 with the 7 emote sprites as style references, magenta-keyed to alpha, fitted to the same 120px height and centred box as the emote icons.
+- lobby-wheel.js CSS only: dial is now a frosted-glass disc (translucent radial background, blur(6px) saturate(1.12) backdrop-filter, glass rim highlight), slices are translucent so the lobby shows through, backdrop dim eased (.10 to .44), close button stays near-opaque, PETS pill slightly glassy. Same component serves both the dance and pet wheels, so both changed.
+- main.js wiring untouched (lobbyDanceEntries already points all 12 at icons/wheel/dance-<id>.webp).
+
+Static: node --check clean; 12 files verified; live ?wheel=dance 1280x720 screenshot check next (icons + glass).
