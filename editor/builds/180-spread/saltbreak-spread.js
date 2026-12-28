@@ -578,6 +578,7 @@ export async function composeSaltbreakSpread(renderer, THREE) {
 
   // ---- 5b. small houses along the new roads, from the project's own models
   let houses = 0;
+  let preparedHeights = [];
   try {
     const MODELS = [
       'models/br2/st/house-wood.glb',
@@ -592,9 +593,19 @@ export async function composeSaltbreakSpread(renderer, THREE) {
         root.updateMatrixWorld(true);
         const bb = new THREE.Box3().setFromObject(root);
         const size = bb.getSize(new THREE.Vector3());
+        // these packs are built from parts with their own scales, so never trust
+        // the native size: bring anything outside a house-sized range to 7.5 m
+        let fit = 1;
+        if (!(size.y > 3 && size.y < 14)) fit = 7.5 / Math.max(0.001, size.y);
+        if (fit !== 1) {
+          root.scale.multiplyScalar(fit);
+          root.updateMatrixWorld(true);
+          bb.setFromObject(root);
+        }
         root.position.y -= bb.min.y;          // stand it on y=0
-        return { root, w: size.x, d: size.z, h: size.y };
+        return { root, w: size.x * fit, d: size.z * fit, h: size.y * fit };
       });
+      preparedHeights = prepared.map((p) => +p.h.toFixed(1));
       const rand2 = rng(4242);
       const placed = [];
       const tooClose = (x, z, r) => placed.some((p) => Math.hypot(p.x - x, p.z - z) < r);
@@ -650,6 +661,7 @@ export async function composeSaltbreakSpread(renderer, THREE) {
     collidersSkipped,
     trees,
     houses,
+    houseHeight: preparedHeights,
     roadSegments: roadGroup.children.length,
     roadVerts,
   };
