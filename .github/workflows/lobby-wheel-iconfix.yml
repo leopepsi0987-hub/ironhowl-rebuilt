@@ -1,0 +1,39 @@
+name: lobby-wheel-iconfix
+on:
+  push:
+    paths:
+      - .github/workflows/lobby-wheel-iconfix.yml
+permissions:
+  contents: write
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Fix muse icon paths, commit, clean workflow
+        run: |
+          set -e
+          git config user.name "pally-bot"
+          git config user.email "pally-bot@users.noreply.github.com"
+          python3 - <<'PY'
+          p = "editor/builds/125-finished-game-v15-audio/main.js"
+          s = open(p, encoding="utf-8").read()
+          old = "out.push({ id, kind: 'muse', name, icon: `${LOBBY_WHEEL_ICON}muse-${id}.svg` });"
+          new = "out.push({ id, kind: 'muse', name, icon: `${LOBBY_WHEEL_ICON}muse-${id.replace(/^muse_/, '')}.svg` });"
+          assert s.count(old) == 1, ("anchor", s.count(old))
+          s = s.replace(old, new, 1)
+          open(p, "w", encoding="utf-8").write(s)
+          PY
+          D=editor/builds/125-finished-game-v15-audio
+          node --input-type=module --check < $D/main.js
+          grep -c "muse-\${id.replace" $D/main.js
+          git add -A
+          git commit -m "Build 125 lobby: fix muse dance icon paths (muse-*.svg, not muse-muse_*.svg)"
+          git push origin HEAD:main
+          git rm -q .github/workflows/lobby-wheel-iconfix.yml
+          git add -A
+          git commit -m "Remove lobby-wheel icon fix workflow"
+          git push origin HEAD:main
