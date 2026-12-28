@@ -332,3 +332,37 @@ The shield zoom (badge 1.8 / 0.95), the camera numbers, baked lighting, the four
 perf flags and the rack positions are unchanged. Static: node --check clean; the
 browser look on the live page (zoom=car, pet=leminha, zoom=gun1 at 1280x720) is
 the next check after this cap.
+
+## 2026-12-28 — Pally — The missing lobby wall: graffiti backdrop left behind the shortened bay
+
+Fares on his phone, 03:22: "Fix the gap dude there's literally a missing wall in
+the lobby lol".
+
+The hangar shell itself is watertight: side walls, far wall segments, lintel,
+roof slab and deck plane all still meet at the new numbers (checked with a ray
+cast of the full menu/zoom frustum against the shell boxes: zero escaping rays
+except through the bay opening). What was missing was the wall standing in that
+opening. The 24 Dec room-shortening moved the far wall from z -9 to -4 and made
+the opening 6.75 m tall, but the graffiti concrete wall that fills the bay
+(added 23 Dec, "graffiti wall fills the opening") stayed at z -14 with its old
+12.4 x 9.26 m size. At the old 5.2 m opening it covered the frame; at the new
+opening, 10 m from the far wall, it only covered the middle of the view: flat
+background colour showed above and on both sides of the sheet (about a 3 m band
+each side from the menu camera, worse on a portrait phone where the bay fills
+the screen), which reads as a missing back wall.
+
+Fix: the same `board()` call now places the concrete sheet at 13.2 x 9.86 m
+(same 1200x896 sheet aspect, tags undistorted) centred (0, 3.50, -4.9) — 0.4 m
+behind the outer face of the far wall, 7.5 cm clear of the bay apron boxes
+(-4.825 outward) and far from the frame and wall so no coplanar pair is
+introduced. Projecting the visible opening (|x| <= 5.6, 0 <= y <= 6.75 at z -4)
+onto z -4.9 for the menu camera in landscape 16:9 and portrait 0.4-0.56
+(including the +-0.06 yaw drift) and the car/badge/pet/gun zooms needs
+x [-6.24, 6.01], y [-0.32, 7.28]; the new sheet spans x [-6.6, 6.6],
+y [-1.43, 8.43], so every view lands inside the concrete with the tags intact
+(visible texture window ~u 0.03-0.96, v 0.11-0.88). MeshBasic, same texture
+and toneMapped setting as before, so it does not cast into the baked shadow map.
+
+Untouched: badge 1.8 / 0.95, car, pet pad, rack, anchors, camera numbers, zoom
+framing, the four perf flags, baked lighting. Static: node --check clean. Browser
+screenshots of the live page (portrait + landscape) to follow once this lands.
