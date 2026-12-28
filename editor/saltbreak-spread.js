@@ -738,6 +738,7 @@ export async function composeSaltbreakSpread(renderer, THREE) {
   // landmark costs draw calls, not hundreds of them.
   let bigHouse = null;
   let bigHouseLoot = [];
+  let bigHouseMats = null;
   try {
     const invisibleMat = new THREE.MeshBasicMaterial({ visible: false });
     const wallMats = [], glassMats = [], floorMats = [];
@@ -750,14 +751,33 @@ export async function composeSaltbreakSpread(renderer, THREE) {
       for (const m of ms) {
         if (!m || !m.isMaterial) continue;
         if (m.transparent || (typeof m.opacity === 'number' && m.opacity < 1)) glassMats.push(m);
-        else if (m.map) { if (sz.y < 1.5) floorMats.push(m); else wallMats.push(m); }
+        else if (sz.y < 1.5) floorMats.push(m); else wallMats.push(m);
       }
     });
-    const wallMat = wallMats[0] || new THREE.MeshLambertMaterial({ color: 0xd9d6cf });
-    const trimMat = wallMats[Math.min(wallMats.length - 1, 2)] || wallMat;
-    const floorMat = floorMats[0] || wallMat;
-    const glassMat = glassMats[0] || new THREE.MeshLambertMaterial({ color: 0x2b3b45 });
-
+    // Borrow the map's TEXTURES, not its patched materials. The map's materials
+    // run custom shader patches that read attributes our merged boxes do not
+    // carry, which is why the first version rendered as black cardboard. A plain
+    // Lambert with the same texture is lit normally and looks the same.
+    // Three ways a material can carry the map's look, in order of how safe they
+    // are on merged boxes: a plain Lambert over the same texture (lit, textured,
+    // no shader patches), else the map's own material with the attributes it
+    // needs (white vertex colour + terrain blend), else a lit colour.
+    const mkMat = (src, fallbackColor, opts = {}) => {
+      if (!src) return new THREE.MeshLambertMaterial({ color: fallbackColor, ...opts });
+      if (src.map) return new THREE.MeshLambertMaterial({ map: src.map, color: 0xffffff, ...opts });
+      const c = src.clone();
+      if ('metalness' in c) c.metalness = 0;
+      if ('roughness' in c) c.roughness = Math.max(0.7, c.roughness ?? 1);
+      if (c.color && (c.color.r + c.color.g + c.color.b) < 0.12) c.color = new THREE.Color(fallbackColor);
+      Object.assign(c, opts);
+      c.needsUpdate = true;
+      return c;
+    };
+    const wallMat = mkMat(wallMats[0], 0xd6d2ca);
+    const trimMat = mkMat(wallMats[Math.min(wallMats.length - 1, 2)] || wallMats[0], 0xc9c4bb);
+    const floorMat = mkMat(floorMats[0] || wallMats[0], 0xbdb8b0);
+    const glassMat = mkMat(glassMats[0], 0x8fb2c4, { transparent: true, opacity: 0.5 });
+    if (!wallMats.some((m) => m && m.map)) console.warn('[spread] big house: no wall texture on the map materials, falling back to the map material itself');
     const W = 26, D = 18, S = 3.8, TH = 0.45;      // house
     const CELL = 3, N = 13, MW = 2.45, MT = 0.35;  // maze cell, half-count, wall height/thickness
     const reach = N * CELL + 6;                    // half-size of the whole landmark
@@ -788,7 +808,7 @@ export async function composeSaltbreakSpread(renderer, THREE) {
     }
     if (site) {
       // ---- merged geometry helpers
-      const mkBuf = () => ({ pos: [], nor: [], uv: [], idx: [] });
+      const mkBuf = () => ({ pos: [], nor: [], uv: [], col: [], idx: [] });
       const pushBox = (b, w, h, d, x, y, z) => {
         const g = new THREE.BoxGeometry(w, h, d);
         const uv = g.attributes.uv;
@@ -805,6 +825,7 @@ export async function composeSaltbreakSpread(renderer, THREE) {
           b.pos.push(p.getX(i) + x, p.getY(i) + y, p.getZ(i) + z);
           b.nor.push(n.getX(i), n.getY(i), n.getZ(i));
           b.uv.push(u.getX(i), u.getY(i));
+          b.col.push(1, 1, 1);
         }
         for (let i = 0; i < ix.count; i++) b.idx.push(base + ix.getX(i));
         g.dispose();
@@ -814,6 +835,9 @@ export async function composeSaltbreakSpread(renderer, THREE) {
         g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
         g.setAttribute('normal', new THREE.Float32BufferAttribute(b.nor, 3));
         g.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
+        if (b.col.length) g.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3));
+        // the map's shaders read a terrain blend attribute; 0.12 is its grass value
+        g.setAttribute('terrainKind', new THREE.Float32BufferAttribute(new Float32Array(b.pos.length / 3).fill(0.12), 1));
         g.setIndex(b.idx);
         g.computeBoundingSphere();
         const m = new THREE.Mesh(g, mat);
@@ -1113,6 +1137,15 @@ export async function composeSaltbreakSpread(renderer, THREE) {
         loot.push(new THREE.Vector3(site.x + lx, site.y + 0.3, site.z + lz));
       }
       bigHouseLoot = loot;
+      // what the landmark actually ended up wearing, so a black render can be
+      // diagnosed from the live stats instead of another round of guesses
+      bigHouseMats = {
+        wall: wallMat.type, wallMap: !!wallMat.map, wallColor: wallMat.color ? wallMat.color.getHexString() : null,
+        trim: trimMat.type, trimMap: !!trimMat.map,
+        floorMap: !!floorMat.map, glassMap: !!glassMat.map,
+        wallTexCount: wallMats.filter((m) => m && m.map).length,
+        wallMatCount: wallMats.length,
+      };
       bigHouse = {
         x: site.x, y: site.y, z: site.z, w: W, d: D,
         mazeHalf: N * CELL, entrances: ENT.length,
@@ -1161,6 +1194,7 @@ export async function composeSaltbreakSpread(renderer, THREE) {
     cullItems: cullList.length,
     bigHouse,
     bigHouseLoot,
+    bigHouseMats,
     roadSegments: roadGroup.children.length,
     roadVerts,
   };
