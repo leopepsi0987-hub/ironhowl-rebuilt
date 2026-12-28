@@ -1,5 +1,4 @@
-import { applyLivery, liftPlanePaint } from '../livery.js';
-export function setupEntry({THREE,Mover,makeCharacter,playAnim,unarmedGroundGait,flattenVerdantProp,LITE,liteConvert,groundAt,rayHit,world}) {
+export function setupEntry({THREE,Mover,makeCharacter,playAnim,unarmedGroundGait,flattenVerdantProp,LITE,liteConvert,groundAt,rayHit,world,applyLivery,liftPlanePaint,liveryTexBase}) {
 // Offline staging avatar and transport drop.
 
 const v = (x,y,z) => new THREE.Vector3(x,y,z);
@@ -38,8 +37,8 @@ function prepareTransport(planeSource) {
   holder.updateMatrixWorld(true);
   const bb=new THREE.Box3().setFromObject(holder),c=bb.getCenter(new THREE.Vector3());
   plane.position.x-=c.x;plane.position.z-=c.z;holder.updateMatrixWorld(true);
-  liftPlanePaint(THREE,holder);
-  try{applyLivery(THREE,holder,{texBase:new URL('../tex/',import.meta.url).href,
+  if(liftPlanePaint)liftPlanePaint(THREE,holder);
+  try{if(applyLivery)applyLivery(THREE,holder,{texBase:liveryTexBase||'tex/',
     side:{w:4.4,h:4.4,z:6.0,y:3.55},w2:{w:6.6,z:5.6,y:2.15}});}
   catch(e){console.warn('[bay] livery failed',e);}
   return holder;

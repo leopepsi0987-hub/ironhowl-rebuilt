@@ -1,3 +1,4 @@
+import { applyLivery, liftPlanePaint } from './livery.js';
 import { LITE, liteConvert } from './br2-lite.js';
 import { prepareApprovedSkin, approvedSkinPlan, approvedSkinFor, applyApprovedSkin, releaseApprovedSkin, APPROVED_SKINS } from './approved-weapon-skins.js';
 
@@ -2569,7 +2570,7 @@ async function enterBRQueue(mapKey=curMode().mapKey,keys=matchList(G.sel,mapKey)
     if (renderer.shadowMap) renderer.shadowMap.autoUpdate = true; // lobby bakes its static shadow map with autoUpdate off
     if(G.musicOn)musicStart();
     world.launchBay.applyTextures();world.launchBay.step();world.launchBay.show({solo:BR_NO_BOTS});
-    q.entry=gameMotion('bay').setupEntry({THREE,Mover,makeCharacter,playAnim,unarmedGroundGait,flattenVerdantProp,LITE,liteConvert,groundAt,rayHit,world});
+    q.entry=gameMotion('bay').setupEntry({THREE,Mover,makeCharacter,playAnim,unarmedGroundGait,flattenVerdantProp,LITE,liteConvert,groundAt,rayHit,world,applyLivery,liftPlanePaint,liveryTexBase:'builds/155-airbase/tex/'});
     q.avatar=q.entry.makeQueueAvatar(G.sel.op);G.state='brQueue';resetTouchModes();ui.hideLoading();ui.showHud(true);
     showBRStage('PREPARING MAP','queue');
     const built=await ensureKeys(keys,{signal,title,onProgress:(f)=>{q.progress=f;}});
