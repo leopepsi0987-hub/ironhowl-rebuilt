@@ -1,5 +1,6 @@
 // Freeport (ffbay): the Free Fire-style BR island. Asset list only - all
-// geometry is built procedurally in ff-world.js from our own CC0 photo tiles.
+// geometry is built procedurally in ff-world.js from our own
+// CC0 photo tiles.
 // The photo PBR tiles live in editor/lobby-tex/ (Poly Haven/ambientCG CC0) and
 // editor/models/arenas/tex/ (ambientCG CC0); nothing is taken from Free Fire.
 export const FF_TEX = {
@@ -8,6 +9,9 @@ export const FF_TEX = {
   ff_tex_deck: 'lobby-tex/deck_diff.ktx2',     // Corrugated Iron 02, 1k
   ff_tex_steel: 'lobby-tex/steel_diff.ktx2',   // Metal 049 A, 1k
   ff_tex_plate: 'lobby-tex/plate_diff.ktx2',   // Metal Plate, 1k
+  // Build 191: main.js bayKeys still asks for 'snd_gogo'; the waiting room plays
+  // editor/builds/191-spread/audio/go-go-go.mp3 itself, so the key only needs to exist.
+  snd_gogo: 'models/arenas/tex/dust.ktx2',
 };
 
 // Shared 512px ambientCG tiles already shipped for the squad arenas.
