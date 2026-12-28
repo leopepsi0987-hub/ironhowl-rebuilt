@@ -69,13 +69,14 @@ export function isCarPaintSlot(o, m) {
   return false;
 }
 
-function prepareClone(model, key) {
+function prepareClone(model, key, ownedMats) {
   if (key === 'car_gtr') {
     const detached = [];
     model.traverse((o) => { if (/^detach_bumper_[BF]_25$|^lights_position_front_and_back_glows/i.test(o.name)) detached.push(o); });
     for (const o of detached) o.removeFromParent();
   }
   const glassMat = new THREE.MeshBasicMaterial({ color: 0x263542, side: THREE.DoubleSide });
+  ownedMats.push(glassMat);
   model.traverse((mesh) => {
     if (!mesh.isMesh) return;
     const glass = /glass_windows|windowback|passwindows|frontrigthw|backdoorwin|frontwindow/i.test(mesh.name + ' ' + ((mesh.parent && mesh.parent.name) || ''));
@@ -85,6 +86,7 @@ function prepareClone(model, key) {
       const m = src.clone();
       m.transparent = false; m.opacity = 1; m.depthWrite = true;
       if (m.transmission) m.transmission = 0;
+      ownedMats.push(m);
       return m;
     };
     mesh.material = Array.isArray(mesh.material) ? mesh.material.map(solid) : solid(mesh.material);
@@ -95,7 +97,8 @@ export function makeLobbyCar(source, key, opts = {}) {
   const carId = opts.carId || String(key || '').replace(/^car_/, '');
   const skin = resolveStarterCarSkin(opts.skinId);
   const model = source.clone(true);
-  prepareClone(model, key);
+  const ownedMats = [];
+  prepareClone(model, key, ownedMats);
   if (key === 'car_gtr') model.rotation.y += Math.PI; // modeled facing +Z
   if (key === 'car_truck70') model.rotation.y -= Math.PI * 0.5; // modeled facing -X
   model.updateWorldMatrix(true, true);
@@ -122,6 +125,7 @@ export function makeLobbyCar(source, key, opts = {}) {
       if (!isCarPaintSlot(o, m)) return m;
       painted++;
       const n = m.clone();
+      ownedMats.push(n);
       n.map = tex;
       if (n.color) n.color.set('#ffffff');
       if (n.emissive) n.emissive.set('#000000'); // truck70 body atlas is emissive-white
@@ -136,7 +140,18 @@ export function makeLobbyCar(source, key, opts = {}) {
 
   const group = new THREE.Group();
   group.name = 'lobby-car-' + carId;
-  group.userData = { carId, skin: skin.id, painted };
+  // ownedMats = the materials cloned for this lobby copy only (glass/paint);
+  // disposeLobbyCar frees those on a paint swap without touching the cached
+  // source model or the shared skin textures.
+  group.userData = { carId, skin: skin.id, painted, ownedMats };
   group.add(model);
   return group;
+}
+
+export function disposeLobbyCar(group) {
+  if (!group) return;
+  const mats = group.userData && group.userData.ownedMats;
+  if (mats) for (const m of mats) { try { m.dispose(); } catch (e) {} }
+  if (group.userData) group.userData.ownedMats = null;
+  group.removeFromParent();
 }

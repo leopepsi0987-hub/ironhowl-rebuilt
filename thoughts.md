@@ -285,3 +285,18 @@ the fragment light loop cut from 2 directional + 5 point + 2 spot + hemi + ambie
 directional + 1 hemi. Not verified by eye: browser captures are capped until 28 Dec 00:00
 Algiers; node --check clean on all three Build 125 files. Next levers if the phone still
 drops frames: `?dynres=1`, `?lowfx=1`, `?lowenv=off`, and aniso 4 -> 2 on the photo sets.
+
+## 2026-12-28 — Pally — Lobby item zoom + swap (Build 125)
+
+Fares: "The lobby felt much better but still some delay here and there. Also clicking the weapon in the back, or the shield, or the pet or the car should allow you to zoom into them directly. For weapons you can see directly the weapons that have skins that you own and you can replace the current one with one you like, same as cars and same as the pet. For the build just zooming."
+
+New `lobby-zoom.js` plus hooks in `lobby-scene.js`, `main.js` and `lobby-car.js`. Tapping picks with a tap-only raycast against per-item world boxes with generous margins (rack guns get extra x reach but a small y margin so the stacked slots stay separate); a drag over 14 px is ignored and the lobby has no orbit to fight. The camera eases over 0.5 s to a framed close-up per item (55 fov, 68 on portrait so a portrait phone still lands closer than its pulled-back base camera) and flies back to the exact Fares numbers (radius 5.15, fov 80, pitch 0.075, target 1.15 / 4.30) from the stage's new `basePose`, the same function the normal menu frame now uses, so the return lands without a pop. The turntable spin is integrated in the stage so inspecting the car slows it to 0.02 rad/s and leaving resumes 0.1; other items keep the normal drift.
+
+Four decisions worth flagging:
+
+1. **The rack now shows the finish that is actually equipped.** The old showcase hardcoded arctic-howl on the AK and magma-core on the M4 even when matches would use stock; now `rackSkinFor` reads `G.sel.skinByWeapon` (`ih_skin_build125`) exactly like `selectedFinish` in matches. So picking STANDARD shows base guns and matches agree; a fresh device starts with plain rack guns until a finish is picked in the zoom panel.
+2. **Owned skins = the approved finishes for that weapon.** Armoury on main treats the approved finishes as READY TO TEST and `wallet.owned.skin` is never written, so filtering on it would show nothing. The zoom panel lists STANDARD plus the approved finishes for the tapped weapon: AK gets ARCTIC HOWL and CINDER, M4 gets MAGMA CORE, AWM STANDARD only.
+3. **Swaps happen in place.** `refreshRackGun` rebuilds just that pivot (old clone released with `releaseApprovedSkin`), `refreshLobbyPet` swaps only the pet (guest clones refreshed if a party is on the podium), and `refreshLobbyCar` frees the previous lobby car's cloned materials via the new `disposeLobbyCar` before rebuilding on the same anchor under the spinning pad. A car paint choice persists `G.sel.carSkin` in `ih_sel` and clears any `?car=` override so it sticks.
+4. **Test flags:** `?zoom=car|pet|badge|gun1|gun2|gun3|ak47|m4a1|awm` opens a view at boot. `?car=`, `?carmodel=`, `?rank=`, `?mode=` and the four perf flags, the badge 1.8 / 0.95, camera numbers, baked lighting, pad spin and rack positions are unchanged. The zoom's per-frame path is numeric interpolation into one reused override object: no allocations, no model rebuilds.
+
+Static: node --check clean on all four files; a stubbed-THREE Node harness exercised car/gun/badge/pet raycast picks, the 0.5 s fly-in to hold, car spin 0.02, fly-back to the base pose and tap-outside close. Browser and phone look, real-model framing and touch feel on the rack boxes are still to check.

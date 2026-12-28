@@ -1486,16 +1486,42 @@ floor.castShadow = false;
   // turntable, rack and opening in frame. Portrait still pulls back for width.
   const LOBBY_CAM_RADIUS = 5.15; // Fares's numbers 20:19 (radius 5.15, fov 80, pitch 0.075, target 1.15/4.30)
   const camTargetBase = camTarget.clone();
-  const state = { t: 0, fov: 0 };
+  const state = { t: 0, fov: 0, spin: 0 };
   const proj = new THREE.Vector3();
+  // Reused output for the base menu camera (no per-frame allocation).
+  const baseCam = { x: 0, y: 0, z: 0, tx: 0, ty: 1.15, tz: 4.30, fov: 80 };
 
-  function update(dt) {
+  function update(dt, spinSpeed) {
     state.t += dt;
     const t = state.t;
-    spin.rotation.y = t * 0.1;
+    // Turntable spin is integrated so the spy view can slow it without a jump
+    // (idle speed 0.1 rad/s is identical to the old t * 0.1).
+    state.spin += dt * (spinSpeed == null ? 0.1 : spinSpeed);
+    spin.rotation.y = state.spin;
     petMark.rotation.y = t * 1.1;
     petMark.rotation.x = Math.sin(t * 0.7) * 0.25;
     petMark.position.y = 0.6 + Math.sin(t * 1.8) * 0.045;
+  }
+
+  // Fares's menu camera numbers: radius 5.15, fov 80, pitch 0.075, target
+  // y 1.15 / z 4.30; portrait pulls back for width, slow idle yaw drift.
+  // Shared by the menu frame, the zoom fly-back target and visual picking.
+  function computeBaseCam(cam, t, out) {
+    const aspect = cam.aspect || 1;
+    const OC = window.__LOBBY_CAM;
+    const fov = OC ? OC.fov : 80;
+    const radius = (OC ? OC.radius : LOBBY_CAM_RADIUS) * (OC ? 1 : (aspect < 1 ? 1 + (1 - aspect) * 0.9 : 1));
+    const yaw = Math.sin(t * 0.12) * 0.06; // slow drift, the standalone's idle sway
+    const pitch = OC ? OC.pitch : 0.075;
+    const cp = Math.cos(pitch);
+    const ty = OC ? OC.ty : camTargetBase.y;
+    const tz = OC ? OC.tz : camTargetBase.z;
+    out.x = Math.sin(yaw) * cp * radius;
+    out.y = ty + Math.sin(pitch) * radius;
+    out.z = tz + Math.cos(yaw) * cp * radius;
+    out.tx = 0; out.ty = ty; out.tz = tz;
+    out.fov = fov;
+    return out;
   }
 
   function placeLabels(lobby, cam) {
@@ -1516,7 +1542,8 @@ floor.castShadow = false;
   // Everything it needs from the game comes in `ctx` so the module stays free
   // of game state.
   function frame(dt, ctx) {
-    update(dt);
+    const zoom = ctx && ctx.zoom;
+    update(dt, zoom && zoom.active ? zoom.spin : 0.1);
     const t = state.t;
     const lobby = ctx && ctx.lobby;
     if (!lobby) return;
@@ -1550,21 +1577,19 @@ floor.castShadow = false;
     });
     const cam = lobby.cam;
     if (cam) {
-      const aspect = cam.aspect || 1;
-      const OC = window.__LOBBY_CAM;
-      const fov = OC ? OC.fov : 80;
-      if (fov !== state.fov) { state.fov = fov; cam.fov = fov; cam.updateProjectionMatrix(); }
-      const radius = (OC ? OC.radius : LOBBY_CAM_RADIUS) * (OC ? 1 : (aspect < 1 ? 1 + (1 - aspect) * 0.9 : 1));
-      const yaw = Math.sin(t * 0.12) * 0.06; // slow drift, the standalone's idle sway
-      const pitch = OC ? OC.pitch : 0.075;
-      const cp = Math.cos(pitch);
-      if (OC) camTarget.set(0, OC.ty, OC.tz); else camTarget.copy(camTargetBase);
       const tgt = camTarget; // reused: no per-frame Vector3 allocation
-      cam.position.set(
-        tgt.x + Math.sin(yaw) * cp * radius,
-        tgt.y + Math.sin(pitch) * radius,
-        tgt.z + Math.cos(yaw) * cp * radius
-      );
+      if (zoom && zoom.active) {
+        // Lobby item zoom (lobby-zoom.js): the close-up pose is computed there
+        // and handed in each frame; no allocation on this path either.
+        if (zoom.fov !== state.fov) { state.fov = zoom.fov; cam.fov = zoom.fov; cam.updateProjectionMatrix(); }
+        cam.position.set(zoom.x, zoom.y, zoom.z);
+        tgt.set(zoom.tx, zoom.ty, zoom.tz);
+      } else {
+        computeBaseCam(cam, t, baseCam);
+        if (baseCam.fov !== state.fov) { state.fov = baseCam.fov; cam.fov = baseCam.fov; cam.updateProjectionMatrix(); }
+        cam.position.set(baseCam.x, baseCam.y, baseCam.z);
+        tgt.set(baseCam.tx, baseCam.ty, baseCam.tz);
+      }
       cam.lookAt(tgt);
       cam.updateMatrixWorld();
       placeLabels(lobby, cam);
@@ -1615,6 +1640,7 @@ floor.castShadow = false;
     dispose,
     info,
     anchorPos,
+    basePose(cam, out) { return computeBaseCam(cam, state.t, out); },
     photoReady,
     textureReady,
     get texturesLoaded() { return textureState.loaded; },

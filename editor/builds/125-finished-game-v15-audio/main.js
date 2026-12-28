@@ -1,5 +1,5 @@
 import { LITE, liteConvert } from './br2-lite.js';
-import { prepareApprovedSkin, approvedSkinPlan, approvedSkinFor, applyApprovedSkin, releaseApprovedSkin } from './approved-weapon-skins.js';
+import { prepareApprovedSkin, approvedSkinPlan, approvedSkinFor, applyApprovedSkin, releaseApprovedSkin, APPROVED_SKINS } from './approved-weapon-skins.js';
 
 import { restoreReloadBase, stepMovingRifleReload, clearReloadBridge } from './moving-rifle-reload.js';
 import { hudArt, gunArt, ammoArt, nadeArt, swapHudState } from './hud-art.js';
@@ -32,8 +32,9 @@ import { showBuyView, closeBuyView, tickBuyView } from './clash-shop.js';
 import { composeBr2World } from './br2-water-preview.js';
 import { composeFfWorld } from './ff-world.js';
 import { createLobbyStage } from './lobby-scene.js';
-import { makeLobbyCar, resolveStarterCarSkin } from './lobby-car.js';
-import { resolveRank } from './ranks.js';
+import { makeLobbyCar, resolveStarterCarSkin, STARTER_CAR_SKINS, disposeLobbyCar } from './lobby-car.js';
+import { resolveRank, rankLabel } from './ranks.js';
+import { createLobbyZoom } from './lobby-zoom.js';
 
 import { bodyPoint, trackBody } from './br-target.js';
 import { makeCar, stepCar, carFooting, setCarFooting } from './br-vehicles.js';
@@ -555,6 +556,7 @@ function runWarmJob(prep) {
 
 function startMatch(deployByAir = false) {
   clearTimeout(G._menuT);
+  if (lobbyZoom) lobbyZoom.cancel();
   applyRenderScale(true);
   if (renderer.shadowMap) renderer.shadowMap.autoUpdate = true; // lobby bakes its static shadow map with autoUpdate off
   G._layoutApplied = false;
@@ -1507,7 +1509,8 @@ function updateLeaves(leaves, dt, t) {
 }
 
 // ---------- lobby scene (original-style dark studio + character + pet) ----------
-const lobby = { scene: null, cam: null, char: null, pet: null, petBaseY: 0, guests:[], project:new THREE.Vector3(), stage: null, car: null, carId: null, carSkin: null };
+const lobby = { scene: null, cam: null, char: null, pet: null, petBaseY: 0, guests:[], project:new THREE.Vector3(), stage: null, car: null, carId: null, carSkin: null, showcase: null, rackGuns: [] };
+let lobbyZoom = null;
 // menu scene = the Frostline Bay hangar from editor/lobby-pally.html, built by
 // lobby-scene.js. If that stage ever fails to build, the old backdrop takes over.
 function buildLobbyScene() {
@@ -1610,7 +1613,7 @@ async function stageRankBadge() {
 // ---- player's car on the bay turntable (default corvette; ?carmodel= and ?car= for tests) ----
 const LOBBY_CAR_MODELS = ['corvette', 'gtr', 'monster', 'truck70'];
 const LOBBY_CAR_MODEL_QUERY = (URLQ.get('carmodel') || '').toLowerCase();
-const LOBBY_CAR_SKIN_QUERY = (URLQ.get('car') || '').toLowerCase();
+let LOBBY_CAR_SKIN_QUERY = (URLQ.get('car') || '').toLowerCase();
 function ownedLobbyCarId() {
   if (LOBBY_CAR_MODELS.includes(LOBBY_CAR_MODEL_QUERY)) return LOBBY_CAR_MODEL_QUERY;
   const owned = ownedCars();
@@ -1621,7 +1624,130 @@ function lobbyCarSkinId() {
   return resolveStarterCarSkin(wanted).id;
 }
 
+// ---- lobby rack showcase, pet and car rebuild helpers ----
+// Each helper swaps one item in place so the lobby zoom panel updates the
+// displayed item without rebuilding the whole menu scene; old copies dispose.
+const RACK_SLOTS = [[4.552, 3.12, 3.219], [4.552, 2.44, 3.219], [4.552, 1.76, 3.219]];
+const RACK_SHOWCASE_GUNS = ['ak47', 'm4a1', 'awm'];
+function rackSkinFor(id) {
+  const chosen = G.sel.skinByWeapon?.[id];
+  return approvedSkinFor(chosen, id) ? chosen : null;
+}
+function clearShowcase() {
+  for (const g of lobby.rackGuns) if (g.model) releaseApprovedSkin(g.model);
+  lobby.rackGuns.length = 0;
+  if (lobby.showcase) { lobby.showcase.removeFromParent(); lobby.showcase = null; }
+}
+function makeRackGun(id, i, show) {
+  const src = A.weapons && A.weapons[id];
+  if (!src) return null;
+  const m = src.clone(true);
+  m.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+  const box = new THREE.Box3().setFromObject(m);
+  const size = box.getSize(new THREE.Vector3());
+  const c = box.getCenter(new THREE.Vector3());
+  m.position.sub(c);
+  const pivot = new THREE.Group();
+  pivot.add(m);
+  const s = 1.05 / Math.max(size.x, size.y, size.z);
+  m.scale.setScalar(s);
+  m.position.multiplyScalar(s);
+  // armory wall rack slots: rack matrix (4.65, 2.44, 3.0) ry -0.42, slots local (0, +0.68/0/-0.68, 0.24)
+  pivot.position.set(RACK_SLOTS[i][0], RACK_SLOTS[i][1], RACK_SLOTS[i][2]);
+  pivot.rotation.set(0, i === 1 ? 2.7216 : 1.1508, 0); // M4A1 model points along Z, turn it to lie along the rack like the AK
+  pivot.scale.setScalar(1); // AWM is a full rifle, same length class as the AK/M4
+  show.add(pivot);
+  const entry = { id, pivot, model: m, skin: null };
+  const skin = rackSkinFor(id);
+  if (skin) {
+    entry.skin = skin;
+    prepareApprovedSkin(skin).then((ok) => {
+      if (!ok || !lobby.rackGuns.includes(entry) || entry.model !== m) return;
+      applyApprovedSkin(m, skin, id, lobby.cam);
+    }).catch(() => {});
+  }
+  return entry;
+}
+function buildShowcase(charAnchor) {
+  clearShowcase();
+  if (!lobby.stage || !charAnchor) return;
+  const show = new THREE.Group();
+  show.name = 'lobby-showcase';
+  lobby.scene.add(show);
+  lobby.showcase = show;
+  const haveAll = RACK_SHOWCASE_GUNS.every((id) => A.weapons && A.weapons[id]);
+  if (!haveAll) {
+    ensureKeys(RACK_SHOWCASE_GUNS, { silent: true }).then(() => {
+      if (lobby.showcase === show) menuScene();
+    }).catch(() => {});
+    return;
+  }
+  RACK_SHOWCASE_GUNS.forEach((id, i) => {
+    const entry = makeRackGun(id, i, show);
+    if (entry) lobby.rackGuns.push(entry);
+  });
+}
+function refreshRackGun(id) {
+  const i = RACK_SHOWCASE_GUNS.indexOf(id);
+  if (i < 0 || !lobby.showcase) return;
+  const old = lobby.rackGuns.find((g) => g.id === id);
+  if (old) {
+    if (old.model) releaseApprovedSkin(old.model);
+    old.pivot.removeFromParent();
+    const idx = lobby.rackGuns.indexOf(old);
+    if (idx >= 0) lobby.rackGuns.splice(idx, 1);
+  }
+  const entry = makeRackGun(id, i, lobby.showcase);
+  if (entry) lobby.rackGuns.push(entry);
+}
+function refreshLobbyPet() {
+  if (!lobby.scene) return;
+  if (lobby.pet) { lobby.pet.removeFromParent(); lobby.pet = null; }
+  const charAnchor = lobby.stage ? lobby.stage.anchorPos('character') : null;
+  const petAnchor = lobby.stage ? lobby.stage.anchorPos('pet') : null;
+  const petDef = PETS.find(pt => pt.id === G.sel.pet);
+  if (petDef && petDef.model && A.gltf[petDef.model]) {
+    const pet = A.gltf[petDef.model].scene.clone(true);
+    const box = new THREE.Box3().setFromObject(pet);
+    const size = box.getSize(new THREE.Vector3());
+    pet.scale.multiplyScalar(0.42 / Math.max(size.x, size.y, size.z));
+    const box2 = new THREE.Box3().setFromObject(pet);
+    // on the pet pad in the bay; on the old backdrop, left of the character
+    if (petAnchor && charAnchor) pet.position.set(charAnchor.x + 1.05, petAnchor.y - box2.min.y, charAnchor.z - 0.75);
+    else if (petAnchor) pet.position.set(petAnchor.x, petAnchor.y - box2.min.y, petAnchor.z);
+    else pet.position.set(-0.95, -box2.min.y, 0.3);
+    lobby.petBaseY = pet.position.y; lobby.petBaseX = pet.position.x;
+    pet.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+    lobby.scene.add(pet);
+    lobby.pet = pet; lobby.petBaseScale = pet.scale.clone();
+  }
+}
+function refreshLobbyCar() {
+  if (!lobby.scene) return;
+  const carAnchor = lobby.stage && lobby.stage.anchors ? lobby.stage.anchors.car : null;
+  if (!carAnchor) return;
+  if (lobby.car) { disposeLobbyCar(lobby.car); lobby.car = null; }
+  const carId = ownedLobbyCarId();
+  const key = 'car_' + carId;
+  const skinId = lobbyCarSkinId();
+  lobby.carId = carId; lobby.carSkin = skinId;
+  const placeCar = () => {
+    if (!lobby.scene || !carAnchor.parent) return;
+    const src = A.gltf[key];
+    if (!src || !src.scene) return;
+    if (lobby.car) { disposeLobbyCar(lobby.car); lobby.car = null; }
+    const car = makeLobbyCar(src.scene, key, { carId, skinId });
+    car.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+    car.position.set(0, -0.018, 0); // tyres sit on the turntable plate, 1.8 cm below the anchor origin
+    carAnchor.add(car);
+    lobby.car = car;
+  };
+  if (isLoaded(key)) placeCar();
+  else ensureQuiet([key]).then((ok) => { if (ok && G.state === 'menu') menuScene(); }).catch(() => {});
+}
+
 function menuScene() {
+  if (lobbyZoom) lobbyZoom.cancel();
   // (re)spawn the lobby character + pet from current selection
   const charAnchor = lobby.stage ? lobby.stage.anchorPos('character') : null;
   const petAnchor = lobby.stage ? lobby.stage.anchorPos('pet') : null;
@@ -1638,85 +1764,11 @@ function menuScene() {
   // like the original lobby: no gun in hand here; weapons show in-match only
   attachPack(lobby.char, G.sel.pack);
 
-  if (lobby.pet) { lobby.scene.remove(lobby.pet); lobby.pet = null; }
-  const petDef = PETS.find(pt => pt.id === G.sel.pet);
-  if (petDef && petDef.model && A.gltf[petDef.model]) {
-    const pet = A.gltf[petDef.model].scene.clone(true);
-    const box = new THREE.Box3().setFromObject(pet);
-    const size = box.getSize(new THREE.Vector3());
-    pet.scale.multiplyScalar(0.42 / Math.max(size.x, size.y, size.z));
-    const box2 = new THREE.Box3().setFromObject(pet);
-    // on the pet pad in the bay; on the old backdrop, left of the character
-    if (petAnchor && charAnchor) pet.position.set(charAnchor.x + 1.05, petAnchor.y - box2.min.y, charAnchor.z - 0.75);
-    else if (petAnchor) pet.position.set(petAnchor.x, petAnchor.y - box2.min.y, petAnchor.z);
-    else pet.position.set(-0.95, -box2.min.y, 0.3);
-    lobby.petBaseY = pet.position.y; lobby.petBaseX = pet.position.x;
-    pet.traverse((o) => { if (o.isMesh) o.castShadow = false; });
-    lobby.scene.add(pet);
-    lobby.pet = pet; lobby.petBaseScale=pet.scale.clone();
-  }
+  refreshLobbyPet();
   // ---- player's car on the turntable (child of anchor_car -> spin, so it turns with the pad) ----
-  if (lobby.car) { lobby.car.removeFromParent(); lobby.car = null; }
-  const carAnchor = lobby.stage && lobby.stage.anchors ? lobby.stage.anchors.car : null;
-  if (carAnchor) {
-    const carId = ownedLobbyCarId();
-    const key = 'car_' + carId;
-    const skinId = lobbyCarSkinId();
-    lobby.carId = carId; lobby.carSkin = skinId;
-    const placeCar = () => {
-      if (!lobby.scene || !carAnchor.parent) return;
-      const src = A.gltf[key];
-      if (!src || !src.scene) return;
-      if (lobby.car) { lobby.car.removeFromParent(); lobby.car = null; }
-      const car = makeLobbyCar(src.scene, key, { carId, skinId });
-      car.traverse((o) => { if (o.isMesh) o.castShadow = false; });
-      car.position.set(0, -0.018, 0); // tyres sit on the turntable plate, 1.8 cm below the anchor origin
-      carAnchor.add(car);
-      lobby.car = car;
-    };
-    if (isLoaded(key)) placeCar();
-    else ensureQuiet([key]).then((ok) => { if (ok && G.state === 'menu') menuScene(); }).catch(() => {});
-  }
-  // ---- lobby showcase: three best guns standing behind the operative ----
-  if (lobby.showcase) { lobby.scene.remove(lobby.showcase); lobby.showcase = null; }
-  if (lobby.stage && charAnchor) {
-    const show = new THREE.Group();
-    show.name = 'lobby-showcase';
-    lobby.scene.add(show);
-    lobby.showcase = show;
-    const gunPick = [['ak47', 'arctic-howl'], ['m4a1', 'magma-core'], ['awm', '']];
-    const haveAll = gunPick.every(([id]) => A.weapons && A.weapons[id]);
-    if (!haveAll) {
-      ensureKeys(gunPick.map(([id]) => id), { silent: true }).then(() => {
-        if (lobby.showcase === show) menuScene();
-      }).catch(() => {});
-    } else {
-      const zBack = charAnchor.z - 2.05;
-      gunPick.forEach(([id, skin], i) => {
-        const src = A.weapons[id];
-        if (!src) return;
-        const m = src.clone(true);
-        m.traverse((o) => { if (o.isMesh) o.castShadow = false; });
-        const box = new THREE.Box3().setFromObject(m);
-        const size = box.getSize(new THREE.Vector3());
-        const c = box.getCenter(new THREE.Vector3());
-        m.position.sub(c);
-        const pivot = new THREE.Group();
-        pivot.add(m);
-        const s = 1.05 / Math.max(size.x, size.y, size.z);
-        m.scale.setScalar(s);
-        m.position.multiplyScalar(s);
-        // armory wall rack slots: rack matrix (4.65, 2.44, 0.22) ry -0.42, slots local (0, +0.68/0/-0.68, 0.24)
-        // rack matrix now (4.65, 2.44, 3.0) ry -0.42 (rack pulled 2.78 m closer)
-        const rackSlots = [[4.552, 3.12, 3.219], [4.552, 2.44, 3.219], [4.552, 1.76, 3.219]];
-        pivot.position.set(rackSlots[i][0], rackSlots[i][1], rackSlots[i][2]);
-        pivot.rotation.set(0, i === 1 ? 2.7216 : 1.1508, 0); // M4A1 model points along Z, turn it to lie along the rack like the AK
-        pivot.scale.setScalar(1); // AWM is a full rifle, same length class as the AK/M4
-        show.add(pivot);
-        prepareApprovedSkin(skin).then((ok) => { if (ok) applyApprovedSkin(m, skin, id, lobby.cam); }).catch(() => {});
-      });
-    }
-  }
+  refreshLobbyCar();
+  // ---- lobby showcase: three best guns standing on the rack in local coordinates ----
+  buildShowcase(charAnchor);
   refreshGuestStage();
   void stageRankBadge();
   if (lobby.stage && lobby.stage.bakeShadow) lobby.stage.bakeShadow();
@@ -1743,7 +1795,11 @@ function refreshGuestStage(){
 }
 
 function lobbyFrame(dt) {
-  if (lobby.stage) { lobby.stage.frame(dt, { lobby, G, renderer }); return; }
+  if (lobby.stage) {
+    const zoom = lobbyZoom ? lobbyZoom.frame(dt) : null;
+    lobby.stage.frame(dt, { lobby, G, renderer, zoom });
+    return;
+  }
   gameMotion('lobby')?.lobbyFrame(dt,{THREE,lobby,G,playlistFor,updateLeaves,renderer});
 }
 
@@ -2442,10 +2498,13 @@ const DEFS_PET_OK = (k) => PET_KEYS.has(k);
       const pk = (G.sel.pet && G.sel.pet !== 'none') ? 'pet_' + G.sel.pet : null;
       if (pk && DEFS_PET_OK(pk) && !isLoaded(pk)) {
         const ok = await ensureKeys([pk], { title: G.sel.pet.toUpperCase() + ' · PET' });
-        if(G.sel.pet!==choice)return;
-        if (!ok) { G.sel.pet = lastPet; ui.buildLobby(G.sel, lobbyActions); return; }
+        if(G.sel.pet!==choice)return false;
+        if (!ok) { G.sel.pet = lastPet; ui.buildLobby(G.sel, lobbyActions); if (lobbyZoom) lobbyZoom.refresh(); return false; }
       }
-      lastPet = G.sel.pet; saveSel(); if (G.state === 'menu') menuScene();
+      lastPet = G.sel.pet; saveSel();
+      if (G.state === 'menu') { refreshLobbyPet(); if (G.party.length || lobby.guests.length) refreshGuestStage(); }
+      if (lobbyZoom) lobbyZoom.refresh();
+      return true;
     },
     onPack: async () => {
       const choice=G.sel.pack;
@@ -2520,6 +2579,66 @@ const DEFS_PET_OK = (k) => PET_KEYS.has(k);
   if (TESTMODE) window.__partyForReview = lobbyActions.setParty;
   ui.buildLobby(G.sel, lobbyActions);
   menuScene();
+  // ---- Frostline Bay lobby item zoom + swap (?zoom=car|pet|badge|gun1|gun2|gun3|ak47|m4a1|awm) ----
+  lobbyZoom = createLobbyZoom({
+    canvas,
+    getStage: () => lobby.stage,
+    getCam: () => lobby.cam,
+    getState: () => G.state,
+    getRackGuns: () => lobby.rackGuns,
+    getBadge: () => rankRoot,
+    getPet: () => lobby.pet,
+    getCar: () => lobby.car,
+    getWeaponName: (id) => (WEAPONS[id] ? WEAPONS[id].name : String(id).toUpperCase()),
+    getWeaponSkins: (wep) => {
+      const current = G.sel.skinByWeapon?.[wep] || null;
+      const list = [{ id: null, name: 'STANDARD', sub: 'NO FINISH', img: null, current: !current }];
+      for (const sk of APPROVED_SKINS) if (sk.wep === wep) list.push({ id: sk.id, name: sk.name, sub: sk.sub || 'FINISH', img: sk.img, current: current === sk.id });
+      return list;
+    },
+    onSkin: async (wep, id) => {
+      const ok = await lobbyActions.onSkin(wep, id);
+      if (!ok) return false;
+      refreshRackGun(wep);
+      return true;
+    },
+    getCarChoices: () => STARTER_CAR_SKINS.map((s) => ({
+      id: s.id, name: s.name, current: lobbyCarSkinId() === s.id,
+      swatch: s.stock ? 'linear-gradient(135deg,#9aa1a8,#3c434b)' : 'linear-gradient(135deg,' + s.base + ',' + s.accent + ')',
+    })),
+    onCarSkin: (id) => {
+      G.sel.carSkin = resolveStarterCarSkin(id).id;
+      LOBBY_CAR_SKIN_QUERY = '';
+      saveSel();
+      refreshLobbyCar();
+      return true;
+    },
+    getPetChoices: () => PETS
+      .filter((pt) => pt.id === 'none' || pt.id === 'carrot' || owns('pet', pt.id))
+      .map((pt) => ({ id: pt.id, name: pt.name, img: pt.id === 'none' ? null : `art/pets/${pt.id}.webp`, current: G.sel.pet === pt.id })),
+    onPet: async (id) => {
+      if (G.sel.pet === id) return true;
+      G.sel.pet = id;
+      return await lobbyActions.onPet();
+    },
+    getBadgeInfo: () => {
+      const tier = resolveRank(G.sel.mode);
+      return { tier, label: rankLabel(tier), mode: curMode() ? curMode().name : '' };
+    },
+    isBlocked: () => {
+      if (G.state !== 'menu' || !lobby.stage) return true;
+      const sheet = document.getElementById('sheet');
+      if (sheet && sheet.classList.contains('open')) return true;
+      const loading = document.getElementById('loading');
+      if (loading && loading.style.display !== 'none') return true;
+      const pause = document.getElementById('pausemenu');
+      if (pause && pause.style.display === 'flex') return true;
+      return false;
+    },
+  });
+  window.__lobbyZoom = lobbyZoom;
+  const zoomQuery = (URLQ.get('zoom') || '').toLowerCase();
+  if (zoomQuery) lobbyZoom.debugFocus(zoomQuery);
   // not once: every tap retries the unlock, so music that was still downloading
   // during the first tap starts as soon as its decode lands
   const firstGesture = () => { audioUnlock(); if (G.musicOn && G.state === 'menu') musicStart(); };
