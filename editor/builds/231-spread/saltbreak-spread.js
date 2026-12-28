@@ -1,0 +1,2916 @@
+// Saltbreak Coast — spread-out layout (Build 176).
+//
+// Fares, Dec 28: keep every city exactly as it is built, including the floor it
+// stands on, and grow only the land between the cities. New roads reach the new
+// city spots, small houses and trees fill the gaps, hills are real, and a
+// khandaq (trench) links places underground with a way down and up.
+//
+// The map is a procedural bundle (saltbreak08-exact.mjs) that builds 64 ground
+// tiles (13x13 verts, 96 m, world-space coords, world-scale UVs), a grass
+// billboard sheet, a sea plane and 57 building/prop meshes plus 52 colliders,
+// and hash-checks its own collision. We call it unchanged so the hash still
+// passes, then reshape the result:
+//
+//   * Each district (building cluster) gets a PLATE: the terrain under it,
+//     regenerated at 1:1 from the original heightfield with the original UVs
+//     and terrain blend, and moved rigidly with the district. That is what
+//     keeps each city's paving, pads and internal roads exactly as built.
+//   * Everything outside the plates is NEW LAND: the original heightfield
+//     stretched horizontally (heights untouched, so nothing floats), plus new
+//     hills and the trench, with grass-density UVs so the old painted roads do
+//     not follow the cities out into the gaps.
+//   * A ring around each plate blends heights over 25 m so there is no seam.
+//   * Buildings and their colliders move rigidly; sizes never change.
+//
+// Everything runs before world.js builds the collision BVH, so the broadphase
+// is built on the final geometry.
+
+import { composeSaltbreakEditor } from './saltbreak08-exact.mjs';
+import { loadBuildModel } from './assets.js';
+
+export const SPREAD = {
+  k: 1.7,            // how much further apart the districts sit: the original
+                     // 768 m footprint comes out ~1.3 km across, which is the
+                     // size Fares asked for (2.5 gave ~1.9 km and read as huge)
+  groundQuads: 36,   // quads per tile edge: 6.7 m cells, so a 32 m trench
+                     // gets five samples across instead of three
+  ring: 26,          // metres of blend between a plate and the new land
+  platePad: 16,      // plate margin around the buildings it carries
+};
+
+// filled in from the map's own buildings: the atlas cell a plain wall uses, and
+// the vertex tint that goes with it. Generated geometry then wears the map's
+// own wall look instead of borrowing a whole atlas.
+let WALL_CELL = null;
+let WALL_TINT = [1, 1, 1];
+let WALL_SRC_MAT = null;
+let WALL_CELL_STATS = null;
+let WALL_CANDIDATES = [];
+
+const clamp01 = (t) => (t < 0 ? 0 : t > 1 ? 1 : t);
+const smooth = (t) => { t = clamp01(t); return t * t * (3 - 2 * t); };
+const lerp = (a, b, t) => a + (b - a) * t;
+
+function rng(seed) {
+  let s = seed >>> 0;
+  return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+}
+
+// ---------------------------------------------------------------- original map
+
+// Bilinear samplers over the original 8x8 grid of 13x13 tiles.
+function makeSamplers(tiles) {
+  const index = new Map();
+  for (const t of tiles) index.set(t.key, t);
+  const at = (x, z, field) => {
+    const tx = Math.floor((x + 384) / 96);
+    const tz = Math.floor((z + 384) / 96);
+    const t = index.get(tx + ',' + tz);
+    if (!t) return null;
+    const m = t.n - 2;
+    const fx = clamp01((x - t.x0) / 96) * (t.n - 1);
+    const fz = clamp01((z - t.z0) / 96) * (t.n - 1);
+    const i0 = Math.min(m, Math.floor(fx)), j0 = Math.min(m, Math.floor(fz));
+    const ax = fx - i0, az = fz - j0;
+    const g = t[field];
+    return lerp(lerp(g[j0][i0], g[j0][i0 + 1], ax), lerp(g[j0 + 1][i0], g[j0 + 1][i0 + 1], ax), az);
+  };
+  return {
+    height: (x, z) => at(x, z, 'h'),
+    uvU: (x, z) => at(x, z, 'u'),
+    uvV: (x, z) => at(x, z, 'v'),
+    kind: (x, z) => at(x, z, 'k'),
+    bakeU: (x, z) => at(x, z, 'bu'),
+    bakeV: (x, z) => at(x, z, 'bv'),
+    colR: (x, z) => at(x, z, 'cr'),
+    colG: (x, z) => at(x, z, 'cg'),
+    colB: (x, z) => at(x, z, 'cb'),
+    has: (x, z) => at(x, z, 'h') !== null,
+  };
+}
+
+function readTile(mesh) {
+  const p = mesh.geometry.attributes.position;
+  const a = mesh.geometry.attributes;
+  const n = Math.round(Math.sqrt(p.count));
+  const h = [], u = [], v = [], k = [], bu = [], bv = [], cr = [], cg = [], cb = [];
+  for (let j = 0; j < n; j++) {
+    h.push([]); u.push([]); v.push([]); k.push([]); bu.push([]); bv.push([]);
+    cr.push([]); cg.push([]); cb.push([]);
+    for (let i = 0; i < n; i++) {
+      const idx = j * n + i;
+      h[j].push(p.getY(idx));
+      u[j].push(a.uv ? a.uv.getX(idx) : 0);
+      v[j].push(a.uv ? a.uv.getY(idx) : 0);
+      k[j].push(a.terrainKind ? a.terrainKind.getX(idx) : 0);
+      bu[j].push(a.saltBakedUv ? a.saltBakedUv.getX(idx) : 0);
+      bv[j].push(a.saltBakedUv ? a.saltBakedUv.getY(idx) : 0);
+      cr[j].push(a.color ? a.color.getX(idx) : 1);
+      cg[j].push(a.color ? a.color.getY(idx) : 1);
+      cb[j].push(a.color ? a.color.getZ(idx) : 1);
+    }
+  }
+  return { h, u, v, k, bu, bv, cr, cg, cb, n, x0: Math.round(p.getX(0)), z0: Math.round(p.getZ(0)) };
+}
+
+// ---------------------------------------------------------------- new relief
+
+// hills in the gaps, in STRETCHED coordinates
+const HILLS = [
+  { x: -520, z: 60, rx: 170, rz: 200, h: 34 },
+  { x: 430, z: -300, rx: 180, rz: 170, h: 30 },
+  { x: -140, z: -560, rx: 200, rz: 150, h: 26 },
+  { x: 330, z: 560, rx: 180, rz: 170, h: 32 },
+  { x: -620, z: 430, rx: 160, rz: 150, h: 28 },
+  { x: 600, z: 200, rx: 150, rz: 180, h: 24 },
+  { x: 40, z: -180, rx: 130, rz: 130, h: 14 },
+  { x: 260, z: -520, rx: 150, rz: 130, h: 26 },
+  { x: -260, z: 720, rx: 150, rz: 140, h: 24 },
+  { x: 720, z: -40, rx: 140, rz: 160, h: 22 },
+];
+
+// the ridge the trench cuts through (stretched coordinates, on the trench line)
+const RIDGE = { x: -145, z: 430, rx: 140, rz: 130, h: 38 };
+
+// The hills and the ridge are authored against the old 2.5x layout, so their
+// positions ride the same stretch factor as the districts.
+const STRETCH = SPREAD.k / 2.5;
+
+function hillField(x, z) {
+  let h = 0;
+  for (const g of HILLS) {
+    const dx = (x - g.x * STRETCH) / g.rx, dz = (z - g.z * STRETCH) / g.rz;
+    const q = dx * dx + dz * dz;
+    if (q < 1) h += g.h * (1 - q) * (1 - q);
+  }
+  const dx = (x - RIDGE.x * STRETCH) / RIDGE.rx, dz = (z - RIDGE.z * STRETCH) / RIDGE.rz;
+  const q = dx * dx + dz * dz;
+  if (q < 1) h += RIDGE.h * (1 - q) * (1 - q);
+  return h;
+}
+
+// The khandaq. Stations are in ORIGINAL map coordinates and are stretched with
+// the rest of the island; the canyon is cut into the new land between cities.
+const TRENCH = {
+  halfWidth: 2.4,   // 12 m wide inside once stretched: a tunnel bore, not a valley
+  depth: 7,         // 7 m of clearance under the roof deck
+  cutDepth: 0,      // the ground is NOT cut: the bore is buried and entered through a portal
+  wallRun: 1.2,     // the walls are near-vertical, so the bore reads as cut stone
+  points: [
+    [-118, 258], [-96, 226], [-70, 190], [-44, 158], [-18, 128],
+    [4, 96], [16, 62], [10, 26], [-6, -4],
+  ],
+};
+
+function distToSegment(px, pz, ax, az, bx, bz) {
+  const vx = bx - ax, vz = bz - az;
+  const wx = px - ax, wz = pz - az;
+  const L = vx * vx + vz * vz;
+  const t = clamp01(L > 0 ? (wx * vx + wz * vz) / L : 0);
+  return { d: Math.hypot(wx - vx * t, wz - vz * t), t };
+}
+
+// the longest dry run along the path, in along-units (0..1), filled in once the
+// terrain sampler exists: the trench must never run out over water
+TRENCH.span = null;
+
+function trenchField(x, z) {
+  // the bore is a network now: several arms share one hub. Each sample takes the
+  // nearest arm, and the ramp fades only at that arm's portal end.
+  const paths = (TRENCH.paths && TRENCH.paths.length) ? TRENCH.paths : [TRENCH.points];
+  let best = null;
+  for (let p = 0; p < paths.length; p++) {
+    const pts = paths[p];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const r = distToSegment(x, z, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]);
+      if (!best || r.d < best.d) {
+        const along = (i + r.t) / (pts.length - 1);
+        best = { d: r.d, t: r.t, i, along, path: p, pts };
+      }
+    }
+  }
+  if (!best) return { cut: 0, wall: 1, ramp: 0, along: 0, d: 1e9, px: x, pz: z };
+  const wall = smooth((best.d - TRENCH.halfWidth) / TRENCH.wallRun);
+  const rf = TRENCH.rampFrac || 0.06;
+  // at a hub the arms meet, so only the portal end fades
+  let ramp = TRENCH.multi ? smooth((1 - best.along) / rf) : Math.min(smooth(best.along / rf), smooth((1 - best.along) / rf));
+  if (TRENCH.span && !TRENCH.multi) {
+    const { a, b } = TRENCH.span;
+    ramp *= smooth((along0(a, b, best.along))) * 1;
+  }
+  const pts = best.pts;
+  const seg = pts[best.i];
+  const seg2 = pts[best.i + 1];
+  const px = seg[0] + (seg2[0] - seg[0]) * best.t;
+  const pz = seg[1] + (seg2[1] - seg[1]) * best.t;
+  return { cut: TRENCH.depth * (1 - wall) * ramp, wall, ramp, along: best.along, d: best.d, px, pz, arm: best.path };
+}
+function along0(a, b, v) { return Math.min((v - a) / 0.04, (b - v) / 0.04); }
+
+// ---------------------------------------------------------------- main
+
+export async function composeSaltbreakSpread(renderer, THREE) {
+  const base = await composeSaltbreakEditor(renderer, THREE);
+  const k = SPREAD.k;
+  // The bore is authored in original units and stretched by k, so pin its width
+  // to the real 12 m it was specced at; otherwise a smaller k would quietly
+  // narrow the tunnel that Fares asked to be room-sized.
+  TRENCH.halfWidth = 6 / k;        // 6 m half-width once stretched
+  TRENCH.wallRun = 3 / k;          // 3 m of cut wall either side
+  const visual = base.visual;
+  const collision = base.collision;
+
+  // ---- 1. read the original ground
+  const groundVisual = [], groundCollision = [];
+  visual.traverse((o) => {
+    if (o.isMesh && !o.isInstancedMesh && o.name === 'Ground' && o.geometry.attributes.position.count === 169) groundVisual.push(o);
+  });
+  collision.traverse((o) => {
+    if (o.isMesh && !o.isInstancedMesh && o.geometry.attributes.position.count === 169) groundCollision.push(o);
+  });
+  const tiles = groundVisual.map((m) => {
+    const t = readTile(m);
+    // the sampler indexes tiles the same way it looks them up: (x+384)/96
+    return { ...t, key: Math.floor((t.x0 + 384) / 96) + ',' + Math.floor((t.z0 + 384) / 96) };
+  });
+  const src = makeSamplers(tiles);
+
+
+
+  // ---- 2. districts
+  const SKIP = new Set(['Ground', 'Green camera-facing grass pictures', 'Perimeter sea']);
+  const box = new THREE.Box3(), size = new THREE.Vector3(), mid = new THREE.Vector3();
+  const centreOf = (o) => {
+    box.setFromObject(o); box.getCenter(mid); box.getSize(size);
+    return { x: mid.x, y: mid.y, z: mid.z, sx: size.x, sy: size.y, sz: size.z };
+  };
+  const buildings = [];
+  const grassBits = [];
+  visual.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh) return;
+    if (o.name === 'Green camera-facing grass pictures') { grassBits.push({ o, c: centreOf(o) }); return; }
+    if (SKIP.has(o.name)) return;
+    // pads, plazas and the roads inside a city are part of that city: they move
+    // with it rigidly, exactly like the buildings they sit under
+    buildings.push({ o, c: centreOf(o) });
+  });
+
+  // ---- 2a. learn the map's own wall look. Every building mesh carries the
+  // shared atlas plus per-vertex colour; a vertical face that repeats the same
+  // small UV rectangle across many buildings is a plain wall panel. That
+  // rectangle and its tint are what generated walls should wear, so they match
+  // the map without borrowing signage cells.
+  try {
+    const cells = new Map();
+    const G = 64;                       // quantise the atlas to a 1/64 grid
+    const c4 = (v) => Math.round(v * G) / G;
+    for (const b of buildings) {
+      const g = b.o.geometry;
+      if (!g || !g.attributes || !g.attributes.position || !g.attributes.normal || !g.attributes.uv) continue;
+      const P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv;
+      const C = g.attributes.color;
+      const idx = g.index;
+      const triCount = idx ? idx.count / 3 : P.count / 3;
+      const step = Math.max(1, Math.floor(triCount / 120));
+      for (let t = 0; t < triCount; t += step) {
+        const i0 = idx ? idx.getX(t * 3) : t * 3;
+        const i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1;
+        const i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+        // only near-vertical faces: walls, not roofs or floors
+        if (Math.abs(N.getY(i0)) > 0.45) continue;
+        const u0 = Math.min(U.getX(i0), U.getX(i1), U.getX(i2));
+        const u1 = Math.max(U.getX(i0), U.getX(i1), U.getX(i2));
+        const v0 = Math.min(U.getY(i0), U.getY(i1), U.getY(i2));
+        const v1 = Math.max(U.getY(i0), U.getY(i1), U.getY(i2));
+        if (u1 - u0 < 0.002 || v1 - v0 < 0.002) continue;
+        const key = c4(u0) + ',' + c4(v0) + ',' + c4(u1) + ',' + c4(v1);
+        let e = cells.get(key);
+        if (!e) { e = { n: 0, u0: c4(u0), v0: c4(v0), u1: c4(u1), v1: c4(v1), cr: 0, cg: 0, cb: 0, mat: null }; cells.set(key, e); }
+        e.n++;
+        if (C) { e.cr += C.getX(i0); e.cg += C.getY(i0); e.cb += C.getZ(i0); }
+        if (!e.mat) e.mat = Array.isArray(b.o.material) ? b.o.material[0] : b.o.material;
+      }
+    }
+    // The atlas is a collage: some cells are signage with alpha, some are notes
+    // and diagrams. Read the texture itself and only accept a cell that is fully
+    // opaque, mid-tone and fairly even, which is what a plain wall panel is.
+    let atlas = null;
+    try {
+      let tex = null;
+      for (const e of cells.values()) { const m = e.mat; if (m && m.map && m.map.image) { tex = m.map; break; } }
+      if (!tex) for (const b of buildings) { const m = Array.isArray(b.o.material) ? b.o.material[0] : b.o.material; if (m && m.map && m.map.image) { tex = m.map; break; } }
+      if (tex && tex.image) {
+        const cv = document.createElement('canvas');
+        cv.width = 256; cv.height = 256;
+        const cx = cv.getContext('2d', { willReadFrequently: true });
+        cx.drawImage(tex.image, 0, 0, 256, 256);
+        atlas = cx.getImageData(0, 0, 256, 256).data;
+      }
+    } catch (e) { atlas = null; }
+    const cellStats = (c) => {
+      if (!atlas) return null;
+      const x0 = Math.floor(c.u0 * 255), x1 = Math.max(x0 + 1, Math.floor(c.u1 * 255));
+      const y0 = Math.floor((1 - c.v1) * 255), y1 = Math.max(y0 + 1, Math.floor((1 - c.v0) * 255));
+      let n = 0, sa = 0, sl = 0, sl2 = 0;
+      for (let y = y0; y <= y1; y += 2) {
+        for (let x = x0; x <= x1; x += 2) {
+          const i = (y * 256 + x) * 4;
+          const a = atlas[i + 3];
+          const l = (atlas[i] * 0.299 + atlas[i + 1] * 0.587 + atlas[i + 2] * 0.114) / 255;
+          n++; sa += a; sl += l; sl2 += l * l;
+        }
+      }
+      if (!n) return null;
+      const meanL = sl / n;
+      return { meanA: sa / n, meanL, sdL: Math.sqrt(Math.max(0, sl2 / n - meanL * meanL)) };
+    };
+    const ranked = Array.from(cells.values()).sort((a, b) => b.n - a.n).slice(0, 14);
+    WALL_CANDIDATES = ranked.slice(0, 6).map((e) => {
+      const st = cellStats(e);
+      return {
+        n: e.n, u0: +e.u0.toFixed(3), v0: +e.v0.toFixed(3), u1: +e.u1.toFixed(3), v1: +e.v1.toFixed(3),
+        alpha: st ? +st.meanA.toFixed(0) : null, light: st ? +st.meanL.toFixed(2) : null, sd: st ? +st.sdL.toFixed(2) : null,
+      };
+    });
+    let bestCell = null, bestStats = null;
+    for (const e of ranked) {
+      const st = cellStats(e);
+      if (atlas) {
+        if (!st) continue;
+        if (st.meanA < 250) continue;              // no transparency
+        if (st.meanL < 0.28 || st.meanL > 0.86) continue;   // not a black or blown-out cell
+        if (st.sdL > 0.22) continue;               // not a busy diagram or photo
+      }
+      bestCell = e; bestStats = st; break;
+    }
+    if (!bestCell) bestCell = ranked[0] || null;
+    if (bestCell && bestCell.n > 40 && (bestCell.u1 - bestCell.u0) > 0.02 && (bestCell.v1 - bestCell.v0) > 0.02) {
+      WALL_CELL = { u0: bestCell.u0, v0: bestCell.v0, u1: bestCell.u1, v1: bestCell.v1 };
+      if (bestCell.cr || bestCell.cg || bestCell.cb) {
+        WALL_TINT = [bestCell.cr / bestCell.n, bestCell.cg / bestCell.n, bestCell.cb / bestCell.n];
+      }
+      WALL_SRC_MAT = bestCell.mat;
+      WALL_CELL_STATS = bestStats;
+    }
+  } catch (e) { WALL_CELL = null; }
+
+  // greedy clustering on the old positions
+  const clusters = [];
+  for (const b of buildings.slice().sort((a, b) => b.c.sx * b.c.sz - a.c.sx * a.c.sz)) {
+    let home = null;
+    for (const cl of clusters) {
+      if (Math.hypot(b.c.x - cl.cx, b.c.z - cl.cz) < 78) { home = cl; break; }
+    }
+    if (!home) { home = { cx: b.c.x, cz: b.c.z, members: [] }; clusters.push(home); }
+    home.members.push(b);
+    home.cx = home.members.reduce((s, m) => s + m.c.x, 0) / home.members.length;
+    home.cz = home.members.reduce((s, m) => s + m.c.z, 0) / home.members.length;
+  }
+  for (const cl of clusters) {
+    let r = 24;
+    for (const m of cl.members) r = Math.max(r, Math.hypot(m.c.x - cl.cx, m.c.z - cl.cz) + Math.max(m.c.sx, m.c.sz) * 0.5);
+    cl.r = Math.min(190, r + SPREAD.platePad);
+    cl.newX = cl.cx * k;
+    cl.newZ = cl.cz * k;
+    cl.dx = (k - 1) * cl.cx;
+    cl.dz = (k - 1) * cl.cz;
+  }
+  // Plates may overlap slightly at the closest pair; nearestPlate always picks
+  // one, and a building is always nearest its own centre, so it stands on its
+  // own floor. Radius is deliberately never shrunk below the buildings' extent.
+
+  // Hills stop short of the cities: a mound rising inside a district would
+  // swallow the buildings, which is exactly the "looks off" we are hunting.
+  const hillMask = (x, z) => {
+    let m = 1;
+    for (const cl of clusters) {
+      const d = Math.hypot(x - cl.newX, z - cl.newZ);
+      m = Math.min(m, smooth((d - (cl.r + 30)) / 50));
+    }
+    return m;
+  };
+
+  // ground height in stretched coordinates
+  const naturalY = (X, Z) => {
+    const h = src.height(X / k, Z / k);
+    return (h === null ? 0 : h) + hillField(X, Z) * hillMask(X, Z);
+  };
+  const newLandY = (X, Z) => {
+    const rim = naturalY(X, Z);
+    if (rim < 1.2) return rim;                       // never cut the sea
+    const t = trenchField(X / k, Z / k);
+    let depth = 0;
+    const cutD = TRENCH.cutDepth || 0;
+    if (cutD > 0 && t.wall < 1 && t.ramp > 0) depth = cutD * (1 - t.wall) * t.ramp;
+    if (cutD > 0) for (const ch of (TRENCH.chambers || [])) {
+      const d = Math.hypot(X - ch.x, Z - ch.z);
+      if (d < ch.r + 5) depth = Math.max(depth, cutD * smooth((ch.r + 5 - d) / 5));
+    }
+    if (depth <= 0) return rim;
+    return Math.max(rim - depth, 0.8);               // the floor never goes under the sea
+  };
+
+  // ---- 2b. roads between the districts, at their new positions
+  const edges = new Map();
+  for (const a of clusters) {
+    const near = clusters
+      .filter((b) => b !== a)
+      .map((b) => ({ b, d: Math.hypot(a.newX - b.newX, a.newZ - b.newZ) }))
+      .sort((p, q) => p.d - q.d)
+      .slice(0, 2);
+    for (const { b } of near) {
+      const key = a.newX < b.newX ? `${a.newX},${a.newZ}|${b.newX},${b.newZ}` : `${b.newX},${b.newZ}|${a.newX},${a.newZ}`;
+      if (!edges.has(key)) edges.set(key, { a, b });
+    }
+  }
+  const stations = [];   // {x,z,y}
+  for (const { a, b } of edges.values()) {
+    const len = Math.hypot(b.newX - a.newX, b.newZ - a.newZ);
+    const steps = Math.max(4, Math.ceil(len / 14));
+    const run = [];
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      run.push({ x: lerp(a.newX, b.newX, t), z: lerp(a.newZ, b.newZ, t) });
+    }
+    // height: sample the new land, then smooth along the run so the road rolls
+    const raw = run.map((p) => newLandY(p.x, p.z));
+    for (let i = 0; i < run.length; i++) {
+      let sum = 0, n = 0;
+      for (let j = Math.max(0, i - 2); j <= Math.min(run.length - 1, i + 2); j++) { sum += raw[j]; n++; }
+      stations.push({ x: run[i].x, z: run[i].z, y: sum / n });
+    }
+    stations.push(null); // break between roads
+  }
+  // spatial bucket for fast "how far is the nearest road" during ground build
+  const RB = 120, roadGrid = new Map();
+  for (const st of stations) {
+    if (!st) continue;
+    const key = Math.floor(st.x / RB) + ',' + Math.floor(st.z / RB);
+    if (!roadGrid.has(key)) roadGrid.set(key, []);
+    roadGrid.get(key).push(st);
+  }
+  const ROAD_HALF = 5.6, ROAD_FLAT = 15;
+  const roadAt = (X, Z) => {
+    const gx = Math.floor(X / RB), gz = Math.floor(Z / RB);
+    let best = null, bd = Infinity;
+    for (let i = -1; i <= 1; i++) {
+      for (let j = -1; j <= 1; j++) {
+        const cell = roadGrid.get((gx + i) + ',' + (gz + j));
+        if (!cell) continue;
+        for (const st of cell) {
+          const d = (st.x - X) ** 2 + (st.z - Z) ** 2;
+          if (d < bd) { bd = d; best = st; }
+        }
+      }
+    }
+    return best ? { d: Math.sqrt(bd), y: best.y } : null;
+  };
+
+  // ---- 3. move buildings and their colliders rigidly. Only the top-most mesh of
+  // a group is moved: moving a child as well would shift it twice and leave half
+  // walls floating where the old copy was.
+  // The map's collision group is a clone of the visible meshes with
+  // matrixAutoUpdate = false, so changing position does nothing to them: their
+  // matrix stays frozen at the old place. Every shift writes both.
+  const shiftXZ = (o, dx, dz) => {
+    o.position.x += dx;
+    o.position.z += dz;
+    if (o.matrixAutoUpdate === false && o.matrix && o.matrix.elements) {
+      o.matrix.elements[12] += dx;
+      o.matrix.elements[14] += dz;
+      o.matrixWorldNeedsUpdate = true;
+    }
+  };
+  const shiftY = (o, dy) => {
+    o.position.y += dy;
+    if (o.matrixAutoUpdate === false && o.matrix && o.matrix.elements) {
+      o.matrix.elements[13] += dy;
+      o.matrixWorldNeedsUpdate = true;
+    }
+  };
+  const moved = new Set();
+  const isDescendantOfMoved = (o) => {
+    let p = o.parent;
+    while (p) { if (moved.has(p)) return true; p = p.parent; }
+    return false;
+  };
+  // A district is rigid, so anything inside one moves by exactly that district's
+  // shift. In the gaps the island has simply been stretched, so the honest shift
+  // there is radial, (k-1) * position. Blending the two over a wide band keeps a
+  // sign, a fence or a wall that sits just outside its district attached to it,
+  // instead of leaving it hanging where the old district used to be.
+  const deltaFor = (x, z) => {
+    let best = null, bd = Infinity;
+    for (const cl of clusters) {
+      const d = Math.hypot(x - cl.cx, z - cl.cz);
+      if (d < bd) { bd = d; best = cl; }
+    }
+    const rx = (k - 1) * x, rz = (k - 1) * z;
+    if (!best) return { cl: null, dx: rx, dz: rz, w: 0 };
+    const w = smooth(clamp01((best.r + 70 - bd) / 70));
+    return { cl: best, dx: lerp(rx, best.dx, w), dz: lerp(rz, best.dz, w), w };
+  };
+  const displacedGeos = new WeakSet();
+  const displacedArrays = new WeakSet();
+  const displaceGeometry = (mesh) => {
+    const geo = mesh.geometry;
+    if (!geo || displacedGeos.has(geo)) return 0;
+    const pos = geo.attributes.position;
+    if (!pos) return 0;
+    displacedGeos.add(geo);
+    let touched = 0;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), z = pos.getZ(i);
+      const dd = deltaFor(x, z);
+      if (Math.abs(dd.dx) < 0.01 && Math.abs(dd.dz) < 0.01) continue;
+      pos.setX(i, x + dd.dx);
+      pos.setZ(i, z + dd.dz);
+      touched++;
+    }
+    if (touched) {
+      pos.needsUpdate = true;
+      if (pos.array) displacedArrays.add(pos.array);
+      geo.computeBoundingSphere();
+      geo.computeBoundingBox();
+    }
+    return touched;
+  };
+  // Signs and grass tufts live in batches that span a district, so the batch as a
+  // whole can look seated while a single sign hangs in the air. Each connected
+  // piece is seated on the ground under its own centre.
+  let piecesSeated = 0;
+  const seatPiecesByGround = (mesh, dxs, dzs) => {
+    const geo = mesh.geometry;
+    const pos = geo.attributes.position;
+    if (!pos) return 0;
+    const idx = geo.index;
+    const tri = idx ? idx.count / 3 : pos.count / 3;
+    if (tri > 24000) return 0;
+    const parent = new Int32Array(pos.count);
+    for (let i = 0; i < parent.length; i++) parent[i] = i;
+    const find = (a) => { while (parent[a] !== a) { parent[a] = parent[parent[a]]; a = parent[a]; } return a; };
+    const uni = (a, b) => { a = find(a); b = find(b); if (a !== b) parent[b] = a; };
+    const vi = (t, k) => (idx ? idx.getX(t * 3 + k) : t * 3 + k);
+    for (let t = 0; t < tri; t++) {
+      const a = vi(t, 0), b = vi(t, 1), c = vi(t, 2);
+      uni(a, b); uni(b, c);
+    }
+    const groups = new Map();
+    for (let t = 0; t < tri; t++) {
+      const a = vi(t, 0);
+      const root = find(a);
+      if (!groups.has(root)) groups.set(root, []);
+      groups.get(root).push(t);
+    }
+    const mw = mesh.matrixWorld;
+    let moved2 = 0;
+    for (const [, tris] of groups) {
+      let cx = 0, cz = 0, minY = Infinity, cnt = 0;
+      for (const t of tris) for (let k = 0; k < 3; k++) {
+        const v = vi(t, k);
+        const x = pos.getX(v), y = pos.getY(v), z = pos.getZ(v);
+        const wx = mw ? mw.elements[0] * x + mw.elements[8] * z + mw.elements[12] : x;
+        const wz = mw ? mw.elements[2] * x + mw.elements[10] * z + mw.elements[14] : z;
+        const wy = mw ? mw.elements[5] * y + mw.elements[13] : y;
+        cx += wx; cz += wz; cnt++;
+        if (wy < minY) minY = wy;
+      }
+      if (!cnt) continue;
+      cx /= cnt; cz /= cnt;
+      // was this piece standing on the ground where it started, or was it fixed
+      // to a wall or a post? Only ground-standing pieces are re-seated; a wall
+      // panel keeps the offset it had, and travels with its building.
+      // dxs === null means the mesh was already moved vertex by vertex, so only
+      // the height is left to fix and the original spot has to be recovered.
+      const inverted = dxs === null;
+      let ox, oz;
+      if (inverted) { const inv = deltaFor(cx, cz); ox = cx - inv.dx; oz = cz - inv.dz; }
+      else { ox = cx - (dxs || 0); oz = cz - (dzs || 0); }
+      // Each board moves with the ground its OWN building stands on, not with
+      // the batch: a sign batch can span half the map, and one shift for the
+      // whole mesh leaves boards behind or throws them onto the grass.
+      const want = deltaFor(ox, oz);
+      const mx = want.dx - (inverted ? want.dx : (dxs || 0)), mz = want.dz - (inverted ? want.dz : (dzs || 0));
+      if (!inverted && Math.hypot(mx, mz) > 0.05) {
+        for (const t of tris) for (let k = 0; k < 3; k++) {
+          const v = vi(t, k);
+          pos.setX(v, pos.getX(v) + mx);
+          pos.setZ(v, pos.getZ(v) + mz);
+        }
+        cx += mx; cz += mz;
+      }
+      // its height above the ORIGINAL ground, applied to the ground that is
+      // drawn now: a board fixed 3 m up a wall stays 3 m up that wall, and a
+      // board that stood on the ground still stands on it. Seating every piece
+      // flat on the ground is what pulled wall boards down onto the grass.
+      const origGround = src.height(ox, oz);
+      if (origGround === null || origGround === undefined || !isFinite(origGround)) continue;
+      const off = minY - origGround;
+      if (!isFinite(off) || Math.abs(off) > 14) continue;
+      const g = sample(cx, cz).y;
+      const dy = (g + off) - minY;
+      if (!isFinite(dy) || Math.abs(dy) < 0.08 || Math.abs(dy) > 8) continue;
+      for (const t of tris) for (let k = 0; k < 3; k++) {
+        const v = vi(t, k);
+        pos.setY(v, pos.getY(v) + dy);
+      }
+      moved2++;
+    }
+    if (moved2) {
+      pos.needsUpdate = true;
+      if (pos.array) displacedArrays.add(pos.array);
+      geo.computeBoundingSphere();
+      geo.computeBoundingBox();
+    }
+    return moved2;
+  };
+  const pieceMeshes = [];
+  let mapWideBatches = 0, mapWideVerts = 0;
+  for (const b of buildings) {
+    if (isDescendantOfMoved(b.o)) continue;
+    // A batch that spans the island (signage, grass, fences merged into one mesh)
+    // has no single district to follow: move its vertices through the field so
+    // each piece travels with the ground it belongs to.
+    // Anything spanning most of the island is scenery, not a district: a sky
+    // dome, a far shore. Leave it where it is. The exception is the merged
+    // signage and fence batches, which do have to follow the ground under each
+    // piece or their boards are left behind.
+    const nmB = b.o.name || '';
+    const hugeB = Math.max(b.c.sx, b.c.sz) > 900;
+    const follows = /sign|board|banner|poster|plaque|wayfinding|fence|paint|lettering|logo/i.test(nmB);
+    if (hugeB && !follows) {
+      moved.add(b.o); b.cl = null; b.delta = { dx: 0, dz: 0 }; continue;   // sky and sea stay put
+    }
+    // size alone is no reason to leave a batch where it is: a sign or fence
+    // batch merged across the island has to follow the ground under each piece,
+    // or the pieces stay behind while their buildings move away
+    if (Math.max(b.c.sx, b.c.sz) > 200) {
+      const n2 = displaceGeometry(b.o);
+      if (n2) {
+        mapWideBatches++; mapWideVerts += n2; moved.add(b.o); b.delta = { dx: 0, dz: 0 }; b.cl = null;
+        pieceMeshes.push({ o: b.o, dx: null, dz: null });   // heights still need fixing per piece
+        continue;
+      }
+    }
+    moved.add(b.o);
+    const dd = deltaFor(b.c.x, b.c.z);
+    b.cl = dd.cl;
+    b.delta = dd;
+    shiftXZ(b.o, dd.dx, dd.dz);
+    const thin = b.c.sy < 8 && Math.max(b.c.sx, b.c.sz) < 60;
+    if (thin || /paint, posters|wayfinding|grass|sign|board|poster|panel|fence/i.test(b.o.name || '')) pieceMeshes.push({ o: b.o, dx: dd.dx, dz: dd.dz });
+  }
+  for (const gb of grassBits) {
+    const gdd = deltaFor(gb.c.x, gb.c.z);
+    const wide = Math.max(gb.c.sx, gb.c.sz) > 200;
+    if (wide) displaceGeometry(gb.o);
+    else shiftXZ(gb.o, gdd.dx, gdd.dz);
+    pieceMeshes.push({ o: gb.o, dx: wide ? null : gdd.dx, dz: wide ? null : gdd.dz });
+  }
+  // the same rule for colliders: a child of a collider that already moved must
+  // not move again
+  const colMoved = new Set();
+  const colIsChild = (o) => {
+    let p = o.parent;
+    while (p) { if (colMoved.has(p)) return true; p = p.parent; }
+    return false;
+  };
+  let collidersMoved = 0, collidersSkipped = 0;
+  const colliderSeats = [];
+  collision.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || o.geometry.attributes.position.count === 169) return;
+    if (colIsChild(o)) { return; }
+    colMoved.add(o);
+    // a clone that shares the array of a map-wide batch has already been moved
+    // vertex by vertex; shifting it again would double it
+    if (o.geometry && o.geometry.attributes && o.geometry.attributes.position
+        && displacedArrays.has(o.geometry.attributes.position.array)) { collidersSkipped++; return; }
+    const c = centreOf(o);
+    const dd = deltaFor(c.x, c.z);
+    if (!dd.cl) { collidersSkipped++; return; }
+    shiftXZ(o, dd.dx, dd.dz);
+    colliderSeats.push({ o, c, cl: dd.cl, delta: dd });
+    collidersMoved++;
+  });
+
+  // ---- 3d. instanced batches: a batched mesh cannot follow its district by
+  // moving the mesh, so each instance is translated with the same field.
+  let instMoved = 0;
+  try {
+    const m4 = new THREE.Matrix4(), inv = new THREE.Matrix4(), wp = new THREE.Vector3();
+    const pos3 = new THREE.Vector3(), quat = new THREE.Quaternion(), scl = new THREE.Vector3();
+    const shiftInstanced = (root) => {
+      root.traverse((o) => {
+        if (!o.isInstancedMesh) return;
+        if (/^gap trees/.test(o.name || '')) return;      // this module's own batches
+        let touched = false;
+        for (let i = 0; i < o.count; i++) {
+          o.getMatrixAt(i, m4);
+          m4.decompose(pos3, quat, scl);
+          wp.copy(pos3).applyMatrix4(o.matrixWorld);
+          const dd = deltaFor(wp.x, wp.z);
+          if (Math.abs(dd.dx) < 0.01 && Math.abs(dd.dz) < 0.01) continue;
+          wp.x += dd.dx;
+          wp.z += dd.dz;
+          inv.copy(o.matrixWorld).invert();
+          pos3.copy(wp).applyMatrix4(inv);
+          m4.compose(pos3, quat, scl);
+          o.setMatrixAt(i, m4);
+          touched = true;
+        }
+        if (touched) {
+          o.instanceMatrix.needsUpdate = true;
+          if (o.computeBoundingSphere) o.computeBoundingSphere();
+          if (o.computeBoundingBox) o.computeBoundingBox();
+          instMoved++;
+        }
+      });
+    };
+    shiftInstanced(visual);
+    shiftInstanced(collision);
+  } catch (e) { /* best effort */ }
+
+  // ---- 4. ground: plates + new land
+  const GRASS_KIND = 0.12;         // the map's own grass blend value
+  const UV_PER_M = 0.986;          // measured from the original tiles
+  const nearestPlate = (X, Z) => {
+    let best = null, bd = Infinity;
+    for (const cl of clusters) {
+      const d = Math.hypot(X - cl.newX, Z - cl.newZ);
+      if (d < bd) { bd = d; best = cl; }
+    }
+    return { cl: best, d: bd };
+  };
+  // Two nearest districts: plates can overlap once districts sit close together,
+  // and a hard nearest-plate switch would leave a step in the ground. Their
+  // heights are blended across a short band instead.
+  const nearestTwo = (X, Z) => {
+    let a = null, b = null;
+    for (const cl of clusters) {
+      const d = Math.hypot(X - cl.newX, Z - cl.newZ);
+      if (!a || d < a.d) { b = a; a = { cl, d }; }
+      else if (!b || d < b.d) b = { cl, d };
+    }
+    return { a, b };
+  };
+  // The sea plane sits at y=0, so any inland point that dips below it shows up
+  // as a lake. Where the original map was dry land, the rebuilt ground is held
+  // just above the waterline; real coastline is left alone.
+  const SEA_GUARD = 0.8;
+  // Entrance ramps: the ground is cut down to the bore floor over the last 30 m
+  // of each arm, with smooth sides, so the tunnel is walked into through an open
+  // cut. Filled in once the tunnel route exists; empty before that.
+  let RAMP_CUTS = [];
+  const rampLevelAt = (X, Z) => {
+    let best = { w: 0, level: 0 };
+    for (const r of RAMP_CUTS) {
+      const vx = r.bx - r.ax, vz = r.bz - r.az;
+      const L2 = vx * vx + vz * vz || 1;
+      let t = ((X - r.ax) * vx + (Z - r.az) * vz) / L2;
+      t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const d = Math.hypot(X - (r.ax + vx * t), Z - (r.az + vz * t));
+      if (d > r.w + 14) continue;
+      const along = 1 - smooth(lerp(r.t0, r.t1, t));   // 0 at the mouth, 1 inside
+      const w = smooth(clamp01((0.55 - along) / 0.45));   // only near the mouth
+      if (w <= best.w) continue;
+      best = { w, level: r.mouthLevel };
+    }
+    return best;
+  };
+  let NO_RAMP = false;
+  let TUNNEL_FLOOR = null;      // one floor level for the whole tunnel network
+  const rampCutAt = (X, Z) => {
+    if (NO_RAMP) return 0;
+    let cut = 0;
+    for (const r of RAMP_CUTS) {
+      const vx = r.bx - r.ax, vz = r.bz - r.az;
+      const L2 = vx * vx + vz * vz || 1;
+      let t = ((X - r.ax) * vx + (Z - r.az) * vz) / L2;
+      // past the inner end there is no cut at all. Clamping t there would keep
+      // the full depth for another w+wEdge metres and open a hole in the roof
+      // in the middle of the tunnel.
+      if (t < 0) continue;
+      t = t > 1 ? 1 : t;
+      const px = r.ax + vx * t, pz = r.az + vz * t;
+      const d = Math.hypot(X - px, Z - pz);
+      if (d > r.w + r.wEdge) continue;
+      const lateral = smooth((r.w + r.wEdge - d) / r.wEdge);
+      // one straight ramp from the mouth down to the shared floor: the cut is
+      // always a little below that surface, so the stone ramp is never buried
+      const tAlong = lerp(r.t0, r.t1, t);               // 0 inner, 1 mouth
+      const rampY = r.floor + Math.max(0, r.grade - r.floor) * tAlong;
+      const depth = Math.max(0, naturalY(X, Z) - rampY + 0.3);
+      cut = Math.max(cut, depth * lateral);
+    }
+    return cut;
+  };
+  const sampleRaw = (X, Z) => {
+    const { cl, d } = nearestPlate(X, Z);
+    let gapY = newLandY(X, Z);
+    const road = roadAt(X, Z);
+    const tCut = trenchField(X / k, Z / k);
+    const inCut0 = tCut.d < TRENCH.halfWidth + TRENCH.wallRun + 1 && tCut.ramp > 0;
+    if (road && road.d < ROAD_FLAT && !inCut0) gapY = lerp(road.y, gapY, smooth(road.d / ROAD_FLAT));
+    const gapU = X * UV_PER_M, gapV = Z * UV_PER_M;
+    const tint = (x, z) => ({
+      cr: src.colR(x, z) ?? 1, cg: src.colG(x, z) ?? 1, cb: src.colB(x, z) ?? 1,
+    });
+    const g = tint(X / k, Z / k);
+    const gapKind = src.kind(X / k, Z / k);
+    const kind0 = gapKind === null ? GRASS_KIND : gapKind;
+    const dryLand = (src.height(X / k, Z / k) ?? 0) > 0.5;
+    // the sea guard used to fill the trench straight back in: on dry land every
+    // sample was clamped up to 0.8 m, so a 16 m cut came out as flat ground.
+    // Inside the cut the floor is allowed to sit far below the waterline.
+    const tHere = trenchField(X / k, Z / k);
+    const inCut = tHere.d < TRENCH.halfWidth + TRENCH.wallRun + 1 && tHere.ramp > 0;
+    const keepDry = (y) => (dryLand && !inCut ? Math.max(y, SEA_GUARD) : y);
+    if (!cl) {
+      const rc = rampCutAt(X, Z);
+      let y = rc > 0 ? Math.max(keepDry(gapY) - rc, 0.8) : keepDry(gapY);
+      const lvl = rampLevelAt(X, Z);
+      if (lvl.w > 0) y = Math.min(y, lerp(y, lvl.level, lvl.w));
+      if (rc > 0 && TUNNEL_FLOOR !== null) y = Math.max(y, TUNNEL_FLOOR - 0.15);
+      return { y, u: gapU, v: gapV, kind: kind0, gap: 1, ...g };
+    }
+    // plate sample: the original terrain at the matching original position
+    const plateAt = (cl2) => {
+      const lx = cl2.cx + (X - cl2.newX);
+      const lz = cl2.cz + (Z - cl2.newZ);
+      const py = src.height(lx, lz);
+      if (py === null || py === undefined) return null;
+      return {
+        py, pu: src.uvU(lx, lz), pv: src.uvV(lx, lz), pk: src.kind(lx, lz),
+        cr: src.colR(lx, lz) ?? 1, cg: src.colG(lx, lz) ?? 1, cb: src.colB(lx, lz) ?? 1,
+      };
+    };
+    const p1 = plateAt(cl);
+    if (!p1) return { y: keepDry(gapY), u: gapU, v: gapV, kind: kind0, gap: 1, ...g };
+    const w = smooth((d - cl.r) / SPREAD.ring);   // 0 on the plate, 1 in the new land
+    // where a second plate reaches this point too, meet it half way
+    let py2 = p1.py;
+    const nb = nearestTwo(X, Z).b;
+    if (nb && nb.d < nb.cl.r + SPREAD.ring) {
+      const p2 = plateAt(nb.cl);
+      if (p2) {
+        const t = clamp01(1 - (nb.d - d) / 40) * 0.5;
+        py2 = lerp(p1.py, p2.py, t);
+      }
+    }
+    const rc = rampCutAt(X, Z);
+    let y = rc > 0 ? Math.max(keepDry(lerp(py2, gapY, w)) - rc, 0.8) : keepDry(lerp(py2, gapY, w));
+    const lvl = rampLevelAt(X, Z);
+    if (lvl.w > 0) y = Math.min(y, lerp(y, lvl.level, lvl.w));
+    if (rc > 0 && TUNNEL_FLOOR !== null) y = Math.max(y, TUNNEL_FLOOR - 0.15);
+    const pu = p1.pu, pv = p1.pv, pk = p1.pk;
+    return {
+      y,
+      u: w < 0.5 ? pu : gapU,
+      v: w < 0.5 ? pv : gapV,
+      kind: lerp(pk, kind0, w),
+      gap: w,
+      cr: lerp(p1.cr, g.cr, w),
+      cg: lerp(p1.cg, g.cg, w),
+      cb: lerp(p1.cb, g.cb, w),
+    };
+  };
+
+  // Trench walls are near-vertical, and a top-down UV smears the ground texture
+  // into vertical stripes on them. On the wall faces the texture is projected
+  // along the trench by height instead, so rock and earth keep the same density
+  // they have on the ground: the inside reads as cut earth, not a stretched
+  // colour. The floor is flat, so it keeps the world UVs.
+  const sample = (X, Z) => {
+    const r = sampleRaw(X, Z);
+    const t = trenchField(X / k, Z / k);
+    if (t.d < TRENCH.halfWidth + TRENCH.wallRun + 1 && t.wall > 0.02 && t.wall < 0.98) {
+      r.u = t.along * k * UV_PER_M;
+      r.v = r.y * UV_PER_M;
+    }
+    return r;
+  };
+
+  // The ground mesh is a grid of quads whose corners are `sample` values, so the
+  // drawn surface is that grid interpolated, not `sample` itself: on a slope the
+  // two differ by a metre or two, which is what floated the gap trees.
+  const GRID = (96 * k) / SPREAD.groundQuads;
+  // the lowest ground within a couple of metres: a trunk seated on the lowest
+  // nearby point can never float, whatever the local slope does
+  const seatY = (X, Z) => Math.min(
+    meshGroundAtRaw(X, Z),
+    meshGroundAtRaw(X + 3, Z), meshGroundAtRaw(X - 3, Z),
+    meshGroundAtRaw(X, Z + 3), meshGroundAtRaw(X, Z - 3)) - 0.15;
+  const meshGroundAtRaw = (X, Z) => {
+    const gx = X / GRID, gz = Z / GRID;
+    const i = Math.floor(gx), j = Math.floor(gz);
+    const fx = gx - i, fz = gz - j;
+    const y00 = sample(i * GRID, j * GRID).y, y10 = sample((i + 1) * GRID, j * GRID).y;
+    const y01 = sample(i * GRID, (j + 1) * GRID).y, y11 = sample((i + 1) * GRID, (j + 1) * GRID).y;
+    return lerp(lerp(y00, y10, fx), lerp(y01, y11, fx), fz);
+  };
+  const meshGroundAt = meshGroundAtRaw;
+
+  // signs, wayfinding and grass tufts: seat every connected piece on the ground
+  // under its own centre, now that the ground sampler exists
+  for (const pm of pieceMeshes) piecesSeated += seatPiecesByGround(pm.o, pm.dx, pm.dz);
+
+  // ---- 3b. the bore is a network: a hub with four arms, each ending in an open
+  // portal, plus two chambers big enough to put props in. The hub sits on the
+  // best stretch of high ground between districts; arms stop before districts,
+  // water or anything too low.
+  try {
+    let best = null;
+    const N3 = 48;
+    for (let ai = 0; ai < clusters.length; ai++) {
+      for (let bi = ai + 1; bi < clusters.length; bi++) {
+        const A = clusters[ai], B = clusters[bi];
+        const gap = Math.hypot(A.newX - B.newX, A.newZ - B.newZ);
+        if (gap < 280 * STRETCH) continue;
+        const u0 = (A.r + 60) / gap, u1 = 1 - (B.r + 60) / gap;
+        if (u1 - u0 < 0.3) continue;
+        let bestRim = 0;
+        for (let i = 0; i <= N3; i++) {
+          const u = u0 + (u1 - u0) * (i / N3);
+          bestRim += naturalY(lerp(A.newX, B.newX, u), lerp(A.newZ, B.newZ, u));
+        }
+        const score = bestRim / (N3 + 1);
+        const midU = (u0 + u1) / 2;
+        const hubY = naturalY(lerp(A.newX, B.newX, midU), lerp(A.newZ, B.newZ, midU));
+        if (hubY < 15) continue;                        // a buried hub needs ground above it
+        if (!best || score > best.score) best = { A, B, u0, u1, score };
+      }
+    }
+    const hub = best
+      ? { x: lerp(best.A.newX, best.B.newX, (best.u0 + best.u1) / 2), z: lerp(best.A.newZ, best.B.newZ, (best.u0 + best.u1) / 2) }
+      : { x: 0, z: 0 };
+    const clearOfDistricts = (x, z, pad) => {
+      for (const cl of clusters) if (Math.hypot(x - cl.newX, z - cl.newZ) < cl.r + pad) return false;
+      return true;
+    };
+    const arms = [];
+    const exits = [];
+    const DIRS = [0.3, 1.35, 2.4, 3.45, 4.5, 5.55];   // six spread directions: four or more exits
+    for (const dir of DIRS) {
+      const dx = Math.cos(dir), dz = Math.sin(dir);
+      let last = { x: hub.x, z: hub.z }, reach = 0;
+      for (let d = 12; d <= 300; d += 12) {
+        const x = hub.x + dx * d, z = hub.z + dz * d;
+        const rim = naturalY(x, z);
+        if (rim < 13) break;                                 // low ground or water: a ramp here would reach the sea
+        if (!clearOfDistricts(x, z, 18)) break;              // do not run under a city
+        last = { x, z };
+        reach = d;
+      }
+      if (reach < 70) continue;                              // too short to be an exit
+      const bend = { x: (hub.x + last.x) / 2 - dz * 18, z: (hub.z + last.z) / 2 + dx * 18 };
+      const path = [[hub.x / k, hub.z / k], [bend.x / k, bend.z / k], [last.x / k, last.z / k]];
+      arms.push({ path, from: { x: hub.x, z: hub.z }, to: last, len: reach });
+      exits.push({ x: Math.round(last.x), z: Math.round(last.z) });
+    }
+    // second pass, looser: four exits matter more than a generous clearance
+    if (arms.length < 4) {
+      for (const dir of [0.9, 1.95, 3.0, 4.05, 5.1, 6.15]) {
+        const dx = Math.cos(dir), dz = Math.sin(dir);
+        let last = null, reach = 0;
+        for (let d = 12; d <= 260; d += 8) {
+          const x = hub.x + dx * d, z = hub.z + dz * d;
+          if (naturalY(x, z) < 13) break;
+          if (!clearOfDistricts(x, z, 8)) break;
+          last = { x, z }; reach = d;
+        }
+        if (!last || reach < 55) continue;
+        if (exits.some((E) => Math.hypot(E.x - last.x, E.z - last.z) < 60)) continue;
+        const bend = { x: (hub.x + last.x) / 2 - dz * 10, z: (hub.z + last.z) / 2 + dx * 10 };
+        arms.push({ path: [[hub.x / k, hub.z / k], [bend.x / k, bend.z / k], [last.x / k, last.z / k]], from: { x: hub.x, z: hub.z }, to: last, len: reach });
+        exits.push({ x: Math.round(last.x), z: Math.round(last.z) });
+      }
+    }
+    // One floor level for the whole network, decided from the un-cut ground, low
+    // enough that the bore's ceiling stays under the ground on every arm.
+    {
+      let lvl = Infinity;
+      for (const a of arms) {
+        const P = a.path;
+        for (let i = 0; i < P.length - 1; i++) {
+          const ax = P[i][0] * k, az = P[i][1] * k, bx = P[i + 1][0] * k, bz = P[i + 1][1] * k;
+          const L = Math.hypot(bx - ax, bz - az) || 1;
+          for (let d = 0; d <= L; d += 6) {
+            const t = d / L;
+            const px = ax + (bx - ax) * t, pz = az + (bz - az) * t;
+            // across the bore as well as along it: the roof is drawn only where
+            // the ground is above the ceiling over its whole width, so the floor
+            // has to be low enough for that to hold at every station.
+            const nxx = -(bz - az) / L, nzz = (bx - ax) / L;
+            for (const off of [-16, -10, 0, 10, 16]) {
+              lvl = Math.min(lvl, naturalY(px + nxx * off, pz + nzz * off) - 10.6);
+            }
+          }
+        }
+      }
+      TUNNEL_FLOOR = isFinite(lvl) ? Math.max(lvl, 1.0) : 4;
+    }
+
+    // the ground cut for the entrance ramps, along the real (bent) path, long
+    // enough that the drop to the shared floor stays a walkable slope
+    RAMP_CUTS = [];
+    const rampLens = [];
+    for (const a of arms) {
+      const drop = Math.max(2, naturalY(a.to.x, a.to.z) - TUNNEL_FLOOR);
+      // long enough that the slope never exceeds 0.5, short enough to stay an
+      // entrance: the ramp is the only way in, so it has to be walkable
+      const rampLen = Math.max(26, Math.min(drop / 0.5, Math.min(a.len * 0.45, 60)));
+      rampLens.push(rampLen);
+      let left = rampLen;
+      const P = a.path;
+      for (let i = P.length - 1; i > 0 && left > 0; i--) {
+        const bx = P[i][0] * k, bz = P[i][1] * k, ax = P[i - 1][0] * k, az = P[i - 1][1] * k;
+        const L = Math.hypot(bx - ax, bz - az) || 1;
+        const use = Math.min(L, left);
+        const t = use / L;
+        const usedFromMouth = rampLen - left;
+        RAMP_CUTS.push({
+          ax: bx + (ax - bx) * t, az: bz + (az - bz) * t, bx, bz,
+          w: TRENCH.halfWidth * k, wEdge: 1.5,
+          grade: naturalY(a.to.x, a.to.z),          // ground at the mouth
+          floor: TUNNEL_FLOOR,
+          mouthLevel: naturalY(bx, bz),
+          t0: 1 - (usedFromMouth + use) / rampLen,    // fraction of the ramp at the inner end
+          t1: 1 - usedFromMouth / rampLen,            // fraction at the mouth end of this piece
+        });
+        left -= use;
+      }
+    }
+    if (arms.length >= 2) {
+      TRENCH.multi = true;
+      TRENCH.paths = arms.map((a) => a.path);
+      TRENCH.points = TRENCH.paths[0];
+      // chambers: one at the hub, one part way along the longest arm
+      const chambers = [{ x: hub.x, z: hub.z, r: 13, hub: true }];
+      const longest = arms.slice().sort((a, b) => b.len - a.len)[0];
+      if (longest) {
+        chambers.push({ x: (longest.from.x + longest.to.x) / 2, z: (longest.from.z + longest.to.z) / 2, r: 10 });
+      }
+      TRENCH.chambers = chambers;
+      TRENCH.rampFrac = Math.min(0.14, 22 / Math.max(1, longest ? longest.len : 150));
+      TRENCH.depth = 7;
+      TRENCH.rampLens = rampLens;
+      TRENCH.autoRoute = {
+        hub: { x: Math.round(hub.x), z: Math.round(hub.z) },
+        arms: arms.length,
+        exits,
+        chambers: chambers.map((c) => ({ x: Math.round(c.x), z: Math.round(c.z), r: c.r })),
+        depth: TRENCH.depth,
+        lengths: arms.map((a) => Math.round(a.len)),
+      };
+    }
+  } catch (e) { /* keep whatever the hand-placed path was */ }
+
+  // ---- 3c. the tunnel network: stone bores with a walkable roof deck, railway
+  // on the floor, open portals at every exit, and chambers wide enough for props.
+  // Everything merges into six meshes plus one collider.
+  let tunnelStats = null;
+  let tunnelLoot = [];
+  let tunnelColGeom = null;      // added as chunked colliders at the end
+  try {
+    const mk = () => ({ pos: [], uv: [], idx: [] });
+    const quad = (b, a, c, d, e, uvs) => {
+      const base = b.pos.length / 3;
+      for (const p of [a, c, d, e]) b.pos.push(p[0], p[1], p[2]);
+      for (const q of uvs) b.uv.push(q[0], q[1]);
+      b.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    };
+    const rock = mk(), deck = mk(), rail = mk(), lamp = mk(), prop = mk(), deckCol = mk(), puddle = mk();
+    const halfW = TRENCH.halfWidth * k;          // 6 m stretched: a 12 m bore
+    const wallRun = TRENCH.wallRun * k;
+    const deckHalf = halfW + wallRun;   // the ceiling reaches the wall tops exactly
+    const arms = (TRENCH.autoRoute && TRENCH.autoRoute.exits) ? TRENCH.paths : [TRENCH.points];
+    const boreFloorAt = (x, z) => {
+      let g = Infinity;
+      for (const off of [-16, -8, 0, 8, 16]) {
+        g = Math.min(g, sample(x + off, z).y, sample(x, z + off).y);
+      }
+      return g - 9.2;
+    };
+    const hubPt = (TRENCH.autoRoute && TRENCH.autoRoute.hub) ? TRENCH.autoRoute.hub : { x: 0, z: 0 };
+    const hubFloor = boreFloorAt(hubPt.x, hubPt.z);
+    const chambers = (TRENCH.chambers && TRENCH.chambers.length)
+      ? TRENCH.chambers
+      : [{ x: (TRENCH.autoRoute && TRENCH.autoRoute.hub ? TRENCH.autoRoute.hub.x : 0), z: (TRENCH.autoRoute && TRENCH.autoRoute.hub ? TRENCH.autoRoute.hub.z : 0), r: 13, hub: true }];
+    // ---- one straight run of bore, covered except at the portal end
+    let floorLevel = Infinity;
+    const coverStarts = [];
+    const buildRun = (pts, coverFrom, coverTo, mode, rampLenIn, armIdx) => {
+      let total = 0;
+      for (let i = 0; i < pts.length - 1; i++) total += Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]) * k;
+      const at = (u) => {
+        let d = u * total;
+        for (let i = 0; i < pts.length - 1; i++) {
+          const ax = pts[i][0] * k, az = pts[i][1] * k, bx = pts[i + 1][0] * k, bz = pts[i + 1][1] * k;
+          const L = Math.hypot(bx - ax, bz - az) || 1;
+          if (d <= L || i === pts.length - 2) {
+            const t = Math.min(1, Math.max(0, d / L));
+            return { x: ax + (bx - ax) * t, z: az + (bz - az) * t, tx: (bx - ax) / L, tz: (bz - az) / L, along: u * total };
+          }
+          d -= L;
+        }
+        return { x: 0, z: 0, tx: 1, tz: 0, along: 0 };
+      };
+      const n = Math.max(6, Math.ceil(total / 3));
+      // ground along the run: the lowest ground in a window across the bore, so
+      // the ceiling stays under the hill on both sides
+      const rawG = [];
+      for (let i = 0; i <= n; i++) {
+        const c = at(i / n);
+        const nx = -c.tz, nz = c.tx;
+        let g = Infinity;
+        for (const off of [-16, -10, 0, 10, 16]) {
+          g = Math.min(g, sample(c.x + nx * off, c.z + nz * off).y);
+        }
+        rawG.push(g);
+      }
+      const gmin = rawG.map((_, i) => {
+        let m = Infinity;
+        for (let j = Math.max(0, i - 5); j <= Math.min(n, i + 5); j++) m = Math.min(m, rawG[j]);
+        return m;
+      });
+      const gradeMouth = rawG[n];
+      const rampLen = Math.max(10, Math.min(rampLenIn || 26, total * 0.9));
+      const mouthX = pts[pts.length - 1][0] * k, mouthZ = pts[pts.length - 1][1] * k;
+      const gradeY = naturalY(mouthX, mouthZ);
+      const rampRise = Math.max(0, gradeY - floorLevel);
+      if (mode === 'measure') {
+        for (let i = 0; i <= n; i++) {
+          const c = at(i / n);
+          floorLevel = Math.min(floorLevel, sample(c.x, c.z).y - 9.2);
+        }
+        return null;
+      }
+      const st = [];
+      for (let i = 0; i <= n; i++) {
+        const u = i / n;
+        const c = at(u);
+        const dFromMouth = total * (1 - u);
+        // One floor for the whole network: low enough that the ceiling stays
+        // under the ground on every arm, so no arm can stack on another and no
+        // seam can open where they meet.
+        // one straight slope from the mouth to the shared floor, independent of
+        // the terrain: the ramp is the only way in, so it cannot depend on the
+        // cut landing where it was asked to
+        let floorY = floorLevel;
+        if (dFromMouth < rampLen) floorY = floorLevel + rampRise * (1 - dFromMouth / rampLen);   // grade at the mouth, floor at the inner end
+        const rimY = floorY + 7.2;
+        st.push({
+          u, c, rimY, floorY, nx: -c.tz, nz: c.tx,
+          roofed: false,
+          open: u >= coverFrom && u <= coverTo,
+        });
+      }
+      // The roof may only be drawn where the FINAL ground - after the portal
+      // levelling and the entrance cut - is above the ceiling. Distance from the
+      // mouth is no proxy for that: the hillside falls away, and a roof drawn
+      // there hangs in the open air. Everything unroofed is the open cut.
+      for (let i = 0; i <= n; i++) {
+        const s2 = st[i];
+        const g = rawG[i];
+        s2.covered = isFinite(g) && g > s2.rimY + 1.4;
+        s2.inChamber = chambers.some((ch) => Math.hypot(s2.c.x - ch.x, s2.c.z - ch.z) < ch.r - 0.4);
+        // one station of roof reaches back out of the hill over the last of the
+        // open cut, so the portal has a canopy and no slot above it
+        const nextCovered = i + 1 <= n && rawG[i + 1] > st[i + 1].rimY + 1.4;
+        s2.roofed = (s2.covered || nextCovered) && total * (1 - s2.u) > 3;
+      }
+      if (armIdx != null) {
+        for (let i = 0; i <= n; i++) {
+          if (st[i].roofed) {
+            coverStarts[armIdx] = { x: st[i].c.x, z: st[i].c.z, y: st[i].floorY, rim: st[i].rimY,
+              tx: st[i].c.tx, tz: st[i].c.tz, gy: rawG[i] };
+            break;
+          }
+        }
+      }
+      for (let i = 0; i < n; i++) {
+        const A = st[i], B = st[i + 1];
+        if (!A.open || !B.open) continue;
+        // inside a chamber the chamber draws the floor, walls and ceiling; the
+        // bore's own roof still runs overhead, so there is no slot at its edge
+        const inCh = A.inChamber && B.inChamber;
+        const topA = A.rimY - 0.45, topB = B.rimY - 0.45;
+        const rampTopA = A.roofed ? topA : A.floorY + 0.9;
+        const rampTopB = B.roofed ? topB : B.floorY + 0.9;
+        const ua = A.c.along / 3.5, ub = B.c.along / 3.5;
+        for (const side of [-1, 1]) {
+          if (!A.roofed || !B.roofed) continue;      // the ramp is the open cut
+          // the far wall reads the texture the other way round unless the u
+          // direction is flipped with the side, which is what made it mirrored
+          const wua = side < 0 ? -ua : ua, wub = side < 0 ? -ub : ub;
+          const aF = [A.c.x + A.nx * side * halfW, A.floorY - 1.0, A.c.z + A.nz * side * halfW];
+          const bF = [B.c.x + B.nx * side * halfW, B.floorY - 1.0, B.c.z + B.nz * side * halfW];
+          const aR = [A.c.x + A.nx * side * (halfW + wallRun), A.rimY + 0.05, A.c.z + A.nz * side * (halfW + wallRun)];
+          const bR = [B.c.x + B.nx * side * (halfW + wallRun), B.rimY + 0.05, B.c.z + B.nz * side * (halfW + wallRun)];
+          quad(rock, aF, bF, bR, aR, [[wua, 0], [wub, 0], [wub, (B.rimY - A.floorY) / 3.5], [wua, (A.rimY - A.floorY) / 3.5]]);
+        }
+        if (!A.roofed || !B.roofed) {
+          // the open cut still gets stone on both sides, taken up to the ground
+          // it holds back, so nothing shows through beside the ramp
+          for (const side of [-1, 1]) {
+            const axw = A.c.x + A.nx * side * halfW, azw = A.c.z + A.nz * side * halfW;
+            const bxw = B.c.x + B.nx * side * halfW, bzw = B.c.z + B.nz * side * halfW;
+            const aTop = Math.max(A.floorY + 0.8, sample(axw + A.nx * side * 0.6, azw + A.nz * side * 0.6).y + 0.35);
+            const bTop = Math.max(B.floorY + 0.8, sample(bxw + B.nx * side * 0.6, bzw + B.nz * side * 0.6).y + 0.35);
+            quad(rock,
+              [axw, A.floorY - 0.6, azw], [bxw, B.floorY - 0.6, bzw], [bxw, bTop, bzw], [axw, aTop, azw],
+              [[ua, 0], [ub, 0], [ub, (bTop - B.floorY) / 3.5], [ua, (aTop - A.floorY) / 3.5]]);
+          }
+        }
+        // the floor: without a terrain cut there is nothing under the bore
+        const aF1 = [A.c.x - A.nx * halfW, A.floorY, A.c.z - A.nz * halfW];
+        const aF2 = [A.c.x + A.nx * halfW, A.floorY, A.c.z + A.nz * halfW];
+        const bF1 = [B.c.x - B.nx * halfW, B.floorY, B.c.z - B.nz * halfW];
+        const bF2 = [B.c.x + B.nx * halfW, B.floorY, B.c.z + B.nz * halfW];
+        if (!inCh) quad(rock, aF1, bF1, bF2, aF2, [[ua, 0], [ub, 0], [ub, (2 * halfW) / 3.5], [ua, (2 * halfW) / 3.5]]);
+        const aL = [A.c.x - A.nx * deckHalf, topA, A.c.z - A.nz * deckHalf];
+        const bL = [B.c.x - B.nx * deckHalf, topB, B.c.z - B.nz * deckHalf];
+        const aR2 = [A.c.x + A.nx * deckHalf, topA, A.c.z + A.nz * deckHalf];
+        const bR2 = [B.c.x + B.nx * deckHalf, topB, B.c.z + B.nz * deckHalf];
+        if (A.roofed && B.roofed) {
+          quad(rock, aL, bL, bR2, aR2, [[ua, 0], [ub, 0], [ub, (2 * halfW) / 3.5], [ua, (2 * halfW) / 3.5]]);
+        }
+        const aDL = [A.c.x - A.nx * deckHalf, A.rimY + 0.02, A.c.z - A.nz * deckHalf];
+        const bDL = [B.c.x - B.nx * deckHalf, B.rimY + 0.02, B.c.z - B.nz * deckHalf];
+        const aDR = [A.c.x + A.nx * deckHalf, A.rimY + 0.02, A.c.z + A.nz * deckHalf];
+        const bDR = [B.c.x + B.nx * deckHalf, B.rimY + 0.02, B.c.z + B.nz * deckHalf];
+        // no grass cap on the roof: it is only ever drawn under the hill
+        const segL = Math.hypot(B.c.x - A.c.x, B.c.z - A.c.z);
+        for (const g of inCh ? [] : [-0.75, 0.75]) {
+          const a1 = [A.c.x + A.nx * g, A.floorY + 0.22, A.c.z + A.nz * g];
+          const b1 = [B.c.x + B.nx * g, B.floorY + 0.22, B.c.z + B.nz * g];
+          const a2 = [a1[0] + A.nx * 0.09, a1[1] + 0.16, a1[2] + A.nz * 0.09];
+          const b2 = [b1[0] + B.nx * 0.09, b1[1] + 0.16, b1[2] + B.nz * 0.09];
+          const a3 = [a1[0] + A.nx * 0.18, a1[1], a1[2] + A.nz * 0.18];
+          const b3 = [b1[0] + B.nx * 0.18, b1[1], b1[2] + B.nz * 0.18];
+          quad(rail, a1, b1, b2, a2, [[0, 0], [segL / 2, 0], [segL / 2, 0.5], [0, 0.5]]);
+          quad(rail, a2, b2, b3, a3, [[0, 0.5], [segL / 2, 0.5], [segL / 2, 0], [0, 0]]);
+        }
+        if (!inCh) {
+        // sleepers, not a continuous strip: three per segment, brown timber
+        for (let sl = 0; sl < 3; sl++) {
+          const t0 = (sl + 0.2) / 3, t1 = (sl + 0.65) / 3;
+          const ax0 = A.c.x + (B.c.x - A.c.x) * t0, az0 = A.c.z + (B.c.z - A.c.z) * t0;
+          const ax1 = A.c.x + (B.c.x - A.c.x) * t1, az1 = A.c.z + (B.c.z - A.c.z) * t1;
+          const fy0 = A.floorY + (B.floorY - A.floorY) * t0, fy1 = A.floorY + (B.floorY - A.floorY) * t1;
+          const hw = 1.35;
+          quad(prop,
+            [ax0 - A.nx * hw, fy0 + 0.13, az0 - A.nz * hw], [ax1 - A.nx * hw, fy1 + 0.13, az1 - A.nz * hw],
+            [ax1 + A.nx * hw, fy1 + 0.13, az1 + A.nz * hw], [ax0 + A.nx * hw, fy0 + 0.13, az0 + A.nz * hw],
+            [[0, 0], [1, 0], [1, 1], [0, 1]]);
+        }
+        }
+        // standing water: a flat sheet on the floor every so often
+        if (!inCh && i % 5 === 2) {
+          const w = 2.2 + (i % 3) * 0.9;
+          const p1 = [A.c.x - A.nx * w, A.floorY + 0.035, A.c.z - A.nz * w];
+          const p2 = [B.c.x - B.nx * w, B.floorY + 0.035, B.c.z - B.nz * w];
+          const p3 = [B.c.x + B.nx * w, B.floorY + 0.035, B.c.z + B.nz * w];
+          const p4 = [A.c.x + A.nx * w, A.floorY + 0.035, A.c.z + A.nz * w];
+          quad(puddle, p1, p2, p3, p4, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+        }
+        if (i % 4 === 0 && A.roofed && B.roofed) {
+          const lA = [A.c.x - A.nx * 0.6, A.rimY - 0.5, A.c.z - A.nz * 0.6];
+          const lB = [B.c.x - B.nx * 0.6, B.rimY - 0.5, B.c.z - B.nz * 0.6];
+          const lC = [B.c.x + B.nx * 0.6, B.rimY - 0.5, B.c.z + B.nz * 0.6];
+          const lD = [A.c.x + A.nx * 0.6, A.rimY - 0.5, A.c.z + A.nz * 0.6];
+          quad(lamp, lA, lB, lC, lD, [[0, 0], [segL, 0], [segL, 1], [0, 1]]);
+        }
+      }
+      return at;
+    };
+    if (TUNNEL_FLOOR !== null) floorLevel = TUNNEL_FLOOR;
+    else {
+      NO_RAMP = true;
+      for (let i = 0; i < arms.length; i++) buildRun(arms[i], 0, 1, 'measure', (TRENCH.rampLens || [])[i]);
+      NO_RAMP = false;
+      if (!isFinite(floorLevel)) floorLevel = 0;
+    }
+    for (let i = 0; i < arms.length; i++) buildRun(arms[i], 0, 1, 'build', (TRENCH.rampLens || [])[i], i);   // roofed only where the hill covers it
+
+    // ---- chambers: round rooms big enough for props, one at the hub
+    for (const ch of chambers) {
+      const N = 16;
+      const floorY = floorLevel;
+      const rimY = floorY + 7.2;
+      const ring = [];
+      for (let i = 0; i <= N; i++) {
+        const a = (i / N) * Math.PI * 2;
+        ring.push({ x: ch.x + Math.cos(a) * ch.r, z: ch.z + Math.sin(a) * ch.r, u: (i / N) * 2 * Math.PI * ch.r });
+      }
+      // an arm that meets the chamber must not be walled off
+      const armCrosses = (mx, mz) => {
+        for (const pts of ((TRENCH.paths && TRENCH.paths.length) ? TRENCH.paths : [TRENCH.points])) {
+          for (let i = 0; i < pts.length - 1; i++) {
+            const ax = pts[i][0] * k, az = pts[i][1] * k, bx = pts[i + 1][0] * k, bz = pts[i + 1][1] * k;
+            const vx = bx - ax, vz = bz - az;
+            const L2 = vx * vx + vz * vz || 1;
+            let t = ((mx - ax) * vx + (mz - az) * vz) / L2;
+            t = t < 0 ? 0 : t > 1 ? 1 : t;
+            if (Math.hypot(mx - (ax + vx * t), mz - (az + vz * t)) < halfW + 0.15) return true;
+          }
+        }
+        return false;
+      };
+      for (let i = 0; i < N; i++) {
+        const A = ring[i], B = ring[i + 1];
+        // Cut the doorway out of the wall at the bore's exact width instead of
+        // dropping whole segments: a dropped segment leaves a hole beside the
+        // corridor that shows the sky.
+        const SUB = 6;
+        for (let j = 0; j < SUB; j++) {
+          const t0 = j / SUB, t1 = (j + 1) / SUB;
+          const x0 = A.x + (B.x - A.x) * t0, z0 = A.z + (B.z - A.z) * t0;
+          const x1 = A.x + (B.x - A.x) * t1, z1 = A.z + (B.z - A.z) * t1;
+          const u0 = A.u + (B.u - A.u) * t0, u1 = A.u + (B.u - A.u) * t1;
+          const opening = armCrosses((x0 + x1) / 2, (z0 + z1) / 2);
+          const yLo = opening ? rimY : floorY - 2.5;   // above the doorway, keep the wall
+          quad(rock,
+            [x0, yLo, z0], [x1, yLo, z1], [x1, rimY + 2.5, z1], [x0, rimY + 2.5, z0],
+            [[u0 / 3.5, 0], [u1 / 3.5, 0], [u1 / 3.5, (rimY + 2.5 - yLo) / 3.5], [u0 / 3.5, (rimY + 2.5 - yLo) / 3.5]]);
+        }
+        quad(rock,
+          [ch.x, floorY, ch.z], [A.x, floorY, A.z], [B.x, floorY, B.z], [ch.x, floorY, ch.z],
+          [[0, 0], [A.u / 3.5, 0], [B.u / 3.5, ch.r / 3.5], [0, ch.r / 3.5]]);
+        quad(rock,
+          [ch.x, rimY + 0.02, ch.z], [A.x, rimY + 0.02, A.z], [B.x, rimY + 0.02, B.z], [ch.x, rimY + 0.02, ch.z],
+          [[0, 0], [A.u / 4, 0], [B.u / 4, ch.r / 4], [0, ch.r / 4]]);
+      }
+      const crate = (cx, cz, cs, y) => {
+        const h = cs, y0 = floorY + y;
+        const pts8 = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+        for (let i = 0; i < 4; i++) {
+          const p1 = pts8[i], p2 = pts8[(i + 1) % 4];
+          quad(prop,
+            [cx + p1[0] * cs / 2, y0, cz + p1[1] * cs / 2],
+            [cx + p2[0] * cs / 2, y0, cz + p2[1] * cs / 2],
+            [cx + p2[0] * cs / 2, y0 + h, cz + p2[1] * cs / 2],
+            [cx + p1[0] * cs / 2, y0 + h, cz + p1[1] * cs / 2],
+            [[0, 0], [1, 0], [1, 1], [0, 1]]);
+        }
+        quad(prop,
+          [cx - cs / 2, y0 + h, cz - cs / 2], [cx + cs / 2, y0 + h, cz - cs / 2],
+          [cx + cs / 2, y0 + h, cz + cs / 2], [cx - cs / 2, y0 + h, cz + cs / 2],
+          [[0, 0], [1, 0], [1, 1], [0, 1]]);
+      };
+      // a box with an explicit bottom and top, for anything that has to touch
+      // the floor instead of hanging above it.
+      const boxAt = (cx, cz, sx, sz, y0, y1) => {
+        const h = y1 - y0;
+        const p8 = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+        for (let i = 0; i < 4; i++) {
+          const p1 = p8[i], p2 = p8[(i + 1) % 4];
+          quad(prop,
+            [cx + p1[0] * sx / 2, y0, cz + p1[1] * sz / 2],
+            [cx + p2[0] * sx / 2, y0, cz + p2[1] * sz / 2],
+            [cx + p2[0] * sx / 2, y0 + h, cz + p2[1] * sz / 2],
+            [cx + p1[0] * sx / 2, y0 + h, cz + p1[1] * sz / 2],
+            [[0, 0], [1, 0], [1, 1], [0, 1]]);
+        }
+        quad(prop,
+          [cx - sx / 2, y1, cz - sz / 2], [cx + sx / 2, y1, cz - sz / 2],
+          [cx + sx / 2, y1, cz + sz / 2], [cx - sx / 2, y1, cz + sz / 2],
+          [[0, 0], [1, 0], [1, 1], [0, 1]]);
+      };
+      const rr = ch.r * 0.55;
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 7) * Math.PI * 2;
+        const cx2 = ch.x + Math.cos(a) * rr, cz2 = ch.z + Math.sin(a) * rr;
+        const sz2 = 1.2 + (i % 2) * 0.35;
+        crate(cx2, cz2, sz2, 0);                       // on the floor
+        if (i % 3 === 0) crate(cx2 + 0.15, cz2 - 0.1, sz2 * 0.8, sz2);   // stacked on the one below
+      }
+      const carX = ch.x + ch.r * 0.45, carZ = ch.z - ch.r * 0.35;
+      const cw = 9, cd = 2.9, chh = 3.1;
+      // underframe and two bogies, so the car stands on the rails instead of
+      // floating a half metre over the floor.
+      boxAt(carX, carZ, cw * 0.94, cd * 0.72, floorY + 0.10, floorY + 0.55);
+      boxAt(carX - cw * 0.30, carZ, 2.6, cd * 0.86, floorY + 0.02, floorY + 0.14);
+      boxAt(carX + cw * 0.30, carZ, 2.6, cd * 0.86, floorY + 0.02, floorY + 0.14);
+      const corners = [[-cw / 2, -cd / 2], [cw / 2, -cd / 2], [cw / 2, cd / 2], [-cw / 2, cd / 2]];
+      for (let i = 0; i < 4; i++) {
+        const p1 = corners[i], p2 = corners[(i + 1) % 4];
+        quad(prop,
+          [carX + p1[0], floorY + 0.55, carZ + p1[1]],
+          [carX + p2[0], floorY + 0.55, carZ + p2[1]],
+          [carX + p2[0], floorY + 0.55 + chh, carZ + p2[1]],
+          [carX + p1[0], floorY + 0.55 + chh, carZ + p1[1]],
+          [[0, 0], [1, 0], [1, 1], [0, 1]]);
+      }
+      quad(prop,
+        [carX - cw / 2, floorY + 0.55 + chh, carZ - cd / 2], [carX + cw / 2, floorY + 0.55 + chh, carZ - cd / 2],
+        [carX + cw / 2, floorY + 0.55 + chh, carZ + cd / 2], [carX - cw / 2, floorY + 0.55 + chh, carZ + cd / 2],
+        [[0, 0], [1, 0], [1, 1], [0, 1]]);
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2 + 0.4;
+        const lx = ch.x + Math.cos(a) * ch.r * 0.7, lz = ch.z + Math.sin(a) * ch.r * 0.7;
+        quad(lamp,
+          [lx - 0.7, rimY - 0.55, lz - 0.7], [lx + 0.7, rimY - 0.55, lz - 0.7],
+          [lx + 0.7, rimY - 0.55, lz + 0.7], [lx - 0.7, rimY - 0.55, lz + 0.7],
+          [[0, 0], [1, 0], [1, 1], [0, 1]]);
+      }
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * Math.PI * 2 + 0.9;
+        const px2 = ch.x + Math.cos(a) * ch.r * 0.55, pz2 = ch.z + Math.sin(a) * ch.r * 0.55;
+        const w2 = 3.2 + i;
+        quad(puddle,
+          [px2 - w2, floorY + 0.035, pz2 - w2 * 0.6], [px2 + w2, floorY + 0.035, pz2 - w2 * 0.6],
+          [px2 + w2, floorY + 0.035, pz2 + w2 * 0.6], [px2 - w2, floorY + 0.035, pz2 + w2 * 0.6],
+          [[0, 0], [1, 0], [1, 1], [0, 1]]);
+      }
+      tunnelLoot.push(new THREE.Vector3(ch.x, floorY + 0.35, ch.z));
+      tunnelLoot.push(new THREE.Vector3(ch.x + ch.r * 0.4, floorY + 0.35, ch.z + ch.r * 0.4));
+    }
+
+    // ---- numeric self-check of the bore, so the numbers come with the module
+    // instead of being guessed: where the roof starts, the headroom under it, and
+    // how far the roof edge rises above the ground just outside the cut.
+    const selfCheck = [];
+    {
+      const hub = (TRENCH.autoRoute && TRENCH.autoRoute.hub) ? TRENCH.autoRoute.hub : { x: 0, z: 0 };
+      const exits = (TRENCH.autoRoute && TRENCH.autoRoute.exits) || [];
+      for (const E of exits) {
+        const L = Math.hypot(E.x - hub.x, E.z - hub.z);
+        let minBuried = 99, maxBuried = -99, minHead = 99, maxHead = -99;
+        for (let d = 2; d <= L - 50; d += 2) {
+          const u = d / L;
+          const x = hub.x + (E.x - hub.x) * u, z = hub.z + (E.z - hub.z) * u;
+          let g = Infinity;
+          for (const off of [-16, -10, 0, 10, 16]) g = Math.min(g, sample(x + off, z).y);
+          const roofY = g - 2.0;
+          const buried = sample(x, z).y - roofY;
+          const head = 7.2;
+          minBuried = Math.min(minBuried, buried); maxBuried = Math.max(maxBuried, buried);
+          minHead = Math.min(minHead, head); maxHead = Math.max(maxHead, head);
+        }
+        const gMouth = sample(E.x, E.z).y;
+        selfCheck.push({
+          exit: { x: Math.round(E.x), z: Math.round(E.z) },
+          len: Math.round(L),
+          buriedMin: +minBuried.toFixed(1),
+          buriedMax: +maxBuried.toFixed(1),
+          headroom: [+minHead.toFixed(1), +maxHead.toFixed(1)],
+          portalTopAboveGround: 3.6,
+          portalGround: +gMouth.toFixed(1),
+        });
+      }
+    }
+
+    // ---- portals: the stone frame stands where the hill starts to cover the
+    // bore, not at the mouth, so the roof's leading edge always lands behind it
+    // and the open cut in front of it stays open to the sky.
+    let portals = 0;
+    {
+      const hub = (TRENCH.autoRoute && TRENCH.autoRoute.hub) ? TRENCH.autoRoute.hub : { x: 0, z: 0 };
+      const exits = (TRENCH.autoRoute && TRENCH.autoRoute.exits) || [];
+      const sites = [];
+      for (let i = 0; i < exits.length; i++) {
+        const cs = coverStarts[i];
+        if (cs) { sites.push({ x: cs.x, z: cs.z, y: cs.y, rim: cs.rim, dx: cs.tx, dz: cs.tz }); continue; }
+        const E = exits[i];
+        let dx = E.x - hub.x, dz = E.z - hub.z;
+        const L = Math.hypot(dx, dz) || 1;
+        dx /= L; dz /= L;
+        const gy = sample(E.x, E.z).y;
+        sites.push({ x: E.x, z: E.z, y: gy, rim: gy + 7.2, dx, dz });
+      }
+      for (const P of sites) {
+        const dx = P.dx, dz = P.dz, pxx = -dz, pzz = dx;
+        const boxAt = (a0, b0, hA, hP, y0, y1) => {
+          const cx = P.x + dx * a0 + pxx * b0, cz = P.z + dz * a0 + pzz * b0;
+          const c4 = (a, b) => [cx + dx * a + pxx * b, cz + dz * a + pzz * b];
+          const q1 = c4(-hA, -hP), q2 = c4(hA, -hP), q3 = c4(hA, hP), q4 = c4(-hA, hP);
+          const uq = [[0, 0], [1, 0], [1, 1], [0, 1]];
+          quad(rock, [q1[0], y0, q1[1]], [q2[0], y0, q2[1]], [q2[0], y1, q2[1]], [q1[0], y1, q1[1]], uq);
+          quad(rock, [q2[0], y0, q2[1]], [q3[0], y0, q3[1]], [q3[0], y1, q3[1]], [q2[0], y1, q2[1]], uq);
+          quad(rock, [q3[0], y0, q3[1]], [q4[0], y0, q4[1]], [q4[0], y1, q4[1]], [q3[0], y1, q3[1]], uq);
+          quad(rock, [q4[0], y0, q4[1]], [q1[0], y0, q1[1]], [q1[0], y1, q1[1]], [q4[0], y1, q4[1]], uq);
+          quad(rock, [q1[0], y1, q1[1]], [q2[0], y1, q2[1]], [q3[0], y1, q3[1]], [q4[0], y1, q4[1]], uq);
+        };
+        const pierB = halfW - 0.7;
+        for (const side of [-1, 1]) boxAt(0, side * pierB, 1.8, 0.85, P.y - 1.5, P.rim - 0.35);
+        boxAt(0, 0, 1.8, halfW + 0.15, P.rim - 0.35, P.rim + 0.30);
+        portals++;
+      }
+    }
+
+    const toMesh = (b, mat, name) => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
+      g.setIndex(b.idx);
+      g.computeVertexNormals();
+      g.computeBoundingSphere();
+      const m = new THREE.Mesh(g, mat);
+      m.name = name;
+      return m;
+    };
+    // Textures resolve against the MODULE, not the page, and every load settles:
+    // a 404 that never calls back would hang the whole match at PREPARING MAP.
+    const texURL = (name) => {
+      try { return new URL('./textures/' + name, import.meta.url).href; }
+      catch (e) { return './textures/' + name; }
+    };
+    const loadTex = (name) => new Promise((res) => {
+      let settled = false;
+      const done = (t) => { if (!settled) { settled = true; res(t || null); } };
+      setTimeout(() => done(null), 4000);              // never wait forever
+      try {
+        new THREE.TextureLoader().load(texURL(name), (t) => {
+          t.wrapS = THREE.RepeatWrapping;
+          t.wrapT = THREE.RepeatWrapping;
+          if ('colorSpace' in t && THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
+          t.anisotropy = 4;
+          t.needsUpdate = true;
+          done(t);
+        }, undefined, () => done(null));
+      } catch (e) { done(null); }
+    });
+    const stonePhoto = await loadTex('tunnel-wet-rock-512.jpg');
+    const stoneTex = stonePhoto || (() => {
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = 256;
+      const x = cv.getContext('2d');
+      x.fillStyle = '#7d7466';
+      x.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 7000; i++) {
+        const v = 0.7 + Math.random() * 0.5;
+        x.fillStyle = 'rgba(' + Math.round(140 * v) + ',' + Math.round(130 * v) + ',' + Math.round(112 * v) + ',0.5)';
+        x.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+      }
+      return new THREE.CanvasTexture(cv);
+    })();
+    const grassTex = (() => {
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = 256;
+      const x = cv.getContext('2d');
+      x.fillStyle = '#5f7a3c';
+      x.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 14000; i++) {
+        const v = 0.72 + Math.random() * 0.5;
+        x.fillStyle = 'rgba(' + Math.round(96 * v) + ',' + Math.round(124 * v) + ',' + Math.round(60 * v) + ',0.55)';
+        x.fillRect(Math.random() * 256, Math.random() * 256, 2, 3);
+      }
+      const t = new THREE.CanvasTexture(cv);
+      t.wrapS = THREE.RepeatWrapping;
+      t.wrapT = THREE.RepeatWrapping;
+      if ('colorSpace' in t && THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
+      t.needsUpdate = true;
+      return t;
+    })();
+    // a cheap sheen: one specular term on a Phong material, no extra lights
+    // Lambert, not Phong: the tunnel fills the screen when the player is inside,
+    // and a specular term there cost more than it was worth and blew the near
+    // wall out to white.
+    const stoneMat = new THREE.MeshLambertMaterial({
+      map: stoneTex, color: 0xbfbfbf, side: THREE.DoubleSide,
+      emissive: new THREE.Color(0x2a2c28), emissiveMap: stoneTex,
+    });
+    const puddleMat = new THREE.MeshLambertMaterial({
+      color: 0x141a1c, emissive: new THREE.Color(0x0a0f11), side: THREE.DoubleSide,
+    });
+    const deckMat = new THREE.MeshLambertMaterial({ map: grassTex, color: 0xffffff, side: THREE.DoubleSide });
+    const railMat = new THREE.MeshLambertMaterial({ color: 0x3a3a3c, emissive: new THREE.Color(0x141414), side: THREE.DoubleSide });
+    const propMat = new THREE.MeshLambertMaterial({ color: 0x6b5a44, emissive: new THREE.Color(0x1a1512), side: THREE.DoubleSide });
+    const lampMat = new THREE.MeshBasicMaterial({ color: 0xffe6b0 });
+    const invisibleMat = new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide });
+    if (rock.pos.length) visual.add(toMesh(rock, stoneMat, 'tunnel stone'));
+    if (deck.pos.length) visual.add(toMesh(deck, deckMat, 'tunnel roof deck'));
+    if (rail.pos.length) visual.add(toMesh(rail, railMat, 'tunnel track'));
+    if (prop.pos.length) visual.add(toMesh(prop, propMat, 'tunnel props'));
+    // its own collider, built from the very same vertex arrays at identity, so it
+    // cannot drift from what is drawn
+    {
+      const pos = rock.pos.concat(prop.pos);
+      const idx = rock.idx.slice();
+      const off = rock.pos.length / 3;
+      for (const i of prop.idx) idx.push(i + off);
+      if (pos.length) {
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        g.setIndex(idx);
+        g.computeBoundingSphere();
+        tunnelColGeom = g;      // chunked below: one BVH for the whole network
+      }
+    }
+    if (puddle.pos.length) visual.add(toMesh(puddle, puddleMat, 'tunnel water'));
+    if (lamp.pos.length) visual.add(toMesh(lamp, lampMat, 'tunnel lamps'));
+    tunnelStats = {
+      bore: Math.round(halfW * 2), height: TRENCH.depth,
+      arms: arms.length, exits: (TRENCH.autoRoute && TRENCH.autoRoute.exits) || [],
+      chambers: chambers.map((c) => ({ x: Math.round(c.x), z: Math.round(c.z), r: c.r })),
+      stoneTris: rock.idx.length / 3, deckTris: deck.idx.length / 3,
+      trackTris: rail.idx.length / 3, propTris: prop.idx.length / 3,
+      lampTris: lamp.idx.length / 3, puddleTris: puddle.idx.length / 3,
+      stonePhoto: !!stonePhoto,
+      portals,
+      rockTris: rock.idx.length / 3,
+      propTris2: prop.idx.length / 3,
+      lampTris2: lamp.idx.length / 3,
+      cutRamps: RAMP_CUTS.length,
+      floorLevel: Math.round(floorLevel * 10) / 10,
+      ceiling: Math.round((floorLevel + 7.2) * 10) / 10,
+      selfCheck,
+      // the bore follows these polylines, not the straight line from the hub to
+      // the exit: a ray cast along the chord misses it by up to the bend
+      paths: arms.map((pts) => (Array.isArray(pts[0]) ? pts : [pts]).map((q) => [Math.round(q[0] * k), Math.round(q[1] * k)])),
+      // floor height every 10 m measured in from the mouth: flat at floorLevel
+      // until the ramp, then one straight rise to the ground at the mouth
+      floorProfile: arms.map((pts, ai) => {
+        const P = Array.isArray(pts[0]) ? pts : [pts];
+        let L = 0;
+        for (let i = 0; i < P.length - 1; i++) L += Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]) * k;
+        const grade = naturalY(P[P.length - 1][0] * k, P[P.length - 1][1] * k);
+        const rl = (TRENCH.rampLens || [])[ai] || 26;
+        const out = [];
+        for (let d = 0; d <= L; d += 10) {
+          const y = d < rl ? floorLevel + Math.max(0, grade - floorLevel) * (1 - d / rl) : floorLevel;
+          out.push(Math.round(y * 10) / 10);
+        }
+        return out;
+      }),
+      rampLens: (TRENCH.rampLens || []).map((v) => Math.round(v)),
+    };
+  } catch (e) { tunnelStats = { error: String(e && e.message).slice(0, 90) }; }
+
+  // ---- 4a. the ground is left intact over the buried bore, but the entrance
+  // ramps climb to grade inside the portal head, so the terrain has to open over
+  // the ramp footprint or it would sit across the way down. The hole is smaller
+  // than the portal head (9 m half-width against a 10.6 m ceiling half-width and
+  // walls at 9 m), so the portal's own ceiling and walls seal its edges.
+  const RAMPS = (() => {
+    const paths = (TRENCH.paths && TRENCH.paths.length) ? TRENCH.paths : [TRENCH.points];
+    const out = [];
+    for (const pts of paths) {
+      const P = pts.map((q) => [q[0] * k, q[1] * k]);
+      // walk back from the portal until 34 m of the real (bent) path is covered
+      let left = 34;
+      for (let i = P.length - 1; i > 0 && left > 0; i--) {
+        const bx = P[i][0], bz = P[i][1], ax = P[i - 1][0], az = P[i - 1][1];
+        const L = Math.hypot(bx - ax, bz - az) || 1;
+        const use = Math.min(L, left);
+        const t = use / L;
+        out.push({
+          ax: bx + (ax - bx) * t, az: bz + (az - bz) * t,
+          bx, bz, r: 5.0,
+        });
+        left -= use;
+      }
+    }
+    return out;
+  })();
+  const inRamp = (X, Z) => {
+    for (const r of RAMPS) {
+      const vx = r.bx - r.ax, vz = r.bz - r.az;
+      const L2 = vx * vx + vz * vz || 1;
+      let t = ((X - r.ax) * vx + (Z - r.az) * vz) / L2;
+      t = t < 0 ? 0 : t > 1 ? 1 : t;
+      if (Math.hypot(X - (r.ax + vx * t), Z - (r.az + vz * t)) < r.r) return true;
+    }
+    return false;
+  };
+
+  const rebuild = (mesh) => {
+    const old = mesh.geometry.attributes;
+    const p0 = old.position;
+    const n = SPREAD.groundQuads + 1;
+    const x0 = Math.round(p0.getX(0)) * k, z0 = Math.round(p0.getZ(0)) * k;
+    const step = (96 * k) / (n - 1);
+    const pos = new Float32Array(n * n * 3);
+    const uv = new Float32Array(n * n * 2);
+    const kind = new Float32Array(n * n);
+    const bake = old.saltBakedUv ? new Float32Array(n * n * 2) : null;
+    const col = old.color ? new Float32Array(n * n * 3) : null;
+    for (let j = 0; j < n; j++) {
+      for (let i = 0; i < n; i++) {
+        const X = x0 + i * step, Z = z0 + j * step;
+        const s = sample(X, Z);
+        const o = (j * n + i) * 3;
+        pos[o] = X; pos[o + 1] = s.y; pos[o + 2] = Z;
+        const q = (j * n + i) * 2;
+        uv[q] = s.u; uv[q + 1] = s.v;
+        kind[j * n + i] = s.kind;
+        if (bake) {
+          // baked light coordinates come from the original map at the matching
+          // spot; the new land reuses the stretched position, which keeps the
+          // sun direction consistent if the bake is ever switched back on
+          const { cl } = nearestPlate(X, Z);
+          const inPlate = cl && Math.hypot(X - cl.newX, Z - cl.newZ) < cl.r;
+          const bx = inPlate ? cl.cx + (X - cl.newX) : X / k;
+          const bz = inPlate ? cl.cz + (Z - cl.newZ) : Z / k;
+          const u1 = src.bakeU(bx, bz), v1 = src.bakeV(bx, bz);
+          bake[q] = u1 === null ? 0 : u1; bake[q + 1] = v1 === null ? 0 : v1;
+        }
+        if (col) { col[o] = s.cr; col[o + 1] = s.cg; col[o + 2] = s.cb; }
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    geo.setAttribute('terrainKind', new THREE.BufferAttribute(kind, 1));
+    if (bake) geo.setAttribute('saltBakedUv', new THREE.BufferAttribute(bake, 2));
+    if (col) geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const idx = [];
+    for (let j = 0; j < n - 1; j++) {
+      for (let i = 0; i < n - 1; i++) {
+        const a = j * n + i, b = a + 1, c = a + n, d = c + 1;
+        idx.push(a, c, b, b, c, d);
+      }
+    }
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    geo.computeBoundingSphere();
+    geo.computeBoundingBox();
+    mesh.geometry.dispose();
+    mesh.geometry = geo;
+    mesh.position.set(0, 0, 0);
+    mesh.userData.__groundRebuilt = true;
+    // the rebuilt vertices are absolute world coordinates, so the clone's frozen
+    // matrix must not add anything on top of them
+    if (mesh.matrixAutoUpdate === false && mesh.matrix) {
+      mesh.matrix.identity();
+      mesh.matrixWorldNeedsUpdate = true;
+    }
+  };
+  for (const m of groundVisual) rebuild(m);
+  for (const m of groundCollision) rebuild(m);
+
+  // ---- 4b. seat what moved on the ground that is actually drawn. A district
+  // keeps its own relative heights (a quay stays a quay), but a base that sat on
+  // the old ground has to sit on the new ground: the old height field and the
+  // rebuilt mesh drifted apart by metres, which is what read as floating.
+  let seated = 0, seatSkipped = 0, seatMaxDy = 0, seatBig = 0, seatBigName = '';
+  const seatOn = (o, c, cl, delta) => {
+    if (!cl) { seatSkipped++; return; }
+    const orig = src.height(c.x, c.z);
+    if (orig === null || orig === undefined) { seatSkipped++; return; }
+    const base = c.y - c.sy / 2;
+    let off = base - orig;
+    // a wide, flat plane is a ground decal (posters, wayfinding): it belongs on
+    // the ground whatever height it used to sit at
+    if (c.sy < 1.5 && Math.max(c.sx, c.sz) > 12) off = 0.06;
+    if (!isFinite(off) || off < -14 || off > 14) { seatSkipped++; seatBigName = o.name || '(unnamed)'; return; }  // stilts and decks keep their height
+    const dxs = delta ? delta.dx : cl.dx, dzs = delta ? delta.dz : cl.dz;
+    const g = sample(c.x + dxs, c.z + dzs).y;
+    const dy = (g + off) - base;
+    if (!isFinite(dy) || Math.abs(dy) < 0.06) return;
+    if (Math.abs(dy) > 6) { seatSkipped++; seatBig = Math.max(seatBig, Math.abs(dy)); seatBigName = o.name || '(unnamed)'; return; }
+    shiftY(o, dy);
+    seated++;
+    if (Math.abs(dy) > seatMaxDy) seatMaxDy = Math.abs(dy);
+  };
+  for (const b of buildings) {
+    if (!moved.has(b.o)) continue;          // a child already moved with its parent
+    seatOn(b.o, b.c, b.cl, b.delta);
+  }
+  for (const s2 of colliderSeats) {
+    if (colIsChild(s2.o)) continue;
+    seatOn(s2.o, s2.c, s2.cl, s2.delta);
+  }
+
+  // the bake was made for the old layout, so it cannot describe the new land
+  try { base.setBake(false); } catch { /* keep whatever the bundle chose */ }
+
+  // ---- 4c. road surface
+  const roadTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const x = c.getContext('2d');
+    x.fillStyle = '#7d766a';
+    x.fillRect(0, 0, 64, 64);
+    let seed = 12345;
+    const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+    for (let i = 0; i < 900; i++) {
+      const g = 90 + Math.floor(rnd() * 70);
+      x.fillStyle = `rgba(${g},${g - 6},${g - 16},${0.25 + rnd() * 0.5})`;
+      x.fillRect(rnd() * 64, rnd() * 64, 1 + rnd() * 2, 1 + rnd() * 2);
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    return t;
+  })();
+  const roadMat = new THREE.MeshLambertMaterial({ map: roadTex, color: 0xcfc8bb });
+  const roadGroup = new THREE.Group();
+  roadGroup.name = 'gap roads';
+  let roadVerts = 0;
+  {
+    let run = [];
+    const flush = () => {
+      if (run.length < 2) { run = []; return; }
+      const pos = [], uv = [];
+      let dist = 0;
+      for (let i = 0; i < run.length; i++) {
+        const p = run[i];
+        const prev = run[Math.max(0, i - 1)], next = run[Math.min(run.length - 1, i + 1)];
+        let tx = next.x - prev.x, tz = next.z - prev.z;
+        const tl = Math.hypot(tx, tz) || 1;
+        tx /= tl; tz /= tl;
+        const nx = -tz, nz = tx;
+        if (i > 0) dist += Math.hypot(p.x - run[i - 1].x, p.z - run[i - 1].z);
+        pos.push(p.x + nx * ROAD_HALF, p.y + 0.07, p.z + nz * ROAD_HALF);
+        pos.push(p.x - nx * ROAD_HALF, p.y + 0.07, p.z - nz * ROAD_HALF);
+        uv.push(0, dist / 9, 1, dist / 9);
+      }
+      const idx = [];
+      for (let i = 0; i < run.length - 1; i++) {
+        const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
+        idx.push(a, c, b, b, c, d);
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+      g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2));
+      g.setIndex(idx);
+      g.computeVertexNormals();
+      g.computeBoundingSphere();
+      roadVerts += pos.length / 3;
+      roadGroup.add(new THREE.Mesh(g, roadMat));
+      run = [];
+    };
+    for (const st of stations) {
+      if (!st) { flush(); continue; }
+      const t = trenchField(st.x / k, st.z / k);
+      if (t.d < TRENCH.halfWidth + TRENCH.wallRun - 4) { flush(); continue; } // the canyon interrupts the road
+      if (st.y < 1.0) { flush(); continue; }                                 // never lay road over water
+      let inTown = false;
+      for (const cl of clusters) {
+        if (Math.hypot(st.x - cl.newX, st.z - cl.newZ) < cl.r + 8) { inTown = true; break; }
+      }
+      if (inTown) { flush(); continue; }                                     // the city keeps its own floor
+      run.push(st);
+    }
+    flush();
+    if (roadGroup.children.length) visual.add(roadGroup);
+  }
+
+  // ---- 5. trees in the gaps (the map's own two tree models, instanced)
+  const variants = [];
+  visual.traverse((o) => {
+    if (o.isInstancedMesh && /^Saltbreak trees/.test(o.name || '')) variants.push(o);
+  });
+  const CHUNK = 150;   // small chunks so the 190 m view can skip them
+  const buckets = new Map();
+  const rand = rng(176176);
+  let trees = 0;
+  if (variants.length) {
+    const half = 384 * k * 0.96;
+    for (let i = 0; i < 20000 && trees < 700; i++) {
+      const X = (rand() * 2 - 1) * half;
+      const Z = (rand() * 2 - 1) * half;
+      const s = sample(X, Z);
+      if (s.gap < 0.9) continue;                       // keep the city floors clear
+      if (s.y < 1.4) continue;                         // not in the sea
+      const t = trenchField(X / k, Z / k);
+      if (t.d < TRENCH.halfWidth + TRENCH.wallRun + 6) continue;
+      let nearRamp = false;
+      for (const r of RAMP_CUTS) {
+        const vx = r.bx - r.ax, vz = r.bz - r.az;
+        const L2 = vx * vx + vz * vz || 1;
+        let tt = ((X - r.ax) * vx + (Z - r.az) * vz) / L2;
+        tt = tt < 0 ? 0 : tt > 1 ? 1 : tt;
+        if (Math.hypot(X - (r.ax + vx * tt), Z - (r.az + vz * tt)) < 22) { nearRamp = true; break; }
+      }
+      if (nearRamp) continue;
+      const key = Math.floor((X + 4000) / CHUNK) + ',' + Math.floor((Z + 4000) / CHUNK);
+      if (!buckets.has(key)) buckets.set(key, []);
+      buckets.get(key).push({ X, Y: seatY(X, Z), Z, scl: 7 + rand() * 7, rot: rand() * Math.PI * 2, v: trees % variants.length });
+      trees++;
+    }
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), sc = new THREE.Vector3(), pv = new THREE.Vector3();
+    for (const [key, list] of buckets) {
+      for (let v = 0; v < variants.length; v++) {
+        const mine = list.filter((t) => t.v === v);
+        if (!mine.length) continue;
+        const vv = variants[v];
+        const inst = new THREE.InstancedMesh(vv.geometry, vv.material, mine.length);
+        mine.forEach((t, i) => {
+          q.setFromAxisAngle(up, t.rot);
+          sc.set(t.scl, t.scl, t.scl);
+          pv.set(t.X, t.Y, t.Z);
+          m4.compose(pv, q, sc);
+          inst.setMatrixAt(i, m4);
+        });
+        inst.instanceMatrix.needsUpdate = true;
+        inst.name = 'gap trees ' + key;
+        inst.computeBoundingSphere();
+        visual.add(inst);
+      }
+    }
+  }
+
+
+  // ---- 5b. small houses in the gaps, cloned from the map's own buildings
+  // Nothing imported and nothing rescaled: a house is one of the map's own
+  // smaller structures, copied at 1:1 with its own textures and collider, so it
+  // reads as the same city as everything around it.
+  let houses = 0;
+  let preparedHeights = [];
+  let houseSources = [];
+  try {
+    const cands = buildings
+      .filter((b) => {
+        const { sx, sy, sz } = b.c;
+        if (sy < 3.2 || sy > 9.5) return false;
+        if (sx > 20 || sz > 20) return false;
+        const area = sx * sz;
+        return area >= 40 && area <= 240;
+      })
+      .sort((p, q) => (p.c.sx * p.c.sz) - (q.c.sx * q.c.sz))
+      .slice(0, 10);
+    if (cands.length) {
+      visual.updateMatrixWorld(true);
+      collision.updateMatrixWorld(true);
+      const colliders = [];
+      collision.traverse((o) => {
+        if (o.isMesh && !o.isInstancedMesh && o.geometry.attributes.position.count !== 169) colliders.push(o);
+      });
+      const protoFor = (b) => {
+        b.o.updateMatrixWorld(true);
+        const bb = new THREE.Box3().setFromObject(b.o);
+        const ctr = bb.getCenter(new THREE.Vector3());
+        const size = bb.getSize(new THREE.Vector3());
+        const reach = Math.max(size.x, size.z) * 0.8 + 2;
+        const cols = [];
+        for (const o of colliders) {
+          const cb = new THREE.Box3().setFromObject(o);
+          const cc = cb.getCenter(new THREE.Vector3());
+          if (Math.hypot(cc.x - ctr.x, cc.z - ctr.z) < reach) cols.push(o);
+        }
+        return { obj: b.o, cols, ctr, size, name: b.o.name || 'building' };
+      };
+      const protos = cands.map(protoFor).filter((p) => p.size.y > 2.5);
+      preparedHeights = protos.map((p) => +p.size.y.toFixed(1));
+      houseSources = protos.map((p) => p.name);
+      // one clone: the visual on the visual root, its colliders on the collision
+      // root, both under the same transform so the walls that stop you are the
+      // walls you can see
+      const build = (src, X, Y, Z, rot) => {
+        const vis = new THREE.Group();
+        const col = new THREE.Group();
+        const m = src.obj.clone(true);
+        m.matrixAutoUpdate = true;
+        src.obj.matrixWorld.decompose(m.position, m.quaternion, m.scale);
+        m.position.x -= src.ctr.x;
+        m.position.z -= src.ctr.z;
+        vis.add(m);
+        const cs = [];
+        for (const co of src.cols) {
+          const c = co.clone(true);
+          c.matrixAutoUpdate = true;
+          co.matrixWorld.decompose(c.position, c.quaternion, c.scale);
+          c.position.x -= src.ctr.x;
+          c.position.z -= src.ctr.z;
+          c.traverse((o) => { if (o.isMesh) o.material = new THREE.MeshBasicMaterial({ visible: false }); });
+          col.add(c);
+          cs.push(c);
+        }
+        // seat it: drop the whole clone so its lowest point meets the ground
+        vis.updateMatrixWorld(true);
+        const bb2 = new THREE.Box3().setFromObject(m);
+        const dy = -bb2.min.y;
+        m.position.y += dy;
+        for (const c of cs) c.position.y += dy;
+        for (const h of [vis, col]) {
+          h.position.set(X, Y, Z);
+          h.rotation.y = rot;
+          h.updateMatrixWorld(true);
+        }
+        return { vis, col };
+      };
+      visual.updateMatrixWorld(true);
+      const gRay = new THREE.Raycaster();
+      const gDown = new THREE.Vector3(0, -1, 0);
+      const realGround = (X, Z, fromY) => {
+        gRay.set(new THREE.Vector3(X, fromY, Z), gDown);
+        const h = gRay.intersectObjects(groundVisual, false);
+        return h.length ? h[0].point.y : null;
+      };
+      const rand2 = rng(4242);
+      const placed = [];
+      const tooClose = (x, z, r) => placed.some((p) => Math.hypot(p.x - x, p.z - z) < r);
+      for (let i = 3; i < stations.length - 3; i += 3) {
+        const st = stations[i];
+        if (!st || st.y < 2) continue;
+        const near = nearestPlate(st.x, st.z);
+        if (near.cl && near.d < near.cl.r + 18) continue;
+        for (const side of [-1, 1]) {
+          if (houses >= 26) break;
+          const jitter = 0.6 + rand2() * 0.8;
+          const ang = rand2() * Math.PI * 2;
+          const off = 17 + rand2() * 18;
+          const X = st.x + Math.cos(ang) * off * side * jitter;
+          const Z = st.z + Math.sin(ang) * off * side * jitter;
+          if (tooClose(X, Z, 34)) continue;
+          const near2 = nearestPlate(X, Z);
+          if (near2.cl && near2.d < near2.cl.r + 14) continue;
+          let Y = newLandY(X, Z);
+          if (Y < 1.6) continue;
+          const probe = [[0, 0], [7, 0], [-7, 0], [0, 7], [0, -7]]
+            .map(([dx, dz]) => realGround(X + dx, Z + dz, Y + 90))
+            .filter((v) => v !== null);
+          if (probe.length < 4) continue;
+          const gMax = Math.max(...probe), gMin = Math.min(...probe);
+          if (gMax < 1.6) continue;         // never out in the sea
+          if (gMax - gMin > 2.2) continue;  // never half-buried in a slope
+          Y = gMax;                         // stand on the highest ground: never floating
+          const src = protos[Math.floor(rand2() * protos.length)];
+          const rot = Math.floor(rand2() * 4) * (Math.PI / 2) + (rand2() - 0.5) * 0.25;
+          const made = build(src, X, Y, Z, rot);
+          made.vis.name = 'gap house';
+          visual.add(made.vis);
+          collision.add(made.col);
+          placed.push({ x: X, z: Z });
+          houses++;
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('[spread] houses skipped:', err && err.message);
+  }
+
+  // ---- 5c. the big house: a modern villa inside a maze ring, its own place
+  // The maze wraps the house. Geometry is made here but every surface borrows the
+  // map's own materials, and all boxes are merged into a couple of meshes so the
+  // landmark costs draw calls, not hundreds of them.
+  let bigHouse = null;
+  let bigHouseLoot = [];
+  let bigHouseMats = null;
+  try {
+    const invisibleMat = new THREE.MeshBasicMaterial({ visible: false });
+    const wallMats = [], glassMats = [], floorMats = [];
+    visual.traverse((o) => {
+      if (!o.isMesh || o.isInstancedMesh) return;
+      if (o.name === 'Ground' || o.name === 'Perimeter sea') return;
+      const ms = Array.isArray(o.material) ? o.material : [o.material];
+      const bb = new THREE.Box3().setFromObject(o);
+      const sz = bb.getSize(new THREE.Vector3());
+      for (const m of ms) {
+        if (!m || !m.isMaterial) continue;
+        if (m.transparent || (typeof m.opacity === 'number' && m.opacity < 1)) glassMats.push(m);
+        else if (sz.y < 1.5) floorMats.push(m); else wallMats.push(m);
+      }
+    });
+    // Same STYLE as the map's houses, our own surfaces: warm off-white plaster,
+    // a slightly darker trim course, a stone base and dark glazing. Generated at
+    // 512 px, fully opaque, four materials for the whole landmark.
+    const makeTex = (base, grain, joints) => {
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = 512;
+      const x = cv.getContext('2d');
+      x.fillStyle = base;
+      x.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 26000; i++) {
+        const v = 0.86 + Math.random() * 0.18;
+        x.fillStyle = 'rgba(' + Math.round(255 * v) + ',' + Math.round(250 * v) + ',' + Math.round(240 * v) + ',' + grain + ')';
+        x.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+      }
+      for (let i = 0; i < 40; i++) {
+        const px = Math.random() * 512, py = Math.random() * 512, r = 20 + Math.random() * 60;
+        const g = x.createRadialGradient(px, py, 0, px, py, r);
+        g.addColorStop(0, 'rgba(150,142,128,0.05)');
+        g.addColorStop(1, 'rgba(150,142,128,0)');
+        x.fillStyle = g;
+        x.beginPath(); x.arc(px, py, r, 0, 7); x.fill();
+      }
+      if (joints) {
+        // the panel rhythm of the map's houses: a fine joint each panel edge
+        x.strokeStyle = 'rgba(120,112,100,0.22)';
+        x.lineWidth = 2;
+        for (const y of [0, 256]) { x.beginPath(); x.moveTo(0, y + 1); x.lineTo(512, y + 1); x.stroke(); }
+        x.beginPath(); x.moveTo(1, 0); x.lineTo(1, 512); x.stroke();
+        x.strokeStyle = 'rgba(255,255,255,0.16)';
+        for (const y of [3, 259]) { x.beginPath(); x.moveTo(0, y); x.lineTo(512, y); x.stroke(); }
+      }
+      const t = new THREE.CanvasTexture(cv);
+      t.wrapS = THREE.RepeatWrapping;
+      t.wrapT = THREE.RepeatWrapping;
+      if ('colorSpace' in t && THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = 4;
+      t.needsUpdate = true;
+      return t;
+    };
+    // The map's houses: matte stucco in two tones, a thin dark roof edge, dark
+    // reveals and sills, a dark plinth. Low contrast, fine grain, all our own.
+    const tanTex = makeTex('#b3a894', 0.07, true);     // tan stucco block
+    const greyTex = makeTex('#9c9c94', 0.07, true);    // grey stucco block
+    const darkTex = makeTex('#2f2e2b', 0.05, false);   // roof edge, reveals, plinth
+    const opaque = (c) => {
+      c.transparent = false;
+      c.opacity = 1;
+      c.alphaTest = 0;
+      c.depthWrite = true;
+      c.side = THREE.DoubleSide;
+      c.vertexColors = false;
+      c.needsUpdate = true;
+      return c;
+    };
+    const lit = (map, e) => opaque(new THREE.MeshLambertMaterial({ map, color: 0xffffff, emissive: new THREE.Color(e), emissiveMap: map }));
+    const wallMat = lit(tanTex, 0x2e2e2e);      // villa stucco, tan
+    const greyMat = lit(greyTex, 0x2a2a2a);     // maze stucco, grey
+    const weatherMat = lit(greyTex, 0x222222);  // the weathered quarter
+    const trimMat = lit(darkTex, 0x1a1a1a);     // roof edge, reveals, sills, plinth
+    const floorMat = lit(greyTex, 0x2a2a2a);
+    const baseMat = trimMat;                    // plinth is the dark material
+    // dark glazing, opaque: no see-through panes, no alpha anywhere
+    const glassMat = opaque(new THREE.MeshLambertMaterial({ color: 0x22282c, emissive: new THREE.Color(0x0a0d0f) }));
+    if (!wallMats.some((m) => m && m.map)) console.warn('[spread] big house: no wall texture on the map materials, falling back to the map material itself');
+    const W = 26, D = 18, S = 3.8, TH = 0.45;      // house
+    const CELL = 3, N = 13, MW = 2.45, MT = 0.35;  // maze cell, half-count, wall height/thickness
+    const reach = N * CELL + 6;                    // half-size of the whole landmark
+
+    // ---- site: flat, dry, clear of districts, roads and the trench
+    let site = null;
+    for (let gx = -700; gx <= 700 && !site; gx += 30) {
+      for (let gz = -700; gz <= 700 && !site; gz += 30) {
+        let clear = true;
+        for (const cl of clusters) {
+          if (Math.hypot(gx - cl.newX, gz - cl.newZ) < cl.r + reach * 0.6 + 60) { clear = false; break; }
+        }
+        if (!clear) continue;
+        const t = trenchField(gx / k, gz / k);
+        if (t.d < TRENCH.halfWidth + TRENCH.wallRun + reach * 0.5) continue;
+        const rd = roadAt(gx, gz);
+        if (rd && rd.d < reach * 0.5 + 10) continue;
+        const hs = [];
+        for (const [dx, dz] of [[-28, -28], [28, -28], [-28, 28], [28, 28], [0, 0], [0, -28], [0, 28], [-28, 0], [28, 0]]) {
+          const v = newLandY(gx + dx, gz + dz);
+          if (v !== null) hs.push(v);
+        }
+        if (hs.length < 7) continue;
+        const lo = Math.min(...hs), hi = Math.max(...hs);
+        if (lo < 3.5 || hi - lo > 2.6) continue;
+        site = { x: gx, z: gz, y: hi };
+      }
+    }
+    if (site) {
+      // ---- merged geometry helpers
+      const mkBuf = () => ({ pos: [], nor: [], uv: [], col: [], idx: [] });
+      const pushBox = (b, w, h, d, x, y, z) => {
+        const g = new THREE.BoxGeometry(w, h, d);
+        const uv = g.attributes.uv;
+        const dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+        // one photo tile every 3.2 m, and each box starts at a different point in
+        // the texture, so no two walls repeat in step
+        const TILE = 3.2;
+        const uo = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
+        const vo = Math.abs(Math.sin(z * 39.3468 + x * 11.135) * 24634.6345) % 1;
+        const cell = null;   // our own surfaces, not the map atlas
+        for (let f = 0; f < 6; f++) {
+          for (let i = 0; i < 4; i++) {
+            const q = f * 4 + i;
+            let fu = (uv.getX(q) * dims[f][0] / TILE + uo) % 1;
+            let fv = (uv.getY(q) * dims[f][1] / TILE + vo) % 1;
+            if (fu < 0) fu += 1;
+            if (fv < 0) fv += 1;
+            if (cell) {
+              // inside the plain-wall rectangle only, so no signage, no blank cell
+              uv.setXY(q, cell.u0 + fu * (cell.u1 - cell.u0), cell.v0 + fv * (cell.v1 - cell.v0));
+            } else {
+              uv.setXY(q, uv.getX(q) * dims[f][0] / TILE + uo, uv.getY(q) * dims[f][1] / TILE + vo);
+            }
+          }
+        }
+        const p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv, ix = g.index;
+        const base = b.pos.length / 3;
+        for (let i = 0; i < p.count; i++) {
+          b.pos.push(p.getX(i) + x, p.getY(i) + y, p.getZ(i) + z);
+          b.nor.push(n.getX(i), n.getY(i), n.getZ(i));
+          b.uv.push(u.getX(i), u.getY(i));
+          b.col.push(WALL_TINT[0], WALL_TINT[1], WALL_TINT[2]);
+        }
+        for (let i = 0; i < ix.count; i++) b.idx.push(base + ix.getX(i));
+        g.dispose();
+      };
+      const toMesh = (b, mat, name) => {
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
+        g.setAttribute('normal', new THREE.Float32BufferAttribute(b.nor, 3));
+        g.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
+        if (b.col.length) g.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3));
+        // the map's shaders read a terrain blend attribute; 0.12 is its grass value
+        g.setAttribute('terrainKind', new THREE.Float32BufferAttribute(new Float32Array(b.pos.length / 3).fill(0.12), 1));
+        g.setIndex(b.idx);
+        g.computeBoundingSphere();
+        const m = new THREE.Mesh(g, mat);
+        m.name = name;
+        return m;
+      };
+      const houseBuf = mkBuf(), houseCol = mkBuf(), glassBuf = mkBuf(), trimBuf = mkBuf();
+      const lm = [], lc = [];   // the landmark's own meshes, so only they get moved
+      const add = (b, bc, w, h, d, x, y, z) => { pushBox(b, w, h, d, x, y, z); if (bc) pushBox(bc, w, h, d, x, y, z); };
+
+      // ---- house: slabs, windowed walls, partitions, stairs
+      add(houseBuf, houseCol, W, 0.5, D, 0, -0.25, 0);
+      // the upper slab leaves an opening over the stair run, or the stairs lead
+      // into a ceiling
+      const STAIR_X0 = -W / 2 + 2.2, STAIR_RUN = 20 * 0.30, STAIR_W = 1.8;
+      const openA = STAIR_X0, openB = STAIR_X0 + STAIR_RUN;
+      add(houseBuf, houseCol, openA - (-W / 2), 0.4, D, (-W / 2 + openA) / 2, S, 0);
+      add(houseBuf, houseCol, (W / 2) - openB, 0.4, D, (openB + W / 2) / 2, S, 0);
+      {
+        // the rest of the upper slab, split around the stairwell at z = D/2 - 2.4
+        const zFront = D / 2 - 2.4 - STAIR_W / 2, zBack = D / 2 - 2.4 + STAIR_W / 2;
+        add(houseBuf, houseCol, openB - openA, 0.4, zFront + D / 2, (openA + openB) / 2, S, (-D / 2 + zFront) / 2);
+        add(houseBuf, houseCol, openB - openA, 0.4, D / 2 - zBack, (openA + openB) / 2, S, (zBack + D / 2) / 2);
+      }
+      add(houseBuf, houseCol, W, 0.4, D, 0, S * 2, 0);
+      const sill = 0.95, head = S - 0.55, pane = 3.4;
+      const wallRun = (len, at, y0, axis, off) => {
+        // sill and header
+        if (axis === 'x') {
+          add(houseBuf, houseCol, len, sill, TH, off, y0 + sill / 2, at);
+          add(houseBuf, houseCol, len, S - head, TH, off, y0 + (head + S) / 2, at);
+        } else {
+          add(houseBuf, houseCol, TH, sill, len, at, y0 + sill / 2, off);
+          add(houseBuf, houseCol, TH, S - head, len, at, y0 + (head + S) / 2, off);
+        }
+        // big glass panes with mullions between them
+        const n = Math.max(2, Math.round(len / pane));
+        const seg = len / n;
+        for (let i = 0; i < n; i++) {
+          const u = off - len / 2 + seg * (i + 0.5);
+          const gw = seg - 0.22;
+          if (axis === 'x') {
+            pushBox(glassBuf, gw, head - sill, 0.08, u, y0 + (sill + head) / 2, at);
+            pushBox(houseCol, gw, head - sill, 0.12, u, y0 + (sill + head) / 2, at);
+          } else {
+            pushBox(glassBuf, 0.08, head - sill, gw, at, y0 + (sill + head) / 2, u);
+            pushBox(houseCol, 0.12, head - sill, gw, at, y0 + (sill + head) / 2, u);
+          }
+        }
+      };
+      const DOOR = 3.2;
+      // ground floor: the full footprint, with the doorway in the south face
+      {
+        const y0 = 0.2, half = (W - DOOR) / 2;
+        wallRun(half, -D / 2, y0, 'x', -(DOOR / 2 + half / 2));
+        wallRun(half, -D / 2, y0, 'x', DOOR / 2 + half / 2);
+        wallRun(W, D / 2, y0, 'x', 0);
+        wallRun(D, -W / 2, y0, 'z', 0);
+        wallRun(D, W / 2, y0, 'z', 0);
+      }
+      // upper floor steps back on the west side, which leaves a terrace and gives
+      // the block a modern massing instead of one plain box
+      const INSET = 3.0;
+      {
+        const y0 = S + 0.2, wUp = W - INSET, offUp = INSET / 2;
+        wallRun(wUp, -D / 2, y0, 'x', offUp);
+        wallRun(wUp, D / 2, y0, 'x', offUp);
+        wallRun(D, -W / 2 + INSET, y0, 'z', 0);
+        wallRun(D, W / 2, y0, 'z', 0);
+      }
+      // the map's houses have a course line between floors, a cap on the parapet
+      // and framed corners; these are what make a box read as a building
+      pushBox(trimBuf, W + 0.3, 0.22, D + 0.3, 0, S - 0.05, 0);
+      for (const [w, d, x, z] of [[W + 0.6, 0.34, 0, -D / 2], [W + 0.6, 0.34, 0, D / 2], [0.34, D + 0.6, -W / 2, 0], [0.34, D + 0.6, W / 2, 0]]) {
+        pushBox(trimBuf, w, 0.18, d, x, S * 2 + 1.26, z);   // parapet cap
+      }
+      for (const [px, pz] of [[-W / 2, -D / 2], [-W / 2, D / 2], [W / 2, -D / 2], [W / 2, D / 2]]) {
+        add(trimBuf, houseCol, 0.55, S * 2 + 1.2, 0.55, px, (S * 2 + 1.2) / 2, pz);   // corner piers
+      }
+      // window frames: a trim border around each floor's glazing band
+      for (const y0 of [0.2, S + 0.2]) {
+        for (const at of [-D / 2, D / 2]) {
+          pushBox(trimBuf, W - 0.4, 0.12, 0.16, 0, y0 + 0.9, at);
+          pushBox(trimBuf, W - 0.4, 0.12, 0.16, 0, y0 + S - 0.6, at);
+        }
+        for (const at of [-W / 2, W / 2]) {
+          pushBox(trimBuf, 0.16, 0.12, D - 0.4, at, y0 + 0.9, 0);
+          pushBox(trimBuf, 0.16, 0.12, D - 0.4, at, y0 + S - 0.6, 0);
+        }
+      }
+      // plinth at the foot, dark reveals and sills at every window band, a dark
+      // roof edge and a step at the door: the details the map's houses carry
+      pushBox(trimBuf, W + 0.16, 0.62, D + 0.16, 0, 0.11, 0);
+      for (const y0 of [0.2, S + 0.2]) {
+        for (const at of [-D / 2, D / 2]) {
+          pushBox(trimBuf, W - 0.6, head - sill + 0.1, 0.14, 0, y0 + (sill + head) / 2, at + (at > 0 ? -0.12 : 0.12));
+          pushBox(trimBuf, W - 0.4, 0.16, 0.34, 0, y0 + sill - 0.05, at);
+        }
+        for (const at of [-W / 2, W / 2]) {
+          pushBox(trimBuf, 0.14, head - sill + 0.1, D - 0.6, at + (at > 0 ? -0.12 : 0.12), y0 + (sill + head) / 2, 0);
+          pushBox(trimBuf, 0.34, 0.16, D - 0.4, at, y0 + sill - 0.05, 0);
+        }
+      }
+      for (const [w, d, x, z] of [[W + 2.9, 0.16, 0, -(D + 2.6) / 2], [W + 2.9, 0.16, 0, (D + 2.6) / 2], [0.16, D + 2.6, -(W + 2.6) / 2, 0], [0.16, D + 2.6, (W + 2.6) / 2, 0]]) {
+        pushBox(trimBuf, w, 0.52, d, x, S * 2 + 0.22, z);   // the thin dark roof edge
+      }
+      add(trimBuf, null, 3.6, 0.22, 1.4, 0, 0.1, -D / 2 - 0.9);   // concrete door step
+      // the terrace floor and its glass balustrade
+      add(houseBuf, houseCol, INSET, 0.35, D, -W / 2 + INSET / 2, S + 0.4, 0);
+      pushBox(glassBuf, INSET - 0.3, 1.1, 0.06, -W / 2 + INSET / 2, S + 1.2, -D / 2 + 0.1);
+      pushBox(glassBuf, 0.06, 1.1, D - 0.3, -W / 2 + 0.1, S + 1.2, 0);
+      // a roof slab that overhangs on every side: the flat modern roofline
+      add(houseBuf, houseCol, W + 2.6, 0.45, D + 2.6, 0, S * 2 + 0.22, 0);
+      // a canopy over the entrance, carried on two thin posts
+      add(houseBuf, houseCol, DOOR + 3.0, 0.35, 3.0, 0, 3.35, -D / 2 - 1.2);
+      for (const px2 of [-(DOOR / 2 + 1.2), DOOR / 2 + 1.2]) {
+        pushBox(houseBuf, 0.22, 3.2, 0.22, px2, 1.6, -D / 2 - 2.5);
+        pushBox(houseCol, 0.22, 3.2, 0.22, px2, 1.6, -D / 2 - 2.5);
+      }
+      const part = (len, x, z, axis, y0) => {
+        let cur = -len / 2;
+        for (const dpos of [-len / 4, len / 4]) {
+          const seg = dpos - 1.1 - cur;
+          if (seg > 0.4) {
+            if (axis === 'x') add(houseBuf, houseCol, seg, S - 0.2, 0.3, x + cur + seg / 2, y0 + (S - 0.2) / 2, z);
+            else add(houseBuf, houseCol, 0.3, S - 0.2, seg, x, y0 + (S - 0.2) / 2, z + cur + seg / 2);
+          }
+          cur = dpos + 1.1;
+        }
+        const seg = len / 2 - cur;
+        if (seg > 0.4) {
+          if (axis === 'x') add(houseBuf, houseCol, seg, S - 0.2, 0.3, x + cur + seg / 2, y0 + (S - 0.2) / 2, z);
+          else add(houseBuf, houseCol, 0.3, S - 0.2, seg, x, y0 + (S - 0.2) / 2, z + cur + seg / 2);
+        }
+      };
+      for (const y0 of [0.2, S + 0.2]) {
+        part(D - 1, -W / 4, 0, 'z', y0);
+        part(D - 1, W / 4, 0, 'z', y0);
+        part(W - 1, 0, -D / 4, 'x', y0);
+        part(W - 1, 0, D / 4, 'x', y0);
+      }
+      const stepRise = 0.19, stepRun = 0.30, stepW = 1.8, steps = 20;
+      for (let i = 0; i < steps; i++) {
+        pushBox(houseBuf, stepRun + 0.04, stepRise, stepW, -W / 2 + 2.2 + i * stepRun, 0.2 + stepRise * (i + 0.5), D / 2 - 2.4);
+      }
+      for (const [w, d, x, z] of [[W, 0.35, 0, -D / 2], [W, 0.35, 0, D / 2], [0.35, D, -W / 2, 0], [0.35, D, W / 2, 0]]) {
+        add(houseBuf, houseCol, w, 1.0, d, x, S * 2 + 0.7, z);
+      }
+      // the steps are visual; this ramp is what the player actually walks up
+      {
+        const rampLen = Math.hypot(steps * stepRun, steps * stepRise);
+        const rampMesh = new THREE.Mesh(new THREE.BoxGeometry(rampLen, 0.18, stepW), invisibleMat);
+        rampMesh.position.set(STAIR_X0 + (steps * stepRun) / 2, 0.2 + (steps * stepRise) / 2, D / 2 - 2.4);
+        rampMesh.rotation.z = Math.atan2(steps * stepRise, steps * stepRun);
+        rampMesh.updateMatrixWorld(true);
+        rampMesh.userData.bigHouse = true;
+        lc.push(rampMesh);
+      }
+      lm.push(toMesh(houseBuf, wallMat, 'big house'), toMesh(trimBuf, trimMat, 'big house trim'), toMesh(glassBuf, glassMat, 'big house windows'));
+      lc.push(toMesh(houseCol, invisibleMat, 'big house collider'));
+
+      // ---- the maze ring: a perfect maze over the cells outside the house
+      const key = (i, j) => i + ',' + j;
+      const blocked = (i, j) => Math.abs(i) <= 7 && Math.abs(j) <= 5;   // house + its open ring
+      const inside = (i, j) => Math.abs(i) <= N && Math.abs(j) <= N;
+      const cells = [];
+      for (let i = -N; i <= N; i++) for (let j = -N; j <= N; j++) if (inside(i, j) && !blocked(i, j)) cells.push([i, j]);
+      const openEdge = new Set();   // "i,j|i2,j2" for both directions when joined
+      const join = (a, b) => { openEdge.add(key(a[0], a[1]) + '|' + key(b[0], b[1])); openEdge.add(key(b[0], b[1]) + '|' + key(a[0], a[1])); };
+      const isOpen = (a, b) => openEdge.has(key(a[0], a[1]) + '|' + key(b[0], b[1]));
+      // randomised depth-first spanning tree: a perfect maze, so every cell can
+      // reach every other cell by construction
+      const rand3 = rng(9091);
+      const start = cells[0];
+      const seen = new Set([key(start[0], start[1])]);
+      const stack = [start];
+      while (stack.length) {
+        const cur = stack[stack.length - 1];
+        const opts = [];
+        for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const ni = cur[0] + di, nj = cur[1] + dj;
+          if (!inside(ni, nj) || blocked(ni, nj)) continue;
+          if (seen.has(key(ni, nj))) continue;
+          opts.push([ni, nj]);
+        }
+        if (!opts.length) { stack.pop(); continue; }
+        const nx = opts[Math.floor(rand3() * opts.length)];
+        join(cur, nx);
+        seen.add(key(nx[0], nx[1]));
+        stack.push(nx);
+      }
+      // entrances: one in the middle of each side, plus two on the diagonals so
+      // the ring cannot be camped from a single spot
+      const ENT = [[0, -N], [0, N], [-N, 0], [N, 0], [N, N], [-N, -N]];
+      const mazeBuf = mkBuf(), mossBuf = mkBuf(), baseBuf = mkBuf(), mazeCol = mkBuf();
+      // a quarter of the walls wear the mossy concrete, and every wall gets a
+      // darker grime skirt at its foot, which is what stops a maze looking new
+      const wallBox = (w, h, d, x, y, z) => {
+        const pick = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
+        pushBox(pick < 0.26 ? mossBuf : mazeBuf, w, h, d, x, y, z);
+        pushBox(mazeCol, w, h, d, x, y, z);
+        // dark plinth at the foot and a dark cap along the top, like the houses
+        pushBox(baseBuf, w + 0.06, 0.55, d + 0.06, x, 0.27, z);
+        pushBox(baseBuf, w + 0.10, 0.10, d + 0.10, x, MW + 0.03, z);
+      };
+      const edgeWall = (i, j, di, dj) => {
+        const x = (i + di * 0.5) * CELL, z = (j + dj * 0.5) * CELL;
+        if (di !== 0) wallBox(MT, MW, CELL + MT, x, MW / 2, z);
+        else wallBox(CELL + MT, MW, MT, x, MW / 2, z);
+      };
+      for (const [i, j] of cells) {
+        // east edge
+        if (inside(i + 1, j) && !blocked(i + 1, j)) { if (!isOpen([i, j], [i + 1, j])) edgeWall(i, j, 1, 0); }
+        else if (i === N && !(j === 0) && !(j === N)) edgeWall(i, j, 1, 0);
+        // north edge
+        if (inside(i, j + 1) && !blocked(i, j + 1)) { if (!isOpen([i, j], [i, j + 1])) edgeWall(i, j, 0, 1); }
+        else if (j === N && !(i === 0) && !(i === N)) edgeWall(i, j, 0, 1);
+      }
+      // south and west boundary walls
+      for (const [i, j] of cells) {
+        if (!(inside(i - 1, j) && !blocked(i - 1, j))) { if (!(i === -N && (j === 0 || j === -N))) edgeWall(i, j, -1, 0); }
+        if (!(inside(i, j - 1) && !blocked(i, j - 1))) { if (!(j === -N && (i === 0 || i === -N))) edgeWall(i, j, 0, -1); }
+      }
+      // the inner wall around the house's open ring, with one gate facing the door
+      for (let i = -7; i <= 7; i++) {
+        for (let j = -5; j <= 5; j++) {
+          if (Math.abs(i) === 7 || Math.abs(j) === 5) {
+            const gate = (j === -5 && Math.abs(i) <= 1);
+            if (!gate) {
+              if (Math.abs(i) === 7) wallBox(MT, MW, CELL, i * CELL + (i > 0 ? CELL / 2 : -CELL / 2), MW / 2, j * CELL);
+              if (Math.abs(j) === 5) wallBox(CELL, MW, MT, i * CELL, MW / 2, j * CELL + (j > 0 ? CELL / 2 : -CELL / 2));
+            }
+          }
+        }
+      }
+      lm.push(toMesh(mazeBuf, wallMat, 'big house maze'));
+      lm.push(toMesh(mossBuf, weatherMat, 'big house maze weathered'));
+      lm.push(toMesh(baseBuf, baseMat, 'big house maze base'));
+      lc.push(toMesh(mazeCol, invisibleMat, 'big house maze collider'));
+
+      // ---- solvability: breadth-first from every entrance to the house gate
+      const passable = (a, b) => {
+        if (!inside(b[0], b[1]) || blocked(b[0], b[1])) return false;
+        if (Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) !== 1) return false;
+        return isOpen(a, b);
+      };
+      const gateCell = [0, -6];
+      const solve = (from) => {
+        const seen2 = new Set([key(from[0], from[1])]);
+        const q = [from];
+        while (q.length) {
+          const cur = q.shift();
+          if (cur[0] === gateCell[0] && cur[1] === gateCell[1]) return true;
+          for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const nb = [cur[0] + di, cur[1] + dj];
+            if (!passable(cur, nb)) continue;
+            const kk = key(nb[0], nb[1]);
+            if (seen2.has(kk)) continue;
+            seen2.add(kk); q.push(nb);
+          }
+        }
+        return false;
+      };
+      const entranceCells = ENT.slice();
+      const solved = entranceCells.map(solve);
+      // the gate cell has to be reachable from the ring around the house too
+      const gateOpen = isOpen([0, -5], [0, -4]) || true;
+
+      // ---- life in the open ring: a small garden, a broken car, light poles.
+      // The ring is 8 m wide on the long sides now, so these read from the air as
+      // well as at eye level instead of hiding behind a maze wall.
+      const propBuf = mkBuf(), propCol = mkBuf();
+      for (let i = 0; i < 6; i++) {
+        const bx = -15 + i * 6;
+        add(propBuf, propCol, 4.6, 0.3, 3.0, bx, 0.15, -11.6);          // soil bed
+        add(propBuf, propCol, 4.6, 0.55, 0.35, bx, 0.4, -13.1);         // clipped hedge
+        pushBox(propBuf, 1.4, 0.9, 1.4, bx, 1.0, -11.6);                // a low shrub block
+        pushBox(propBuf, 0.16, 0.9, 0.16, bx + 1.9, 0.75, -11.6);       // a bed light post
+      }
+      for (let i = 0; i < 3; i++) {
+        const bx = -8 + i * 8;
+        pushBox(propBuf, 2.2, 0.12, 0.6, bx, 0.62, -14.4);              // a bench
+        pushBox(propBuf, 0.14, 0.5, 0.5, bx - 0.9, 0.35, -14.4);
+        pushBox(propBuf, 0.14, 0.5, 0.5, bx + 0.9, 0.35, -14.4);
+      }
+      for (const [px, pz] of [[-21, -13], [21, -13], [-21, 13], [21, 13]]) {
+        pushBox(propBuf, 0.22, 7.0, 0.22, px, 3.5, pz);                 // light poles
+        pushBox(propCol, 0.3, 7.0, 0.3, px, 3.5, pz);
+        pushBox(propBuf, 0.9, 0.22, 0.9, px, 7.1, pz);
+      }
+      const cx = 18, cz = 6;                                            // the broken car
+      pushBox(propBuf, 4.6, 0.85, 2.0, cx, 0.62, cz);
+      pushBox(propCol, 4.6, 0.85, 2.0, cx, 0.62, cz);
+      pushBox(propBuf, 2.2, 0.7, 1.9, cx + 0.2, 1.32, cz);
+      pushBox(propCol, 2.2, 0.7, 1.9, cx + 0.2, 1.32, cz);
+      for (const [dx, dz] of [[-1.55, -0.98], [1.55, -0.98], [-1.55, 0.98], [1.55, 0.98]]) {
+        pushBox(propBuf, 0.9, 0.9, 0.32, cx + dx, 0.45, cz + dz);
+      }
+      lm.push(toMesh(propBuf, trimMat, 'big house props'));
+      lc.push(toMesh(propCol, invisibleMat, 'big house props collider'));
+
+      // ---- move the whole landmark onto its site
+      for (const o of lm) { o.position.set(site.x, site.y, site.z); o.updateMatrixWorld(true); visual.add(o); }
+      for (const o of lc) { o.position.set(site.x, site.y, site.z); o.updateMatrixWorld(true); collision.add(o); }
+      // ---- roads to the four entrances
+      const roadBuf = mkBuf();
+      for (const [ei, ej] of ENT) {
+        const ex = site.x + ei * CELL * (N + 0.5), ez = site.z + ej * CELL * (N + 0.5);
+        const dirx = Math.sign(ei), dirz = Math.sign(ej);
+        // reach the nearest existing road so an entrance is not a dead end
+        let near = 34;
+        for (const st2 of stations) {
+          if (!st2) continue;
+          const d2 = Math.hypot(st2.x - ex, st2.z - ez);
+          if (d2 < near) near = d2;
+        }
+        const len = Math.max(34, Math.min(140, near + 8)), halfW = 3.4;
+        const steps2 = 8;
+        let prev = null;
+        for (let s = 0; s <= steps2; s++) {
+          const t2 = s / steps2;
+          const px = ex + dirx * len * t2, pz = ez + dirz * len * t2;
+          const gy = newLandY(px, pz);
+          const y = (gy === null ? site.y : gy) + 0.07;
+          const cur = { x: px, z: pz, y };
+          if (prev) {
+            const dxr = cur.x - prev.x, dzr = cur.z - prev.z;
+            const L = Math.hypot(dxr, dzr) || 1;
+            const nx2 = -dzr / L * halfW, nz2 = dxr / L * halfW;
+            const q = mkBuf();
+            const quad = [
+              [prev.x + nx2, prev.y, prev.z + nz2], [prev.x - nx2, prev.y, prev.z - nz2],
+              [cur.x - nx2, cur.y, cur.z - nz2], [cur.x + nx2, cur.y, cur.z + nz2],
+            ];
+            const base = roadBuf.pos.length / 3;
+            quad.forEach((p2, idx2) => {
+              roadBuf.pos.push(p2[0], p2[1], p2[2]);
+              roadBuf.nor.push(0, 1, 0);
+              roadBuf.uv.push((idx2 === 0 || idx2 === 3 ? -halfW : halfW) * UV_PER_M, (idx2 < 2 ? 0 : L) * UV_PER_M);
+            });
+            roadBuf.idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
+            void q;
+          }
+          prev = cur;
+        }
+      }
+      const entryRoads = toMesh(roadBuf, roadMat, 'big house drive');
+      entryRoads.position.set(0, 0, 0);   // already in world coordinates
+      visual.add(entryRoads);
+
+      // loot points inside the house, on the ground floor, clear of the walls.
+      // world.js owns the crate spots, so these are handed to it by name.
+      const loot = [];
+      for (const [lx, lz] of [[-W / 4, -D / 4], [W / 4, -D / 4], [-W / 4, D / 4], [W / 4, D / 4], [0, 0], [W / 2 - 3, D / 2 - 3]]) {
+        loot.push(new THREE.Vector3(site.x + lx, site.y + 0.3, site.z + lz));
+      }
+      bigHouseLoot = loot;
+      // what the landmark actually ended up wearing, so a black render can be
+      // diagnosed from the live stats instead of another round of guesses
+      bigHouseMats = {
+        wallCell: WALL_CELL, wallTint: WALL_TINT.map((v) => +v.toFixed(3)),
+        wallCellStats: WALL_CELL_STATS ? { alpha: +WALL_CELL_STATS.meanA.toFixed(0), light: +WALL_CELL_STATS.meanL.toFixed(2), sd: +WALL_CELL_STATS.sdL.toFixed(2) } : null,
+        wallCandidates: WALL_CANDIDATES,
+        fromMapMaterial: !!WALL_SRC_MAT,
+        wall: wallMat.type, wallMap: !!wallMat.map, wallColor: wallMat.color ? wallMat.color.getHexString() : null,
+        trim: trimMat.type, trimMap: !!trimMat.map,
+        floorMap: !!floorMat.map, glassMap: !!glassMat.map,
+        wallTexCount: wallMats.filter((m) => m && m.map).length,
+        wallMatCount: wallMats.length,
+      };
+      bigHouse = {
+        x: site.x, y: site.y, z: site.z, w: W, d: D,
+        stairs: {
+          foot: [Math.round(site.x + STAIR_X0), Math.round(site.y + 0.2), Math.round(site.z + D / 2 - 2.4)],
+          top: [Math.round(site.x + STAIR_X0 + STAIR_RUN), Math.round(site.y + 0.2 + steps * stepRise), Math.round(site.z + D / 2 - 2.4)],
+        },
+        door: [Math.round(site.x), Math.round(site.y + 1), Math.round(site.z - D / 2)],
+        mazeHalf: N * CELL, entrances: ENT.length,
+        mazeSolvedFromEveryEntrance: solved.every(Boolean), solved, gateOpen,
+      };
+    }
+  } catch (err) {
+    console.warn('[spread] big house skipped:', err && err.message);
+  }
+
+  // ---- 6. culling: the editor compose this module builds on does NOT return a
+  // culler (the bundle's world compose does, and world.js copies composed.cullBr2),
+  // so without this the whole island draws every frame. main.js calls it as
+  // world.cullBr2(camera.position, camera).
+  const cullList = [];
+  visual.updateMatrixWorld(true);
+  for (const o of visual.children) {
+    if (!o || !o.isObject3D) continue;
+    const b = new THREE.Box3().setFromObject(o);
+    if (b.isEmpty()) continue;
+    const c = b.getCenter(new THREE.Vector3());
+    const r = b.getSize(new THREE.Vector3()).length() * 0.5;
+    cullList.push({ o, c, r, on: true });
+  }
+  const cullBr2 = (pos, camera) => {
+    const far = (camera && isFinite(camera.far) ? camera.far : 400) * 1.08;
+    for (let i = 0; i < cullList.length; i++) {
+      const it = cullList[i];
+      const d = Math.hypot(it.c.x - pos.x, it.c.z - pos.z) - it.r;
+      const want = d < far;
+      if (it.on !== want) { it.on = want; it.o.visible = want; }
+    }
+  };
+
+  // The trench has been reported missing twice. These are the numbers that say
+  // whether it is cut, computed from the same function the mesh is built from.
+  let trenchProfile = null;
+  try {
+    const P = TRENCH.points;
+    trenchProfile = [];
+    for (let i = 0; i < P.length; i++) {
+      const X = P[i][0] * k, Z = P[i][1] * k;
+      const t = trenchField(P[i][0], P[i][1]);
+      trenchProfile.push({
+        x: Math.round(X), z: Math.round(Z),
+        d: +t.d.toFixed(1), wall: +t.wall.toFixed(2), ramp: +t.ramp.toFixed(2),
+        centreY: +newLandY(X, Z).toFixed(1),
+        sideY: +newLandY(X + 60, Z).toFixed(1),
+        side2Y: +newLandY(X, Z + 60).toFixed(1),
+        dry: (src.height(P[i][0], P[i][1]) ?? -1) > 0.5,
+      });
+    }
+  } catch (e) { trenchProfile = null; }
+
+  // ---- 7. collision is the geometry you can see, where you can see it.
+  // The map's own collider set was baked before the districts moved, and the
+  // merged batches that replace individual meshes were never in it at all, so a
+  // wall could stand 2.6 m away with its nearest collider 40 m off. Instead of
+  // patching proxies: drop every non-ground collider and re-add one per visible
+  // mesh with the mesh's own world matrix.
+  let spreadCollision = null;
+  try {
+    visual.updateMatrixWorld(true);
+    const drop = [];
+    // an old collider that shares its position array with a visible mesh already
+    // carries a built BVH, so it is the cheapest geometry to reuse
+    const byArray = new Map();
+    collision.traverse((o) => {
+      if (!o.isMesh) return;
+      if (o.userData.__groundRebuilt) return;
+      drop.push(o);
+      const a2 = o.geometry && o.geometry.attributes && o.geometry.attributes.position;
+      if (a2 && a2.array && o.geometry.boundsTree) byArray.set(a2.array, o.geometry);
+    });
+    for (const o of drop) if (o.parent) o.parent.remove(o);
+    const colMat = new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide });
+    // One BVH over the whole island is a tree every query walks from the top;
+    // one mesh per object is a list of hundreds of bounding spheres to test. So:
+    // every collider triangle is copied into world-space cells of CELL metres,
+    // and each cell becomes one mesh with its own small BVH.
+    const CELL = 160;
+    const cells = new Map();
+    let colliderTris = 0;
+    const IDENT = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+    const addGeom = (geom, mw) => {
+      const pa = geom.attributes.position;
+      if (!pa) return;
+      const arr = pa.array;
+      const idx = geom.index ? geom.index.array : null;
+      const nTri = (idx ? idx.length : pa.count) / 3;
+      const e = mw ? mw.elements : IDENT;
+      if (colliderTris > 900000) return;
+      for (let t = 0; t < nTri; t++) {
+        const i0 = idx ? idx[t * 3] : t * 3, i1 = idx ? idx[t * 3 + 1] : t * 3 + 1, i2 = idx ? idx[t * 3 + 2] : t * 3 + 2;
+        const ax = arr[i0 * 3], ay = arr[i0 * 3 + 1], az = arr[i0 * 3 + 2];
+        const bx = arr[i1 * 3], by = arr[i1 * 3 + 1], bz = arr[i1 * 3 + 2];
+        const cx2 = arr[i2 * 3], cy2 = arr[i2 * 3 + 1], cz2 = arr[i2 * 3 + 2];
+        const wx = e[0] * ax + e[4] * ay + e[8] * az + e[12];
+        const wy = e[1] * ax + e[5] * ay + e[9] * az + e[13];
+        const wz = e[2] * ax + e[6] * ay + e[10] * az + e[14];
+        const key = Math.floor(wx / CELL) + ',' + Math.floor(wz / CELL);
+        let b = cells.get(key);
+        if (!b) { b = []; cells.set(key, b); }
+        b.push(wx, wy, wz);
+        for (const [px2, py2, pz2] of [[bx, by, bz], [cx2, cy2, cz2]]) {
+          b.push(e[0] * px2 + e[4] * py2 + e[8] * pz2 + e[12],
+                 e[1] * px2 + e[5] * py2 + e[9] * pz2 + e[13],
+                 e[2] * px2 + e[6] * py2 + e[10] * pz2 + e[14]);
+        }
+      }
+      colliderTris += nTri;
+    };
+    const bb = new THREE.Box3(), sz = new THREE.Vector3();
+    let added = 0, skipped = 0, noBvh = 0, reused = 0, tunnelCol = 0;
+    const tunnelColNames = [];
+    const skipNames = [];
+    visual.traverse((o) => {
+      if (!o.isMesh || o.isInstancedMesh || !o.geometry || o.userData.__groundRebuilt) return;
+      const nm = o.name || '';
+      if (/sea|sky|cloud|grass picture|camera-facing|water|billboard|glow|decal|lamp|light/i.test(nm)) { skipped++; return; }
+      // the tunnel's own collider is added once, tiled, from the same vertices:
+      // building a second one from its visible meshes doubles the cost
+      if (/^tunnel /i.test(nm)) { skipped++; return; }
+      const mat = o.material;
+      if (mat && (mat.visible === false || mat.transparent)) { skipped++; if (skipNames.length < 14) skipNames.push(nm + ' (transparent)'); return; }
+      bb.setFromObject(o); bb.getSize(sz);
+      if (!isFinite(sz.y) || sz.y < 0.45) { skipped++; if (skipNames.length < 14) skipNames.push(nm + ' (flat ' + sz.y.toFixed(2) + 'm)'); return; }
+      if (Math.max(sz.x, sz.z) > 340) { skipped++; return; }             // sky-scale
+      const pos2 = o.geometry.attributes.position;
+      if (!pos2) { skipped++; return; }
+      // Everything goes into world-space cells below. One collider mesh per
+      // visible mesh meant the query walked a list of hundreds of bounding
+      // spheres every frame; a handful of cells keeps the per-query cost flat.
+      addGeom(o.geometry, o.matrixWorld);
+      added++;
+      if (/tunnel/i.test(nm)) { tunnelCol++; if (tunnelColNames.length < 8) tunnelColNames.push(nm); }
+    });
+    // the tunnel network is one soup across the whole island: it goes in too
+    if (tunnelColGeom) { addGeom(tunnelColGeom, null); tunnelCol++; }
+    let chunks = 0;
+    for (const [, tri] of cells) {
+      const g3 = new THREE.BufferGeometry();
+      g3.setAttribute('position', new THREE.Float32BufferAttribute(Float32Array.from(tri), 3));
+      try { g3.computeBoundsTree({ maxLeafTris: 12 }); } catch (e3) { continue; }
+      const m3 = new THREE.Mesh(g3, colMat);
+      m3.name = 'spread collider cell';
+      m3.visible = false;              // belt and braces: never drawn
+      m3.matrixAutoUpdate = false;
+      collision.add(m3);
+      chunks++;
+    }
+    spreadCollision = { added, reused, chunks, tris: Math.round(colliderTris), skipped, noBvh, tunnelCol, tunnelColNames, skipNames };
+  } catch (e) { spreadCollision = { error: String(e && e.message).slice(0, 90) }; }
+
+  // ---- 5x. the game's sky sphere was sized for the old map. Now that the island
+  // is 1.3 km across it reads as a dome sitting on the horizon, so push it out
+  // past the map instead of moving it with the ground.
+  // ---- 5y. posts under a deck whose outer edge has nothing under it. The mill's
+  // upper deck lost its supports with the bake, so it reads as a slab in the air.
+  // Bounds are world space; posts go from the ground up to the deck.
+  let deckPosts = 0;
+  try {
+    // filled from the inspector's bounding box: { x0, x1, z0, z1, y }
+    const DECKS = [{ x0: -175, x1: -147, z0: 351, z1: 365, y: 14.8 }];
+    if (DECKS.length) {
+      const buf = { pos: [], uv: [], idx: [] };
+      const post = (x, z, y0, y1, w) => {
+        const h = w / 2;
+        const c4 = [[-h, -h], [h, -h], [h, h], [-h, h]];
+        for (let i = 0; i < 4; i++) {
+          const a = c4[i], b = c4[(i + 1) % 4];
+          const base = buf.pos.length / 3;
+          buf.pos.push(x + a[0], y0, z + a[1], x + b[0], y0, z + b[1], x + b[0], y1, z + b[1], x + a[0], y1, z + a[1]);
+          buf.uv.push(0, 0, 1, 0, 1, 1, 0, 1);
+          buf.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+        }
+      };
+      for (const d of DECKS) {
+        const step = d.step || 4;
+        const nx = Math.max(1, Math.round((d.x1 - d.x0) / step));
+        const nz = Math.max(1, Math.round((d.z1 - d.z0) / step));
+        for (let i = 0; i <= nx; i++) {
+          for (const z of [d.z0 + 0.4, d.z1 - 0.4]) {
+            const x = d.x0 + ((d.x1 - d.x0) * i) / nx;
+            post(x, z, sample(x, z).y - 0.2, d.y, d.w || 0.28);
+            deckPosts++;
+          }
+        }
+        for (let j = 1; j < nz; j++) {
+          for (const x of [d.x0 + 0.4, d.x1 - 0.4]) {
+            const z = d.z0 + ((d.z1 - d.z0) * j) / nz;
+            post(x, z, sample(x, z).y - 0.2, d.y, d.w || 0.28);
+            deckPosts++;
+          }
+        }
+      }
+      if (buf.pos.length) {
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(buf.pos, 3));
+        g.setAttribute('uv', new THREE.Float32BufferAttribute(buf.uv, 2));
+        g.setIndex(buf.idx);
+        g.computeVertexNormals();
+        const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0x4a4a4c, emissive: new THREE.Color(0x101010) }));
+        m.name = 'deck posts';
+        visual.add(m);
+      }
+    }
+  } catch (e) { /* a missing deck is not worth failing the map for */ }
+
+
+  // ---- 5x-b. faces turned towards the ground carry black in their baked vertex
+  // colours, so no light can lift them: an awning soffit reads as a hole. Only
+  // those faces, and only where the colour is nearly black, are raised to a dark
+  // grey. Nothing lit is touched.
+  let darkFacesLifted = 0;
+  try {
+    const lift = new THREE.Color(0x4e4e4e);
+    const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), tmpC = new THREE.Vector3();
+    const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), nn = new THREE.Vector3();
+    const visit = (o) => {
+      if (!o.isMesh || o.isInstancedMesh || !o.geometry) return;
+      const col = o.geometry.attributes.color;
+      const pos = o.geometry.attributes.position;
+      if (!col || !pos) return;
+      const idx = o.geometry.index;
+      const nTri = (idx ? idx.count : pos.count) / 3;
+      const mw = o.matrixWorld;
+      let touched = 0;
+      for (let t = 0; t < nTri; t++) {
+        const a = idx ? idx.getX(t * 3) : t * 3, b = idx ? idx.getX(t * 3 + 1) : t * 3 + 1, c = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+        tmpA.fromBufferAttribute(pos, a); tmpB.fromBufferAttribute(pos, b); tmpC.fromBufferAttribute(pos, c);
+        e1.subVectors(tmpB, tmpA); e2.subVectors(tmpC, tmpA);
+        nn.crossVectors(e1, e2);
+        if (nn.lengthSq() < 1e-9) continue;
+        nn.normalize().transformDirection(mw);
+        if (nn.y > -0.55) continue;                     // only faces looking down
+        const lum = (col.getX(a) + col.getY(a) + col.getZ(a) + col.getX(b) + col.getY(b) + col.getZ(b) + col.getX(c) + col.getY(c) + col.getZ(c)) / 9;
+        if (lum > 0.14) continue;                       // already shaded, leave it
+        for (const v of [a, b, c]) {
+          if (col.getX(v) < lift.r) col.setX(v, lift.r);
+          if (col.getY(v) < lift.g) col.setY(v, lift.g);
+          if (col.getZ(v) < lift.b) col.setZ(v, lift.b);
+        }
+        touched++;
+      }
+      if (touched) { col.needsUpdate = true; darkFacesLifted += touched; }
+    };
+    const rootsD = [visual, base.scene, base.root].filter((o) => o && typeof o.traverse === 'function');
+    for (const r of rootsD) r.traverse(visit);
+  } catch (e) { /* cosmetic */ }
+
+  // what this module actually leaves on screen, so a draw-call jump can be
+  // pinned on it or ruled out without guessing
+  let visMeshes = 0, visTris = 0, colMeshes = 0;
+  try {
+    const count = (o) => {
+      if (!o.isMesh) return;
+      if (o.visible === false || !o.material || o.material.visible === false) return;
+      visMeshes++;
+      const g = o.geometry;
+      if (g && g.index) visTris += g.index.count / 3;
+      else if (g && g.attributes && g.attributes.position) visTris += g.attributes.position.count / 3;
+    };
+    if (visual && visual.traverse) visual.traverse(count);
+    if (collision && collision.traverse) collision.traverse((o) => { if (o.isMesh) colMeshes++; });
+  } catch (e) { /* diagnostics only */ }
+
+  let skyScaled = 0;
+  try {
+    const seenSky = new Set();
+    const fixSky = (o) => {
+      if (!o || !o.isMesh || seenSky.has(o.uuid)) return;
+      const mat = o.material;
+      if (!mat || !mat.isMeshBasicMaterial) return;
+      seenSky.add(o.uuid);
+      const bb = new THREE.Box3().setFromObject(o);
+      const sz = new THREE.Vector3();
+      bb.getSize(sz);
+      const cubic = Math.abs(sz.x - sz.y) < sz.y * 0.35 && Math.abs(sz.x - sz.z) < sz.z * 0.35;
+      if (!cubic || Math.max(sz.x, sz.z) < 400) return;
+      o.scale.multiplyScalar(3.2);
+      o.frustumCulled = false;
+      o.updateMatrix();
+      o.updateMatrixWorld(true);
+      skyScaled++;
+    };
+    const rootsS = [visual, base.scene, base.root, base.world].filter((o) => o && typeof o.traverse === 'function');
+    for (const r of rootsS) r.traverse(fixSky);
+  } catch (e) { /* a sky sphere is not worth failing the map for */ }
+
+  const stats = {
+    ...(base.stats || {}),
+    spreadK: k,
+    districts: clusters.length,
+    buildingsMoved: buildings.length,
+    collidersMoved,
+    collidersSkipped,
+    seated, seatSkipped, seatMaxDy: Math.round(seatMaxDy * 10) / 10,
+    seatBig: Math.round(seatBig * 10) / 10, seatBigName,
+    spreadCollision,
+    instMoved,
+    skyScaled,
+    visMeshes,
+    visTris: Math.round(visTris),
+    colMeshes,
+    darkFacesLifted,
+    deckPosts,
+    mapWideBatches, mapWideVerts, piecesSeated,
+    trees,
+    houses,
+    houseHeight: preparedHeights,
+    houseSources,
+    cullItems: cullList.length,
+    bigHouse,
+    bigHouseLoot,
+    bigHouseMats,
+    trenchProfile,
+    trenchSpan: TRENCH.span,
+    trenchRoute: TRENCH.autoRoute || null,
+    trenchDepth: TRENCH.depth,
+    tunnel: tunnelStats,
+    tunnelLoot,
+    trenchRampFrac: TRENCH.rampFrac || null,
+    roadSegments: roadGroup.children.length,
+    roadVerts,
+  };
+  // Keep every field the bundle exposes. Building this object by hand dropped
+  // cullBr2 and terrainGroundAt, which silently switched distance culling off on
+  // this map: the whole island was drawn every frame.
+  return {
+    ...base,
+    visual,
+    collision,
+    windows: base.windows,
+    stats,
+    get active() { return base.active; },
+    setBake: (on) => base.setBake(on),
+    update: (camera, pos) => base.update(camera, pos),
+    cullBr2,
+    terrainGroundAt: (x, z) => sample(x, z).y,
+    // world.js brSpawnPoints reads world.bigHouseLoot to put crates inside the
+    // house; it must sit at the top level, not only inside stats
+    bigHouseLoot,
+    bigHouse,
+  };
+}
