@@ -26,6 +26,7 @@
 // is built on the final geometry.
 
 import { composeSaltbreakEditor } from './saltbreak08-exact.mjs';
+import { loadBuildModel } from './assets.js';
 
 export const SPREAD = {
   k: 2.5,            // how much further apart the districts sit
@@ -162,7 +163,13 @@ function trenchField(x, z) {
   const along = (best.i + best.t) / (pts.length - 1);
   const wall = smooth((best.d - TRENCH.halfWidth) / TRENCH.wallRun);
   const ramp = Math.min(smooth(along / 0.10), smooth((1 - along) / 0.10));
-  return { cut: TRENCH.depth * (1 - wall) * ramp, along, d: best.d };
+  // the point on the centre line this sample projects to, so the floor can be
+  // cut relative to the local rim instead of a constant depth
+  const seg = pts[best.i];
+  const seg2 = pts[best.i + 1];
+  const px = seg[0] + (seg2[0] - seg[0]) * best.t;
+  const pz = seg[1] + (seg2[1] - seg[1]) * best.t;
+  return { cut: TRENCH.depth * (1 - wall) * ramp, wall, ramp, along, d: best.d, px, pz };
 }
 
 // ---------------------------------------------------------------- main
@@ -228,11 +235,32 @@ export async function composeSaltbreakSpread(renderer, THREE) {
   // one, and a building is always nearest its own centre, so it stands on its
   // own floor. Radius is deliberately never shrunk below the buildings' extent.
 
+  // Hills stop short of the cities: a mound rising inside a district would
+  // swallow the buildings, which is exactly the "looks off" we are hunting.
+  const hillMask = (x, z) => {
+    let m = 1;
+    for (const cl of clusters) {
+      const d = Math.hypot(x - cl.newX, z - cl.newZ);
+      m = Math.min(m, smooth((d - (cl.r + 30)) / 50));
+    }
+    return m;
+  };
+
   // ground height in stretched coordinates
-  const newLandY = (X, Z) => {
+  const naturalY = (X, Z) => {
     const h = src.height(X / k, Z / k);
+    return (h === null ? 0 : h) + hillField(X, Z) * hillMask(X, Z);
+  };
+  const newLandY = (X, Z) => {
+    const rim = naturalY(X, Z);
     const t = trenchField(X / k, Z / k);
-    return (h === null ? 0 : h) + hillField(X, Z) - (t.cut > 0 ? t.cut : 0);
+    if (t.wall >= 1 || t.ramp <= 0) return rim;
+    // floor sits a fixed depth under the rim of this station, so the trench also
+    // cuts through hills instead of being filled in by them
+    const rimAtCentre = naturalY(t.px * k, t.pz * k);
+    const floor = rimAtCentre - TRENCH.depth;
+    const cut = lerp(rim, lerp(floor, rim, t.wall), t.ramp);
+    return cut;
   };
 
   // ---- 2b. roads between the districts, at their new positions
@@ -431,7 +459,24 @@ export async function composeSaltbreakSpread(renderer, THREE) {
   try { base.setBake(false); } catch { /* keep whatever the bundle chose */ }
 
   // ---- 4c. road surface
-  const roadMat = new THREE.MeshLambertMaterial({ color: 0x8d8a82 });
+  const roadTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const x = c.getContext('2d');
+    x.fillStyle = '#7d766a';
+    x.fillRect(0, 0, 64, 64);
+    let seed = 12345;
+    const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+    for (let i = 0; i < 900; i++) {
+      const g = 90 + Math.floor(rnd() * 70);
+      x.fillStyle = `rgba(${g},${g - 6},${g - 16},${0.25 + rnd() * 0.5})`;
+      x.fillRect(rnd() * 64, rnd() * 64, 1 + rnd() * 2, 1 + rnd() * 2);
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    return t;
+  })();
+  const roadMat = new THREE.MeshLambertMaterial({ map: roadTex, color: 0xcfc8bb });
   const roadGroup = new THREE.Group();
   roadGroup.name = 'gap roads';
   let roadVerts = 0;
@@ -473,6 +518,11 @@ export async function composeSaltbreakSpread(renderer, THREE) {
       const t = trenchField(st.x / k, st.z / k);
       if (t.d < TRENCH.halfWidth + TRENCH.wallRun - 4) { flush(); continue; } // the canyon interrupts the road
       if (st.y < 1.0) { flush(); continue; }                                 // never lay road over water
+      let inTown = false;
+      for (const cl of clusters) {
+        if (Math.hypot(st.x - cl.newX, st.z - cl.newZ) < cl.r + 8) { inTown = true; break; }
+      }
+      if (inTown) { flush(); continue; }                                     // the city keeps its own floor
       run.push(st);
     }
     flush();
@@ -525,6 +575,72 @@ export async function composeSaltbreakSpread(renderer, THREE) {
     }
   }
 
+
+  // ---- 5b. small houses along the new roads, from the project's own models
+  let houses = 0;
+  try {
+    const MODELS = [
+      'models/br2/st/house-wood.glb',
+      'models/br2/st/Breakwater-Cottage.glb',
+      'models/br2/st/Saltcourt-House.glb',
+      'models/br2/st/Tidehouse.glb',
+    ];
+    const loaded = (await Promise.all(MODELS.map((u) => loadBuildModel(u).catch(() => null)))).filter(Boolean);
+    if (loaded.length) {
+      const prepared = loaded.map((g) => {
+        const root = g.scene || g.scenes[0];
+        root.updateMatrixWorld(true);
+        const bb = new THREE.Box3().setFromObject(root);
+        const size = bb.getSize(new THREE.Vector3());
+        root.position.y -= bb.min.y;          // stand it on y=0
+        return { root, w: size.x, d: size.z, h: size.y };
+      });
+      const rand2 = rng(4242);
+      const placed = [];
+      const tooClose = (x, z, r) => placed.some((p) => Math.hypot(p.x - x, p.z - z) < r);
+      for (let i = 3; i < stations.length - 3; i += 3) {
+        const st = stations[i];
+        if (!st || st.y < 2) continue;
+        const near = nearestPlate(st.x, st.z);
+        if (near.cl && near.d < near.cl.r + 18) continue;
+        for (const side of [-1, 1]) {
+          if (houses >= 26) break;
+          const jitter = 0.6 + rand2() * 0.8;
+          const ang = rand2() * Math.PI * 2;
+          const off = 17 + rand2() * 18;
+          const nx = Math.cos(ang), nz = Math.sin(ang);
+          const X = st.x + nx * off * side * jitter;
+          const Z = st.z + nz * off * side * jitter;
+          if (tooClose(X, Z, 34)) continue;
+          const near2 = nearestPlate(X, Z);
+          if (near2.cl && near2.d < near2.cl.r + 14) continue;
+          const Y = newLandY(X, Z);
+          if (Y < 1.6) continue;
+          // reject steep ground so a house never half-buries itself
+          const slope = Math.max(
+            Math.abs(newLandY(X + 6, Z) - Y), Math.abs(newLandY(X - 6, Z) - Y),
+            Math.abs(newLandY(X, Z + 6) - Y), Math.abs(newLandY(X, Z - 6) - Y),
+          );
+          if (slope > 1.6) continue;
+          const pick = prepared[Math.floor(rand2() * prepared.length)];
+          const m = pick.root.clone(true);
+          m.position.set(X, Y, Z);
+          m.rotation.y = rand2() * Math.PI * 2;
+          m.updateMatrixWorld(true);
+          visual.add(m);
+          // its own geometry doubles as its collider: enterable, solid walls
+          const c = m.clone(true);
+          c.traverse((o) => { if (o.isMesh) o.material = new THREE.MeshBasicMaterial({ visible: false }); });
+          collision.add(c);
+          placed.push({ x: X, z: Z });
+          houses++;
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('[spread] houses skipped:', err && err.message);
+  }
+
   const stats = {
     ...(base.stats || {}),
     spreadK: k,
@@ -533,6 +649,7 @@ export async function composeSaltbreakSpread(renderer, THREE) {
     collidersMoved,
     collidersSkipped,
     trees,
+    houses,
     roadSegments: roadGroup.children.length,
     roadVerts,
   };

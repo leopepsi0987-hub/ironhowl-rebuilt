@@ -2605,7 +2605,7 @@ async function enterBRQueue(mapKey=curMode().mapKey,keys=matchList(G.sel,mapKey)
     else if(mapKey==='saltbreakReview'){
       // Build 126: Last Howl runs on the Saltbreak coast, whose geometry is composed from the
       // procedural bundle rather than the br2/ffbay builders.
-      if(!saltReady)saltReady=import('./saltbreak-spread.js?v=5').then(({composeSaltbreakSpread})=>composeSaltbreakSpread(renderer,THREE)).catch(e=>{saltReady=null;throw e;});
+      if(!saltReady)saltReady=import('./saltbreak-spread.js?v=6').then(({composeSaltbreakSpread})=>composeSaltbreakSpread(renderer,THREE)).catch(e=>{saltReady=null;throw e;});
       q.preparedBR=await saltReady;
     }
     q.ready=true;
@@ -3732,7 +3732,7 @@ function renderMatch(rawDt) {
   ownFinish?.userData.cinder?.update(Math.min(rawDt||0,.05),ownFinish.visible&&G.player.alive);
   if(!THIRD_PERSON)viewModel?.userData.cinder?.update(Math.min(rawDt||0,.05),viewModel.visible);
   if (world.waterMixer) world.waterMixer.update(1 / 60);
-  if (world.cullBr2) world.cullBr2(camera.position,camera);
+  if (world.cullBr2) world.cullBr2(camera.position,camera,(VIEW_M && G.state!=='brDrop') ? VIEW_M+10 : 0);
   cullFriendScenery(camera);
   if(world.mapId==='friend'&&world.friendWeather){
     world.friendWeather.frame(rawDt,camera,G.player?.pos,rayHit);
@@ -3927,7 +3927,7 @@ async function saltEnter(bots){
  saltMessage.textContent='Loading Saltbreak review…';
  audioUnlock();
  try{
-  if(!saltReady)saltReady=import('./saltbreak-spread.js?v=5').then(({composeSaltbreakSpread})=>composeSaltbreakSpread(renderer,THREE)).catch(e=>{saltReady=null;throw e;});
+  if(!saltReady)saltReady=import('./saltbreak-spread.js?v=6').then(({composeSaltbreakSpread})=>composeSaltbreakSpread(renderer,THREE)).catch(e=>{saltReady=null;throw e;});
   const [asset,ready]=await Promise.all([saltReady,ensureKeys(matchList(G.sel,'saltbreakReview'),{onProgress:()=>{}})]);
   if(!ready)throw Error('Match audio, actors or gear could not load.');
   saltMode={id:'saltbreak-private',name:'SALTBREAK PRIVATE',map:'SALTBREAK COAST',mapKey:'saltbreakReview',playable:true,blue:bots?4:1,red:bots?4:0};

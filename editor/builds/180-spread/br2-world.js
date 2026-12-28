@@ -371,9 +371,12 @@ export function composeBr2World() {
 
   const CULL_DIST = 580; // fog far (450) + max entry-center-to-mesh offset (~100) + margin; visuals only, collision untouched
   const propFrustum = new THREE.Frustum(), camProjection = new THREE.Matrix4();
-  const cullBr2 = noCull ? null : (camPos,camera) => {
+  const cullBr2 = noCull ? null : (camPos,camera,maxDist) => {
+    // ?view=NNN passes the draw distance in, so the bundle stops drawing at the same
+    // place the camera does. No argument keeps the old 580 m behaviour untouched.
+    const lim = maxDist || CULL_DIST, lim2 = lim * lim;
     for (const e of cullList) {
-      e.obj.visible = camPos.distanceTo(e.center) - e.radius < CULL_DIST;
+      e.obj.visible = camPos.distanceTo(e.center) - e.radius < lim;
     }
     if (camera) {
       camera.updateMatrixWorld();
@@ -392,12 +395,11 @@ export function composeBr2World() {
         }
         for (const g of groups) {g.count=0; g.changed=false;}
         for(let i=0;i<b.spheres.length;i++) if(propFrustum.intersectsSphere(b.spheres[i])) {
+          const off=i*16, a=b.original, dx=a[off+12]-camPos.x, dy=a[off+13]-camPos.y, dz=a[off+14]-camPos.z;
+          const d2=dx*dx+dy*dy+dz*dz;
+          if(d2>lim2) continue;   // props and trees past the ?view= draw distance
           let tier=0;
-          if(levels>1) {
-            const off=i*16, a=b.original, dx=a[off+12]-camPos.x, dy=a[off+13]-camPos.y, dz=a[off+14]-camPos.z;
-            const d2=dx*dx+dy*dy+dz*dz;
-            tier=d2<135*135?0:levels===3&&d2>=220*220?2:1;
-          }
+          if(levels>1) tier=d2<135*135?0:levels===3&&d2>=220*220?2:1;
           const g=groups[tier], k=g.count++;
           if(g.last[k]!==i) g.changed=true;
           g.subset[k]=i;
