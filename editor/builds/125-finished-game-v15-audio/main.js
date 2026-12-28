@@ -35,6 +35,7 @@ import { createLobbyStage } from './lobby-scene.js';
 import { makeLobbyCar, resolveStarterCarSkin, STARTER_CAR_SKINS, disposeLobbyCar } from './lobby-car.js';
 import { resolveRank, rankLabel } from './ranks.js';
 import { createLobbyZoom } from './lobby-zoom.js';
+import { createLobbyWheel } from './lobby-wheel.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 
 import { bodyPoint, trackBody } from './br-target.js';
@@ -557,6 +558,7 @@ function runWarmJob(prep) {
 
 function startMatch(deployByAir = false) {
   clearTimeout(G._menuT);
+  if (lobbyWheel) lobbyWheel.close();
   if (lobbyZoom) lobbyZoom.cancel();
   applyRenderScale(true);
   if (renderer.shadowMap) renderer.shadowMap.autoUpdate = true; // lobby bakes its static shadow map with autoUpdate off
@@ -1512,6 +1514,238 @@ function updateLeaves(leaves, dt, t) {
 // ---------- lobby scene (original-style dark studio + character + pet) ----------
 const lobby = { scene: null, cam: null, char: null, pet: null, petBaseY: 0, guests:[], project:new THREE.Vector3(), stage: null, car: null, carId: null, carSkin: null, showcase: null, rackGuns: [] };
 let lobbyZoom = null;
+let lobbyWheel = null;
+
+// ---- lobby animation wheel: pet idle clips + player/pet pick wheels (2026-12-28) ----
+// Fares: pets do a random animation from what the game already has every ~30 s
+// (once, then back to idle), tapping the pet or the operative opens a radial
+// icon-only wheel (max 12 slices, close button in the middle), a slice makes
+// them perform it, and the pet wheel keeps a small PETS button for swapping.
+const LOBBY_WHEEL_ICON = 'builds/125-finished-game-v15-audio/icons/wheel/';
+const LOBBY_PET_MOVES = [
+  ['hop', 'Hop'], ['spin', 'Spin'], ['shake', 'Shake'],
+  ['wiggle', 'Wiggle'], ['bow', 'Bow'], ['bounce', 'Bounce'],
+];
+const LOBBY_PET_MOVE_DUR = { hop: 1.45, spin: 1.5, shake: 1.25, wiggle: 1.35, bow: 1.5, bounce: 1.35 };
+function lobbyPetIconKey(name) {
+  const n = String(name || '').toLowerCase();
+  if (n.includes('walk')) return 'walk';
+  if (n.includes('run')) return 'run';
+  if (n.includes('sniff')) return 'sniff';
+  if (n.includes('bark')) return 'bark';
+  if (n.includes('attack') || n.includes('bite')) return 'attack';
+  if (n.includes('lay') || n.includes('lie')) return 'laydown';
+  if (n.includes('restless')) return 'restless';
+  if (n.includes('ready')) return 'ready';
+  if (n.includes('getup') || n.includes('get_up')) return 'getup';
+  if (n.includes('hit')) return 'hit';
+  if (n.includes('die') || n.includes('death')) return 'die';
+  if (n.includes('idle')) return 'idle';
+  if (n.includes('wiggle') || n.includes('dance')) return 'wiggle';
+  return 'paw';
+}
+function lobbyPetClipLabel(name) {
+  const raw = String(name || '').replace(/^[^|]*\|/, '').replace(/[A-Za-z0-9]+ALL_/i, '')
+    .replace(/[_-]+/g, ' ').replace(/([a-z])([A-Z0-9])/g, '$1 $2').trim();
+  return raw || 'Idle';
+}
+function lobbyDanceEntries() {
+  const out = [];
+  for (const id of BAY_DANCE_IDS) {
+    const meta = BAY_DANCE_ICONS[id];
+    out.push({ id, kind: 'bay', name: meta ? meta[0] : id, icon: `builds/125-finished-game-v15-audio/icons/hud/emote-${id}.webp` });
+  }
+  for (const [id, name] of MUSE_DANCES) {
+    out.push({ id, kind: 'muse', name, icon: `${LOBBY_WHEEL_ICON}muse-${id}.svg` });
+  }
+  return out.slice(0, 12); // Fares: 12 slices at most
+}
+function lobbyPetEntries() {
+  return lobby.petAnim ? lobby.petAnim.entries.slice(0, 12) : [];
+}
+function resetLobbyPetInner(pa) {
+  pa.inner.position.copy(pa.basePos);
+  pa.inner.rotation.copy(pa.baseRot);
+  pa.inner.scale.copy(pa.baseScale);
+}
+function stopLobbyPetAction(pa) {
+  if (pa.activeAction) { pa.activeAction.stop(); pa.activeAction = null; }
+  if (pa.baseAction) { pa.baseAction.enabled = true; pa.baseAction.setEffectiveWeight(1); pa.baseAction.play(); }
+}
+function setupLobbyPetAnim(pet, modelKey, inner, norm) {
+  const gltf = A.gltf[modelKey];
+  const rawClips = (gltf && gltf.animations) || [];
+  const byName = new Map();
+  for (const clip of rawClips) {
+    if (!clip || !(clip.duration > 0) || /tpose|t_pose/i.test(clip.name || '')) continue;
+    const key = String(clip.name || '');
+    const prev = byName.get(key);
+    if (!prev || clip.duration > prev.duration) byName.set(key, clip);
+  }
+  const unique = [...byName.values()];
+  let baseClip = null, baseScore = -1;
+  for (const clip of unique) {
+    const n = String(clip.name || '').toLowerCase();
+    let sc = -1;
+    if (n.includes('idleenergetic')) sc = 10;
+    else if (/_idle$/.test(n) || /hounds?idle/.test(n)) sc = 9;
+    else if (n.includes('idle') && !n.includes('lay')) sc = 7;
+    else if (n.includes('idle')) sc = 3;
+    if (sc > baseScore) { baseScore = sc; baseClip = clip; }
+  }
+  if (!baseClip && unique.length === 1) baseClip = unique[0];
+  const mixer = new THREE.AnimationMixer(inner);
+  const actions = new Map();
+  const actionFor = (clip) => {
+    let a = actions.get(clip);
+    if (!a) { a = mixer.clipAction(clip); actions.set(clip, a); }
+    return a;
+  };
+  let baseAction = null;
+  if (baseClip) {
+    baseAction = actionFor(baseClip);
+    baseAction.setLoop(THREE.LoopRepeat, Infinity);
+    baseAction.clampWhenFinished = false;
+    baseAction.play();
+  }
+  const entries = [];
+  const clipEntries = unique.filter((c) => c !== baseClip).slice(0, 12).map((clip, i) => ({
+    id: 'clip-' + i, kind: 'clip', clip, name: lobbyPetClipLabel(clip.name),
+    icon: `${LOBBY_WHEEL_ICON}${lobbyPetIconKey(clip.name)}.svg`,
+  }));
+  for (const e of clipEntries) entries.push(e);
+  if (entries.length < 8) {
+    for (const [move, label] of LOBBY_PET_MOVES) {
+      if (entries.length >= 8) break;
+      entries.push({ id: 'move-' + move, kind: 'move', move, name: label, icon: `${LOBBY_WHEEL_ICON}${move}.svg` });
+    }
+  }
+  const pa = {
+    modelKey, mixer, actions, baseAction, baseClip, activeAction: null, move: null,
+    inner, basePos: inner.position.clone(), baseRot: inner.rotation.clone(), baseScale: inner.scale.clone(),
+    height: (pet.userData.lobbyBox && pet.userData.lobbyBox.y1) || 0.45,
+    entries, timer: 25 + Math.random() * 15, lastId: null,
+  };
+  mixer.addEventListener('finished', (e) => {
+    if (lobby.petAnim !== pa || pa.activeAction !== e.action) return;
+    pa.activeAction = null;
+    if (pa.baseAction) {
+      pa.baseAction.enabled = true;
+      pa.baseAction.play();
+      pa.baseAction.crossFadeFrom(e.action, 0.28, false);
+    } else {
+      e.action.stop();
+    }
+    pa.timer = 25 + Math.random() * 15;
+  });
+  lobby.petAnim = pa;
+}
+function playLobbyPetClip(pa, entry) {
+  if (pa.move) { pa.move = null; resetLobbyPetInner(pa); }
+  if (pa.activeAction) { pa.activeAction.stop(); pa.activeAction = null; }
+  const a = pa.actions.get(entry.clip) || pa.mixer.clipAction(entry.clip);
+  pa.actions.set(entry.clip, a);
+  a.reset();
+  a.setLoop(THREE.LoopOnce, 1);
+  a.clampWhenFinished = true;
+  a.enabled = true;
+  a.setEffectiveTimeScale(1);
+  a.setEffectiveWeight(1);
+  a.play();
+  if (pa.baseAction) a.crossFadeFrom(pa.baseAction, 0.2, false);
+  pa.activeAction = a;
+  pa.lastId = entry.id;
+}
+function startLobbyPetMove(pa, entry) {
+  if (pa.activeAction) stopLobbyPetAction(pa);
+  pa.move = { kind: entry.move, t: 0, dur: LOBBY_PET_MOVE_DUR[entry.move] || 1.4 };
+  pa.lastId = entry.id;
+}
+function applyLobbyPetMove(pa, kind, u) {
+  const inner = pa.inner, h = pa.height;
+  let y = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1;
+  if (kind === 'hop') {
+    y = Math.abs(Math.sin(u * Math.PI * 2)) * h * 0.55;
+    sy = 1 + Math.sin(u * Math.PI * 4) * 0.07;
+  } else if (kind === 'spin') {
+    ry = u * Math.PI * 2;
+    y = Math.sin(u * Math.PI) * h * 0.22;
+  } else if (kind === 'shake') {
+    const k = 1 - u;
+    rz = Math.sin(u * Math.PI * 8) * 0.2 * k;
+    ry = Math.sin(u * Math.PI * 12) * 0.32 * k;
+  } else if (kind === 'wiggle') {
+    const k = 1 - u * 0.45;
+    rz = Math.sin(u * Math.PI * 6) * 0.26 * k;
+    ry = Math.sin(u * Math.PI * 6) * 0.24 * k;
+  } else if (kind === 'bow') {
+    rx = Math.sin(u * Math.PI) * 0.5;
+    y = -Math.sin(u * Math.PI) * h * 0.06;
+  } else if (kind === 'bounce') {
+    sy = 1 + Math.sin(u * Math.PI * 3) * 0.18 * (1 - u * 0.35);
+    sx = sz = 1 / Math.sqrt(Math.max(0.4, sy));
+    y = Math.abs(Math.sin(u * Math.PI * 3)) * h * 0.16;
+  }
+  inner.position.set(pa.basePos.x, pa.basePos.y + y, pa.basePos.z);
+  inner.rotation.set(pa.baseRot.x + rx, pa.baseRot.y + ry, pa.baseRot.z + rz);
+  inner.scale.set(pa.baseScale.x * sx, pa.baseScale.y * sy, pa.baseScale.z * sz);
+}
+function playLobbyPetEntry(entry) {
+  const pa = lobby.petAnim;
+  if (!pa || !entry) return;
+  if (entry.kind === 'move') startLobbyPetMove(pa, entry);
+  else if (entry.kind === 'clip' && entry.clip) playLobbyPetClip(pa, entry);
+  pa.timer = 25 + Math.random() * 15;
+}
+function triggerRandomLobbyPetAnim(pa) {
+  const pool = pa.entries.filter((e) => e.id !== pa.lastId);
+  if (!pool.length) return;
+  playLobbyPetEntry(pool[Math.floor(Math.random() * pool.length)]);
+}
+function stepLobbyPetAnim(dt) {
+  const pa = lobby.petAnim;
+  if (!pa) return;
+  pa.mixer.update(dt);
+  if (pa.move) {
+    pa.move.t += dt;
+    const u = Math.min(1, pa.move.t / pa.move.dur);
+    applyLobbyPetMove(pa, pa.move.kind, u);
+    if (u >= 1) {
+      pa.move = null;
+      resetLobbyPetInner(pa);
+      pa.timer = 25 + Math.random() * 15;
+    }
+  }
+  if (!pa.move && !pa.activeAction) {
+    pa.timer -= dt;
+    if (pa.timer <= 0) {
+      const busy = (lobbyWheel && lobbyWheel.isOpen()) || (lobbyZoom && lobbyZoom.active);
+      if (!busy) triggerRandomLobbyPetAnim(pa);
+      else pa.timer = 1.5;
+    }
+  }
+}
+async function playLobbyDanceEntry(entry) {
+  if (!entry) return;
+  audioUnlock();
+  const key = 'bay_dance_' + entry.id;
+  try {
+    if (!isLoaded(key)) {
+      const ok = await ensureKeys([key], { silent: true, onProgress: () => {}, title: 'DANCE' });
+      if (!ok) { ui.toast('COULD NOT LOAD DANCE', 1400); return; }
+    }
+    if (G.state !== 'menu') return;
+    const clip = A.gltf[key] && A.gltf[key].animations && A.gltf[key].animations[0];
+    if (!clip || !lobby.char) { ui.toast('DANCE UNAVAILABLE', 1200); return; }
+    const actName = 'dance:' + clip.name;
+    if (lobby.char.current === actName) { lobby.char.actions[actName]?.stop(); lobby.char.current = null; }
+    playDance(lobby.char, clip, true);
+  } catch (e) {
+    console.warn('[lobby dance]', e);
+    ui.toast('COULD NOT LOAD DANCE', 1400);
+  }
+}
+
 // menu scene = the Frostline Bay hangar from editor/lobby-pally.html, built by
 // lobby-scene.js. If that stage ever fails to build, the old backdrop takes over.
 function buildLobbyScene() {
@@ -1743,6 +1977,7 @@ function petLobbyNorm(modelKey) {
 }
 function refreshLobbyPet() {
   if (!lobby.scene) return;
+  if (lobby.petAnim) { if (lobby.petAnim.mixer) lobby.petAnim.mixer.stopAllAction(); lobby.petAnim = null; }
   if (lobby.pet) { lobby.pet.removeFromParent(); lobby.pet = null; }
   const charAnchor = lobby.stage ? lobby.stage.anchorPos('character') : null;
   const petAnchor = lobby.stage ? lobby.stage.anchorPos('pet') : null;
@@ -1773,6 +2008,7 @@ function refreshLobbyPet() {
     lobby.petBaseY = pet.position.y; lobby.petBaseX = pet.position.x;
     lobby.scene.add(pet);
     lobby.pet = pet; lobby.petBaseScale = pet.scale.clone();
+    setupLobbyPetAnim(pet, petDef.model, inner, norm);
   }
 }
 function refreshLobbyCar() {
@@ -1800,6 +2036,7 @@ function refreshLobbyCar() {
 }
 
 function menuScene() {
+  if (lobbyWheel) lobbyWheel.close();
   if (lobbyZoom) lobbyZoom.cancel();
   // (re)spawn the lobby character + pet from current selection
   const charAnchor = lobby.stage ? lobby.stage.anchorPos('character') : null;
@@ -1813,6 +2050,15 @@ function menuScene() {
   // the sun's shadow map is baked once for the static hangar: animated lobby
   // extras keep their blob contact shadows and cast nothing dynamic
   lobby.char.group.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+  // generous pick box for the lobby-wheel tap on the operative (w x h x d)
+  lobby.char.group.userData.lobbyBox = { hx: 0.42, y0: 0, y1: 1.82, hz: 0.42 };
+  // a chosen lobby dance plays one full cycle, then the operative settles back to idle
+  lobby.char.mixer.addEventListener('finished', (e) => {
+    if (!lobby.char || !e.action) return;
+    if (lobby.char.current && lobby.char.current.startsWith('dance:') && e.action === lobby.char.actions[lobby.char.current]) {
+      playAnim(lobby.char, idleClip());
+    }
+  });
   playAnim(lobby.char, idleClip());
   // like the original lobby: no gun in hand here; weapons show in-match only
   attachPack(lobby.char, G.sel.pack);
@@ -1849,6 +2095,7 @@ function refreshGuestStage(){
 
 function lobbyFrame(dt) {
   if (lobby.stage) {
+    stepLobbyPetAnim(dt);
     const zoom = lobbyZoom ? lobbyZoom.frame(dt) : null;
     lobby.stage.frame(dt, { lobby, G, renderer, zoom });
     return;
@@ -2646,7 +2893,9 @@ const DEFS_PET_OK = (k) => PET_KEYS.has(k);
       .map((id) => ({ id, slot: id, name: WEAPONS[id] ? WEAPONS[id].name : '' })),
     getBadge: () => rankRoot,
     getPet: () => lobby.pet,
+    getChar: () => (lobby.char ? lobby.char.group : null),
     getCar: () => lobby.car,
+    onOpenWheel: (kind) => { if (lobbyWheel) lobbyWheel.open(kind); },
     getWeaponName: (id) => (WEAPONS[id] ? WEAPONS[id].name : String(id).toUpperCase()),
     getWeaponSkins: (wep) => {
       const current = G.sel.skinByWeapon?.[wep] || null;
@@ -2685,6 +2934,7 @@ const DEFS_PET_OK = (k) => PET_KEYS.has(k);
     },
     isBlocked: () => {
       if (G.state !== 'menu' || !lobby.stage) return true;
+      if (lobbyWheel && lobbyWheel.isOpen()) return true;
       const sheet = document.getElementById('sheet');
       if (sheet && sheet.classList.contains('open')) return true;
       const loading = document.getElementById('loading');
@@ -2695,8 +2945,28 @@ const DEFS_PET_OK = (k) => PET_KEYS.has(k);
     },
   });
   window.__lobbyZoom = lobbyZoom;
+  lobbyWheel = createLobbyWheel({
+    getDanceEntries: () => lobbyDanceEntries(),
+    getPetEntries: () => lobbyPetEntries(),
+    pawIcon: LOBBY_WHEEL_ICON + 'paw.svg',
+    onDance: (entry) => { void playLobbyDanceEntry(entry); },
+    onPetAnim: (entry) => { playLobbyPetEntry(entry); },
+    onPetSwap: () => { if (lobbyWheel) lobbyWheel.close(); if (lobbyZoom) lobbyZoom.openPet(); },
+    canOpen: () => G.state === 'menu' && !!lobby.stage && !(lobbyZoom && lobbyZoom.active),
+  });
+  window.__lobbyWheel = lobbyWheel;
   const zoomQuery = (URLQ.get('zoom') || '').toLowerCase();
   if (zoomQuery) lobbyZoom.debugFocus(zoomQuery);
+  const wheelQuery = (URLQ.get('wheel') || '').toLowerCase();
+  if (wheelQuery === 'pet' || wheelQuery === 'dance') {
+    let wheelTries = 0;
+    const openWheelWhenReady = () => {
+      if (G.state === 'menu' && lobby.stage && !(lobbyZoom && lobbyZoom.active) && lobbyWheel.open(wheelQuery)) return;
+      wheelTries++;
+      if (wheelTries < 900 && typeof requestAnimationFrame === 'function') requestAnimationFrame(openWheelWhenReady);
+    };
+    requestAnimationFrame(openWheelWhenReady);
+  }
   // not once: every tap retries the unlock, so music that was still downloading
   // during the first tap starts as soon as its decode lands
   const firstGesture = () => { audioUnlock(); if (G.musicOn && G.state === 'menu') musicStart(); };

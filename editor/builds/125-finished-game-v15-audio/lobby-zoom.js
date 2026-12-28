@@ -42,6 +42,7 @@ const HIT_GUN = new THREE.Vector3(0.22, 0.09, 0.14);
 const HIT_BADGE = new THREE.Vector3(0.24, 0.22, 0.22);
 const HIT_PET = new THREE.Vector3(0.32, 0.28, 0.32);
 const HIT_CAR = new THREE.Vector3(0.18, 0.16, 0.18);
+const HIT_CHAR = new THREE.Vector3(0.28, 0.12, 0.28);
 
 // Fraction of the frame (half-extent) the item is allowed to fill, per kind.
 const FILL_GUN = 0.70;
@@ -280,13 +281,15 @@ export function createLobbyZoom(opts) {
     if (badge) list.push({ kind: 'badge', id: null, obj: badge });
     const pet = opts.getPet && opts.getPet();
     if (pet) list.push({ kind: 'pet', id: null, obj: pet });
+    const chr = opts.getChar && opts.getChar();
+    if (chr) list.push({ kind: 'char', id: null, obj: chr });
     const car = opts.getCar && opts.getCar();
     if (car) list.push({ kind: 'car', id: null, obj: car });
     return list;
   }
 
   function hitMargin(kind) {
-    return kind === 'gun' ? HIT_GUN : kind === 'badge' ? HIT_BADGE : kind === 'pet' ? HIT_PET : HIT_CAR;
+    return kind === 'gun' ? HIT_GUN : kind === 'badge' ? HIT_BADGE : kind === 'pet' ? HIT_PET : kind === 'char' ? HIT_CHAR : HIT_CAR;
   }
 
   // World AABB of an item. A pet carries its sized lobby box (userData.lobbyBox)
@@ -680,7 +683,11 @@ export function createLobbyZoom(opts) {
     if (target !== canvas) return;
     if (opts.isBlocked && opts.isBlocked()) return;
     const hit = pickAt(e.clientX, e.clientY);
-    if (hit) startZoom(hit);
+    if (hit) {
+      // tapping the pet or the operative opens the animation wheel (main.js)
+      if ((hit.kind === 'pet' || hit.kind === 'char') && opts.onOpenWheel) { opts.onOpenWheel(hit.kind === 'pet' ? 'pet' : 'dance'); return; }
+      startZoom(hit);
+    }
   }
 
   function onCancel(e) {
@@ -738,6 +745,12 @@ export function createLobbyZoom(opts) {
     cancel,
     back,
     debugFocus,
+    openPet() {
+      const pet = opts.getPet && opts.getPet();
+      if (!pet) return false;
+      if (st.mode !== 'idle') endNow();
+      return startZoom({ kind: 'pet', id: null, obj: pet });
+    },
     pickAt,
     switchGun,
     get active() { return st.mode !== 'idle'; },
