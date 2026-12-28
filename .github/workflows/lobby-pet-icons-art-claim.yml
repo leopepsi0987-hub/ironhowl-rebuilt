@@ -1,0 +1,40 @@
+name: lobby-pet-icons-art-claim
+on:
+  push:
+    paths:
+      - .github/workflows/lobby-pet-icons-art-claim.yml
+permissions:
+  contents: write
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Claim OPEN for pet wheel art icons
+        run: |
+          set -e
+          git config user.name "pally-bot"
+          git config user.email "pally-bot@users.noreply.github.com"
+          python3 - <<'PY'
+          LOG = "don't step on me .MD"
+          HEAD = "### Lobby pet wheel icons v3: stylized pet art in the emote style (Build 125)"
+          u = open(LOG, encoding="utf-8").read()
+          assert HEAD not in u
+          if not u.endswith("\n"): u += "\n"
+          u += "\n" + HEAD + "\n\n"
+          u += "| Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |\n"
+          u += "| --- | --- | --- | --- | --- | --- |\n"
+          row = "| 2026-12-28 | Pally | OPEN | `editor/builds/125-finished-game-v15-audio/icons/wheel/pet-*.webp` (19 replaced), this log, `thoughts.md` | Fares on WhatsApp: the rendered pet wheel icons \"looks sucks\" and \"They should have pets art tho\". Redraw all 19 pet wheel slice icons (leminha 1, carrot 2, puppy 4, doberman 12) as stylized pet art in the emote icon style he just approved (the dance icons): the actual pets drawn as themselves (pink-shell green snail, orange carrot bunny Nibbles, cream-white puppy, black-and-tan doberman), each in the pose of its own clip, 128x128 transparent webp. Keep the dance icons, glassy wheel, PETS pill, layout and per-pet clip lists untouched; no code changes (main.js already points at pet-*.webp). No other build, nothing routed to Instinct; Pally2 aim-125 covers main.js aim hunks only. | Direct to main (one-shot workflow, pally-bot); claimed before any file was written. |\n"
+          u += row
+          open(LOG, "w", encoding="utf-8").write(u)
+          PY
+          git add -A
+          git commit -m "Claim OPEN: lobby pet wheel icons art (Build 125)"
+          git push origin HEAD:main
+          git rm -q .github/workflows/lobby-pet-icons-art-claim.yml
+          git add -A
+          git commit -m "Remove pet icon claim workflow (temp clean)"
+          git push origin HEAD:main
