@@ -281,7 +281,7 @@ What changed (default behaviour, no URL needed):
   shadow would have gone stale on tier change.
 
 Expected gain: one full scene shadow pass and the PCFSoft filter gone from every frame, and
-the fragment light loop cut from 2 directional + 5 point + 2 spot + hemi + ambient to 1
+ the fragment light loop cut from 2 directional + 5 point + 2 spot + hemi + ambient to 1
 directional + 1 hemi. Not verified by eye: browser captures are capped until 28 Dec 00:00
 Algiers; node --check clean on all three Build 125 files. Next levers if the phone still
 drops frames: `?dynres=1`, `?lowfx=1`, `?lowenv=off`, and aniso 4 -> 2 on the photo sets.
@@ -459,3 +459,85 @@ Fix:
 - main.js wiring untouched (lobbyDanceEntries already points all 12 at icons/wheel/dance-<id>.webp).
 
 Static: node --check clean; 12 files verified; live ?wheel=dance 1280x720 screenshot check next (icons + glass).
+
+## 2026-12-28 — Pally — Airport departure hall waiting room (Build 191, newest build)
+
+Fares asked for the battle-royale waiting room to be an airport departure hall:
+a hall big enough for 30 operatives to show off, everything textured with real
+photos, props, the stairs drawn flat with a steps texture, a glass jet-bridge
+door, big windows onto an apron with the plane waiting outside and trees and
+mountains ringing the field, shutters that stay shut until a 25 s counter ends
+and then open on a real "GO GO GO" shout, a glowing red/blue ground marker at
+the plane door that boards into the normal match path, and "YOU LOST" if you
+miss the boarding window.
+
+Where it lives: when the claim went in, the newest build was 187-spread; while
+the hall was being built Instinct landed builds 188-191, so the work landed in
+`editor/builds/191-spread` (page `editor/build-191.html`), the newest build on
+main. Build 191's files were Build 187's byte-for-byte apart from the path
+strings. The Actions workflow route never ran a job in this repo, so Fares said
+to send pics first and push straight with the GitHub API.
+
+Files changed: `launch-bay.js` (rewritten as the terminal), the new
+`audio/go-go-go.mp3`, and one key in `ff-manifest.js`. main.js,
+runtime/bay.js, assets.js, config.js and delivery-inventory.js are untouched.
+
+- **The catch that set the size.** runtime/bay.js teleports the queue avatar
+  back to spawn the moment it leaves x -20..26, |z| < 20 (and if y drops 4 m).
+  Editing a 1.17 MB runtime file from here was not on, and main.js only exposes
+  its test hooks under ?test. So the whole hall sits inside the runtime's own
+  walk box: hall 42 x 36 m (back -18, front 24, half width 18), ceiling 13 m,
+  30 standing plates (5 x 6, x -2..16, z -12.5..12.5), shutter opening 10 m wide
+  (doorHalf 5) with two 5.1 m leaves that slide 10.3 m into the wall, the
+  marker at (25.4, 0) with r 2.5 (reachable up to the box edge, and the corridor
+  colliders funnel the apron so the bounce can never trigger), plane slid out
+  to meet the ring. The queue avatar is found in world.scene (the skinned
+  character the bay runtime adds) and its position is all the zone check needs.
+- **No main.js changes.** bay.step(elapsed) returns `{left, door, open, phase,
+  boardLeft, done, cinematic}`. `cinematic` is never true (main keeps the avatar
+  visible and playable); `done` becomes true only when the avatar stands on the
+  glowing marker after the shutters open — main's existing done branch
+  (ensureWorld + startMatch + transport drop) is the normal deployment path. At
+  25 s the shutters open, the GO GO GO mp3 plays once (HTMLAudio in the module)
+  and the marker lights up; after the 15 s board window the module shows its own
+  YOU LOST overlay, then clicks main's own #brcancel to return to the lobby.
+- **HUD and states.** The module reads phase/progress from bay.show(...) each
+  frame and draws its own counter (DEPARTURE IN 25..1, GO GO GO · BOARD THE
+  PLANE 15..1, BUILDING MAP / PREPARING MAP %), plus a small style hiding main's
+  #brstage while body.br-queue is on. A 450 ms gap between step() calls starts
+  a new queue session, so re-entering the queue later is clean.
+- **The hall:** 30 standing plates, check-in counters with belts and screens,
+  benches, belt stanchions, planters, luggage piles, a gate-lounge mezzanine in
+  the back-left corner reached by a flat stair ramp with a drawn step texture,
+  the jet-bridge glass gate door in the right curtain (GATE 01), glass curtain
+  walls either side of the shutter, side window bands 5.7 m tall onto the apron,
+  sign planes (CHECK-IN 1-6, GATE 01, BOARDING > GATE 01), a 1024x384 live
+  departure board (both above the shutter and on the left wall), a mountain ring
+  (300 x 14 ridge mesh, R 118..300) around the airfield with steel perimeter
+  barriers and invisible colliders on all four sides, 26 cloned trees, and the
+  parked plane slid so its near side sits just past the marker. Surfaces use the
+  repo's real CC0 photo KTX2 tiles only: ff_tex_floor, ff_tex_steel, ff_tex_deck
+  (lobby-tex), arena_tex_plaster, arena_tex_bay-steel, arena_tex_planks,
+  arena_tex_concrete, arena_tex_orchard, arena_tex_dust, arena_tex_dock,
+  arena_tex_bay-brick; only signage, the departure screen and the stair-step
+  strip are canvas. Merged per material, unlit MeshBasicMaterial plus a small
+  sky rig for the streamed plane and trees, 55 meshes, 37 collider boxes, ~21k
+  tris. The marker is additive red ring + blue rings + spinning bars + soft beam
+  pulsing with elapsed, fading in over the last 0.7 s of the countdown.
+- **ff-manifest.js:** main.js bayKeys asks for 'snd_gogo', which no DEFS entry
+  provided (my first test call to enterBRQueue crashed right there in the
+  harness), so FF_TEX gets `snd_gogo: 'models/arenas/tex/dust.ktx2'` — an
+  existing CC0 tile under that key; the mp3 itself is played by launch-bay.js,
+  nothing reads the key's texture, and the URL dedupes in the download plan.
+- **Voice:** "Go Go Go - (Version 2) Northern British Soldier" by
+  theuncertainman (freesound.org/s/402643, CC BY 4.0), a real recorded shout,
+  re-encoded to 32 kHz mono 32 kbps mp3 (7 433 bytes, 1.7 s). The generated
+  music sample came out with no speech, so it was dropped. Attribution is in the
+  mp3 metadata and in the file header of launch-bay.js.
+
+Not done / open: the other 29 operatives are not simulated in the hall (offline
+build, only the local queue avatar); boarding is a zone trigger at the plane
+door, not a cabin scene; waiting scene keeps config.js sky/fog so outer ridges
+fade past ~150 m; and the stray temp workflow file from the failed Actions
+attempts is still in .github/workflows (could not be deleted through the
+content API). Browser screenshots of the live page are the next check.
