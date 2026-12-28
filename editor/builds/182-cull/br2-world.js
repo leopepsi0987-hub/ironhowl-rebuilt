@@ -395,7 +395,8 @@ export function composeBr2World() {
         }
         for (const g of groups) {g.count=0; g.changed=false;}
         for(let i=0;i<b.spheres.length;i++) if(propFrustum.intersectsSphere(b.spheres[i])) {
-          const off=i*16, a=b.original, dx=a[off+12]-camPos.x, dy=a[off+13]-camPos.y, dz=a[off+14]-camPos.z;
+          const sc=b.spheres[i].center;
+          const dx=sc.x-camPos.x, dy=sc.y-camPos.y, dz=sc.z-camPos.z;
           const d2=dx*dx+dy*dy+dz*dz;
           if(d2>lim2) continue;   // props and trees past the ?view= draw distance
           let tier=0;
