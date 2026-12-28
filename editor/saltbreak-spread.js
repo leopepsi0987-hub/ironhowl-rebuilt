@@ -362,7 +362,7 @@ export async function composeSaltbreakSpread(renderer, THREE) {
   // as a lake. Where the original map was dry land, the rebuilt ground is held
   // just above the waterline; real coastline is left alone.
   const SEA_GUARD = 0.8;
-  const sample = (X, Z) => {
+  const sampleRaw = (X, Z) => {
     const { cl, d } = nearestPlate(X, Z);
     let gapY = newLandY(X, Z);
     const road = roadAt(X, Z);
@@ -397,6 +397,21 @@ export async function composeSaltbreakSpread(renderer, THREE) {
       cg: lerp(src.colG(lx, lz) ?? 1, g.cg, w),
       cb: lerp(src.colB(lx, lz) ?? 1, g.cb, w),
     };
+  };
+
+  // Trench walls are near-vertical, and a top-down UV smears the ground texture
+  // into vertical stripes on them. On the wall faces the texture is projected
+  // along the trench by height instead, so rock and earth keep the same density
+  // they have on the ground: the inside reads as cut earth, not a stretched
+  // colour. The floor is flat, so it keeps the world UVs.
+  const sample = (X, Z) => {
+    const r = sampleRaw(X, Z);
+    const t = trenchField(X / k, Z / k);
+    if (t.d < TRENCH.halfWidth + TRENCH.wallRun + 1 && t.wall > 0.02 && t.wall < 0.98) {
+      r.u = t.along * k * UV_PER_M;
+      r.v = r.y * UV_PER_M;
+    }
+    return r;
   };
 
   const rebuild = (mesh) => {
@@ -578,38 +593,84 @@ export async function composeSaltbreakSpread(renderer, THREE) {
   }
 
 
-  // ---- 5b. small houses along the new roads, from the project's own models
+  // ---- 5b. small houses in the gaps, cloned from the map's own buildings
+  // Nothing imported and nothing rescaled: a house is one of the map's own
+  // smaller structures, copied at 1:1 with its own textures and collider, so it
+  // reads as the same city as everything around it.
   let houses = 0;
   let preparedHeights = [];
+  let houseSources = [];
   try {
-    const MODELS = [
-      'models/br2/st/house-wood.glb',
-      'models/br2/st/Breakwater-Cottage.glb',
-      'models/br2/st/Saltcourt-House.glb',
-      'models/br2/st/Tidehouse.glb',
-    ];
-    const loaded = (await Promise.all(MODELS.map((u) => loadBuildModel(u).catch(() => null)))).filter(Boolean);
-    if (loaded.length) {
-      const prepared = loaded.map((g) => {
-        const root = g.scene || g.scenes[0];
-        root.updateMatrixWorld(true);
-        const bb = new THREE.Box3().setFromObject(root);
-        const size = bb.getSize(new THREE.Vector3());
-        // these packs are built from parts with their own scales, so never trust
-        // the native size: bring anything outside a house-sized range to 7.5 m
-        let fit = 1;
-        if (!(size.y > 3 && size.y < 14)) fit = 7.5 / Math.max(0.001, size.y);
-        if (fit !== 1) {
-          root.scale.multiplyScalar(fit);
-          root.updateMatrixWorld(true);
-          bb.setFromObject(root);
-        }
-        root.position.y -= bb.min.y;          // stand it on y=0
-        return { root, w: size.x * fit, d: size.z * fit, h: size.y * fit };
+    const cands = buildings
+      .filter((b) => {
+        const { sx, sy, sz } = b.c;
+        if (sy < 3.2 || sy > 9.5) return false;
+        if (sx > 20 || sz > 20) return false;
+        const area = sx * sz;
+        return area >= 40 && area <= 240;
+      })
+      .sort((p, q) => (p.c.sx * p.c.sz) - (q.c.sx * q.c.sz))
+      .slice(0, 10);
+    if (cands.length) {
+      visual.updateMatrixWorld(true);
+      collision.updateMatrixWorld(true);
+      const colliders = [];
+      collision.traverse((o) => {
+        if (o.isMesh && !o.isInstancedMesh && o.geometry.attributes.position.count !== 169) colliders.push(o);
       });
-      preparedHeights = prepared.map((p) => +p.h.toFixed(1));
-      // the ground plates are 13x13 meshes: the height formula can be metres off
-      // the surface that is actually there, so probe the real plates
+      const protoFor = (b) => {
+        b.o.updateMatrixWorld(true);
+        const bb = new THREE.Box3().setFromObject(b.o);
+        const ctr = bb.getCenter(new THREE.Vector3());
+        const size = bb.getSize(new THREE.Vector3());
+        const reach = Math.max(size.x, size.z) * 0.8 + 2;
+        const cols = [];
+        for (const o of colliders) {
+          const cb = new THREE.Box3().setFromObject(o);
+          const cc = cb.getCenter(new THREE.Vector3());
+          if (Math.hypot(cc.x - ctr.x, cc.z - ctr.z) < reach) cols.push(o);
+        }
+        return { obj: b.o, cols, ctr, size, name: b.o.name || 'building' };
+      };
+      const protos = cands.map(protoFor).filter((p) => p.size.y > 2.5);
+      preparedHeights = protos.map((p) => +p.size.y.toFixed(1));
+      houseSources = protos.map((p) => p.name);
+      // one clone: the visual on the visual root, its colliders on the collision
+      // root, both under the same transform so the walls that stop you are the
+      // walls you can see
+      const build = (src, X, Y, Z, rot) => {
+        const vis = new THREE.Group();
+        const col = new THREE.Group();
+        const m = src.obj.clone(true);
+        m.matrixAutoUpdate = true;
+        src.obj.matrixWorld.decompose(m.position, m.quaternion, m.scale);
+        m.position.x -= src.ctr.x;
+        m.position.z -= src.ctr.z;
+        vis.add(m);
+        const cs = [];
+        for (const co of src.cols) {
+          const c = co.clone(true);
+          c.matrixAutoUpdate = true;
+          co.matrixWorld.decompose(c.position, c.quaternion, c.scale);
+          c.position.x -= src.ctr.x;
+          c.position.z -= src.ctr.z;
+          c.traverse((o) => { if (o.isMesh) o.material = new THREE.MeshBasicMaterial({ visible: false }); });
+          col.add(c);
+          cs.push(c);
+        }
+        // seat it: drop the whole clone so its lowest point meets the ground
+        vis.updateMatrixWorld(true);
+        const bb2 = new THREE.Box3().setFromObject(m);
+        const dy = -bb2.min.y;
+        m.position.y += dy;
+        for (const c of cs) c.position.y += dy;
+        for (const h of [vis, col]) {
+          h.position.set(X, Y, Z);
+          h.rotation.y = rot;
+          h.updateMatrixWorld(true);
+        }
+        return { vis, col };
+      };
       visual.updateMatrixWorld(true);
       const gRay = new THREE.Raycaster();
       const gDown = new THREE.Vector3(0, -1, 0);
@@ -631,9 +692,8 @@ export async function composeSaltbreakSpread(renderer, THREE) {
           const jitter = 0.6 + rand2() * 0.8;
           const ang = rand2() * Math.PI * 2;
           const off = 17 + rand2() * 18;
-          const nx = Math.cos(ang), nz = Math.sin(ang);
-          const X = st.x + nx * off * side * jitter;
-          const Z = st.z + nz * off * side * jitter;
+          const X = st.x + Math.cos(ang) * off * side * jitter;
+          const Z = st.z + Math.sin(ang) * off * side * jitter;
           if (tooClose(X, Z, 34)) continue;
           const near2 = nearestPlate(X, Z);
           if (near2.cl && near2.d < near2.cl.r + 14) continue;
@@ -647,17 +707,12 @@ export async function composeSaltbreakSpread(renderer, THREE) {
           if (gMax < 1.6) continue;         // never out in the sea
           if (gMax - gMin > 2.2) continue;  // never half-buried in a slope
           Y = gMax;                         // stand on the highest ground: never floating
-          const pick = prepared[Math.floor(rand2() * prepared.length)];
-          const m = pick.root.clone(true);
-          m.name = 'gap house';
-          m.position.set(X, Y, Z);
-          m.rotation.y = rand2() * Math.PI * 2;
-          m.updateMatrixWorld(true);
-          visual.add(m);
-          // its own geometry doubles as its collider: enterable, solid walls
-          const c = m.clone(true);
-          c.traverse((o) => { if (o.isMesh) o.material = new THREE.MeshBasicMaterial({ visible: false }); });
-          collision.add(c);
+          const src = protos[Math.floor(rand2() * protos.length)];
+          const rot = Math.floor(rand2() * 4) * (Math.PI / 2) + (rand2() - 0.5) * 0.25;
+          const made = build(src, X, Y, Z, rot);
+          made.vis.name = 'gap house';
+          visual.add(made.vis);
+          collision.add(made.col);
           placed.push({ x: X, z: Z });
           houses++;
         }
@@ -677,12 +732,17 @@ export async function composeSaltbreakSpread(renderer, THREE) {
     trees,
     houses,
     houseHeight: preparedHeights,
+    houseSources,
     roadSegments: roadGroup.children.length,
     roadVerts,
   };
+  // Keep every field the bundle exposes. Building this object by hand dropped
+  // cullBr2 and terrainGroundAt, which silently switched distance culling off on
+  // this map: the whole island was drawn every frame.
   return {
-    visual: base.visual,
-    collision: base.collision,
+    ...base,
+    visual,
+    collision,
     windows: base.windows,
     stats,
     get active() { return base.active; },
