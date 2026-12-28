@@ -366,3 +366,45 @@ and toneMapped setting as before, so it does not cast into the baked shadow map.
 Untouched: badge 1.8 / 0.95, car, pet pad, rack, anchors, camera numbers, zoom
 framing, the four perf flags, baked lighting. Static: node --check clean. Browser
 screenshots of the live page (portrait + landscape) to follow once this lands.
+
+## 2026-12-28 — Pally — Lobby animation wheel: pets act every ~30 s, tap pet or operative for the icon wheel
+
+Fares asked for pets in the lobby to play a random animation from the animations
+the game already has every ~30 s (not non-stop, once then back to idle), and for
+tapping the pet or the operative to open a radial wheel (12 dances at most,
+icon-only slices, close button in the middle) where a tap makes that pet or the
+operative perform it. Pet swapping moves inside the pet wheel behind a small
+PETS button so the 34e04cf5 swap panel is not lost.
+
+What I built:
+
+- **Pet clips.** Each pet GLB carries its own clips: puppy (walk, run, idle
+  energetic, idle lay-down), doberman (walk loop, run loop, sniff, bark, attack,
+  hit, get up, die, idle...), leminha and Nibbles (one idle clip each). The
+  lobby pet now runs an AnimationMixer on its cloned inner scene: the calm/idle
+  clip loops as the rest state, and every 25-40 s one random other animation
+  plays once (LoopOnce, crossfade back to idle). Where a model only has one idle
+  clip (Nibbles, leminha) the wheels are filled with six small transform
+  "dances" (hop, spin, shake, wiggle, bow, bounce) on the pet inner so every
+  pet still has a real wheel of icons; dogs with many clips use theirs (up to
+  12, T-pose filtered out).
+- **Pet wheel.** Tapping the pet no longer zooms: lobby-zoom.js now picks the
+  pet into the wheel callback instead. The wheel is a new module
+  `lobby-wheel.js`: radial wedges with only an icon `<img>` per slice (existing
+  `icons/hud/emote-*.webp` for the bay dances, new SVG silhouettes under
+  `icons/wheel/` for muse dances and pet clips/moves), a round close button in
+  the centre, and a small PETS pill under the dial that opens the existing
+  lobby-zoom pet swap view (new `openPet()` method on lobby-zoom.js).
+- **Operative wheel.** lobby-zoom.js now also picks the operative (generous
+  0.42 x 1.82 x 0.42 m local box set in menuScene). Tapping him opens the same
+  wheel with BAY_DANCE_IDS (7, existing emote icons) plus the first 5
+  MUSE_DANCES (step hip-hop, chicken, twist, ymca, macarena; new SVG icons) --
+  12 slices exactly, the cap Fares gave. Tapping a slice loads that
+  `bay_dance_<id>` motion quietly and plays it once with playDance(..., true);
+  the mixer 'finished' listener fades him back to breathing_idle.
+- **Test entry.** `?wheel=pet` and `?wheel=dance` open the respective wheel as
+  soon as the lobby is ready, for the browser screenshot check.
+
+Untouched: weapon/tab zoom, car 3/4 zoom, shield framing, badge offset 1.8 and
+height 0.95, camera numbers, baked shadow, the four perf flags, the gap-fix
+backdrop, the rack. No build number change (Build 125 folder only).
