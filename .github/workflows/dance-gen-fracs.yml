@@ -1,0 +1,33 @@
+name: dance-gen-fracs
+on:
+  push:
+    paths:
+      - .github/workflows/dance-gen-fracs.yml
+permissions:
+  contents: write
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Patch candidate fractions from query
+        run: |
+          set -e
+          git config user.name "pally-bot"
+          git config user.email "pally-bot@users.noreply.github.com"
+          python3 - <<'PY'
+          p = 'editor/wheel-dance-gen.html'
+          s = open(p, encoding='utf-8').read()
+          old = 'const CAND_FRACS = [0.10, 0.25, 0.40, 0.55, 0.70];'
+          new = "const CAND_FRACS = (Q.get('fracs') || '0.10,0.25,0.40,0.55,0.70').split(',').map(Number).filter(n => Number.isFinite(n));"
+          assert s.count(old) == 1
+          s = s.replace(old, new, 1)
+          open(p, 'w', encoding='utf-8').write(s)
+          PY
+          rm -f .github/workflows/dance-gen-fracs.yml
+          git add -A
+          git commit -m "Temp generator: allow more candidate fractions via URL"
+          git push origin HEAD:main
