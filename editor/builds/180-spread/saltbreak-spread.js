@@ -224,6 +224,9 @@ export async function composeSaltbreakSpread(renderer, THREE) {
     cl.dx = (k - 1) * cl.cx;
     cl.dz = (k - 1) * cl.cz;
   }
+  // Plates may overlap slightly at the closest pair; nearestPlate always picks
+  // one, and a building is always nearest its own centre, so it stands on its
+  // own floor. Radius is deliberately never shrunk below the buildings' extent.
 
   // ground height in stretched coordinates
   const newLandY = (X, Z) => {
@@ -335,7 +338,9 @@ export async function composeSaltbreakSpread(renderer, THREE) {
       cr: src.colR(x, z) ?? 1, cg: src.colG(x, z) ?? 1, cb: src.colB(x, z) ?? 1,
     });
     const g = tint(X / k, Z / k);
-    if (!cl) return { y: gapY, u: gapU, v: gapV, kind: GRASS_KIND, gap: 1, ...g };
+    const gapKind = src.kind(X / k, Z / k);
+    const kind0 = gapKind === null ? GRASS_KIND : gapKind;
+    if (!cl) return { y: gapY, u: gapU, v: gapV, kind: kind0, gap: 1, ...g };
     // plate sample: the original terrain at the matching original position
     const lx = cl.cx + (X - cl.newX);
     const lz = cl.cz + (Z - cl.newZ);
@@ -343,13 +348,13 @@ export async function composeSaltbreakSpread(renderer, THREE) {
     const pu = src.uvU(lx, lz);
     const pv = src.uvV(lx, lz);
     const pk = src.kind(lx, lz);
-    if (py === null) return { y: gapY, u: gapU, v: gapV, kind: GRASS_KIND, gap: 1, ...g };
+    if (py === null) return { y: gapY, u: gapU, v: gapV, kind: kind0, gap: 1, ...g };
     const w = smooth((d - cl.r) / SPREAD.ring);   // 0 on the plate, 1 in the new land
     return {
       y: lerp(py, gapY, w),
       u: w < 0.5 ? pu : gapU,
       v: w < 0.5 ? pv : gapV,
-      kind: lerp(pk, GRASS_KIND, w),
+      kind: lerp(pk, kind0, w),
       gap: w,
       cr: lerp(src.colR(lx, lz) ?? 1, g.cr, w),
       cg: lerp(src.colG(lx, lz) ?? 1, g.cg, w),
@@ -471,13 +476,13 @@ export async function composeSaltbreakSpread(renderer, THREE) {
   visual.traverse((o) => {
     if (o.isInstancedMesh && /^Saltbreak trees/.test(o.name || '')) variants.push(o);
   });
-  const CHUNK = 380;
+  const CHUNK = 150;   // small chunks so the 190 m view can skip them
   const buckets = new Map();
   const rand = rng(176176);
   let trees = 0;
   if (variants.length) {
     const half = 384 * k * 0.96;
-    for (let i = 0; i < 20000 && trees < 1100; i++) {
+    for (let i = 0; i < 20000 && trees < 700; i++) {
       const X = (rand() * 2 - 1) * half;
       const Z = (rand() * 2 - 1) * half;
       const s = sample(X, Z);

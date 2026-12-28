@@ -56,6 +56,16 @@ if 'Vector3(x*SK,y,z*SK)' not in s:
 p.write_text(s)
 print('world.js: spawns stretched (position and height)')
 
+p = b / 'main.js'
+s = p.read_text()
+old_spots = "const saltSpots={mill:[-90,223,-89,207],gannet:[141,35,143,30],crown:[-7,35.5,-8,25]};"
+new_spots = "const saltSpots={mill:[-225,557,-222,517],gannet:[352,87,357,75],crown:[-17,89,-20,62]};"
+if old_spots in s:
+    p.write_text(s.replace(old_spots, new_spots))
+    print('main.js: review teleport spots moved with their districts')
+else:
+    print('main.js: saltSpots line not found, left alone')
+
 p = b / 'config.js'
 s = p.read_text()
 old_arena = "saltbreakReview: {mapKey:'saltbreakReview',colKey:null,arena:{x0:-365,x1:365,z0:-365,z1:343}"

@@ -58,7 +58,7 @@ const VIEW_M = Math.max(0, Number(URLQ.get('view')) || 0);
 const RATIO_Q = (()=>{const r=parseFloat(URLQ.get('ratio')||'');return Number.isFinite(r)&&r>=0.5&&r<=3?r:0;})();
 const SALT_REVIEW=true; // Dedicated Saltbreak preview; do not publish as a standard mode.
 let saltMode=null,saltReady=null;
-const saltSpots={mill:[-90,223,-89,207],gannet:[141,35,143,30],crown:[-7,35.5,-8,25]};
+const saltSpots={mill:[-225,557,-222,517],gannet:[352,87,357,75],crown:[-17,89,-20,62]};
 const TESTMODE = URLQ.has('test');
 // ?mode=last_howl | 4v4 | 2v2 | 1v1 picks the mode at boot (rank / lobby test override)
 const MODE_QUERY = (() => {
@@ -385,7 +385,7 @@ const WEAPON_FIT = {
   // Normalize by its own long axis, so equipping mid-pose cannot change its size.
   // p carries the measured hand-space offset that closes the fist around the haft
   // (haft sat 6.6 cm outside the palm centre on the live rig before this).
-  axe:    { p: [3.91, 4.80, -2.31], q: [-.6286, -.1959, -.5243, .54], s: 1,
+  axe:    { p: [-8.92, 7.52, 22.77], q: [-.6286, -.1959, -.5243, .54], s: 1,
             grip: [.02, -.85, .30], shaftLength: 4.76, heldLength: .95 },
   katana: { p: [0, 0, 0], q: [.0179, .2162, -.7527, .6216], s: 47.5, grip: [.746, .009, .006], heldLength: 1.08 },
   knife:  { p: [6.013, 25, 10.458],  q: [-.4767, -.2818, -.5451, .6294], s: 44.6 },
@@ -2605,7 +2605,7 @@ async function enterBRQueue(mapKey=curMode().mapKey,keys=matchList(G.sel,mapKey)
     else if(mapKey==='saltbreakReview'){
       // Build 126: Last Howl runs on the Saltbreak coast, whose geometry is composed from the
       // procedural bundle rather than the br2/ffbay builders.
-      if(!saltReady)saltReady=import('./saltbreak-spread.js?v=3').then(({composeSaltbreakSpread})=>composeSaltbreakSpread(renderer,THREE)).catch(e=>{saltReady=null;throw e;});
+      if(!saltReady)saltReady=import('./saltbreak-spread.js?v=4').then(({composeSaltbreakSpread})=>composeSaltbreakSpread(renderer,THREE)).catch(e=>{saltReady=null;throw e;});
       q.preparedBR=await saltReady;
     }
     q.ready=true;
@@ -3927,7 +3927,7 @@ async function saltEnter(bots){
  saltMessage.textContent='Loading Saltbreak review…';
  audioUnlock();
  try{
-  if(!saltReady)saltReady=import('./saltbreak-spread.js?v=3').then(({composeSaltbreakSpread})=>composeSaltbreakSpread(renderer,THREE)).catch(e=>{saltReady=null;throw e;});
+  if(!saltReady)saltReady=import('./saltbreak-spread.js?v=4').then(({composeSaltbreakSpread})=>composeSaltbreakSpread(renderer,THREE)).catch(e=>{saltReady=null;throw e;});
   const [asset,ready]=await Promise.all([saltReady,ensureKeys(matchList(G.sel,'saltbreakReview'),{onProgress:()=>{}})]);
   if(!ready)throw Error('Match audio, actors or gear could not load.');
   saltMode={id:'saltbreak-private',name:'SALTBREAK PRIVATE',map:'SALTBREAK COAST',mapKey:'saltbreakReview',playable:true,blue:bots?4:1,red:bots?4:0};
