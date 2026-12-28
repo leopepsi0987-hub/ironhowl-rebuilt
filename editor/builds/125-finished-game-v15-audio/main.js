@@ -1548,10 +1548,10 @@ function lobbyDanceEntries() {
   const out = [];
   for (const id of BAY_DANCE_IDS) {
     const meta = BAY_DANCE_ICONS[id];
-    out.push({ id, kind: 'bay', name: meta ? meta[0] : id, icon: `builds/125-finished-game-v15-audio/icons/hud/emote-${id}.webp` });
+    out.push({ id, kind: 'bay', name: meta ? meta[0] : id, icon: `${LOBBY_WHEEL_ICON}dance-${id}.webp` });
   }
   for (const [id, name] of MUSE_DANCES) {
-    out.push({ id, kind: 'muse', name, icon: `${LOBBY_WHEEL_ICON}muse-${id.replace(/^muse_/, '')}.webp` });
+    out.push({ id, kind: 'muse', name, icon: `${LOBBY_WHEEL_ICON}dance-${id}.webp` });
   }
   return out.slice(0, 12); // Fares: 12 slices at most
 }
