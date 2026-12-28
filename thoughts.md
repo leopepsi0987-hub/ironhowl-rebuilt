@@ -282,7 +282,7 @@ What changed (default behaviour, no URL needed):
 
 Expected gain: one full scene shadow pass and the PCFSoft filter gone from every frame, and
  the fragment light loop cut from 2 directional + 5 point + 2 spot + hemi + ambient to 1
-directional + 1 hemi. Not verified by eye: browser captures are capped until 28 Dec 00:00
+ directional + 1 hemi. Not verified by eye: browser captures are capped until 28 Dec 00:00
 Algiers; node --check clean on all three Build 125 files. Next levers if the phone still
 drops frames: `?dynres=1`, `?lowfx=1`, `?lowenv=off`, and aniso 4 -> 2 on the photo sets.
 
@@ -541,3 +541,60 @@ door, not a cabin scene; waiting scene keeps config.js sky/fog so outer ridges
 fade past ~150 m; and the stray temp workflow file from the failed Actions
 attempts is still in .github/workflows (could not be deleted through the
 content API). Browser screenshots of the live page are the next check.
+
+
+## 2026-12-28 — Pally — Build 191 airport hall: real KTX2 tiles on walls/props, welded indexed geometry, collider audit
+
+Fares on the restyled Build 191 hall: "You don't bother to KTX2 and meshopt
+and replace the old waiting room colliders and make new ones?" and "the props
+you add and the walls texters looks shit".
+
+- **Why the first pass was mostly white.** The first hall mapped
+  A.data['ff_tex_floor'] etc., but main.js's bayKeys only load the four arena
+  bay tiles (arena_tex_concrete, bay-brick, bay-floor, bay-steel), so the
+  ff_tex_* / arena_tex_plaster / planks maps were undefined in the waiting room
+  and those surfaces fell back to pale flat tints. The quick restyle then
+  painted canvases instead, which Fares rejected for the walls and props.
+- **Real KTX2 tiles on every surface and prop.** Material per label is a CC0
+  photo KTX2 tile with a dark lobby tint: floor ff_tex_floor, walls
+  ff_tex_wall (5.2 m repeat, dark teal), panels ff_tex_plate, doors/curtains
+  arena_tex_bay-steel, steel/deep/seat ff_tex_steel (seat tinted steel-blue),
+  deck ff_tex_deck, counters/planters arena_tex_planks, trim ff_tex_plate,
+  luggage arena_tex_burlap tinted red/blue/green, shrubs arena_tex_orchard,
+  apron/dark arena_tex_concrete, dock arena_tex_dock, dirt arena_tex_dust,
+  field arena_tex_orchard, screens bay-steel dark. launch-bay.js pulls the
+  extra tiles quietly with ensureQuiet (bayKeys only guarantee the 4 bay
+  tiles), uses an already-loaded bay tile as the first-frame fallback and swaps
+  each map in as it lands. The six handwritten surface canvases (floor, wall,
+  steel, deck, planks, concrete) are gone; only signage, the departure board,
+  stair steps, chevrons and the transparent floor grime/lamp-pool overlay are
+  drawn canvases.
+- **Props / walls finish.** Check-in counters are planks body + steel top +
+  trim fascia + steel kick plate; planters gained steel rims; the mezzanine
+  has an amber edge; benches/stanchions/railings use steel and blue-steel
+  tiles; luggage uses burlap. World-scale UVs are applied on every box, plane,
+  cylinder and shrub ball (the old code left untiled boxes at 0..1 UVs).
+- **meshopt-style geometry pass.** mergedGeometry now welds every material
+  bucket into one indexed BufferGeometry of positions+UVs only (no normals
+  uploaded; the whole room is unlit MeshBasicMaterial). 63 meshes, 13,534 tris
+  (was 18,242), 17,469 verts (was 32,483). Mountain ring 300x14 -> 220x10,
+  roof truss frames every 7 m with 4.2 m zigzag, fence posts every 9 m,
+  third shrub ball at icosahedron detail 0. The streamed plane/tree GLBs
+  already load through assets.js's MeshoptDecoder.
+- **Old waiting room / colliders.** Checked world.js buildWorld('waiting'),
+  main.js, config.js, runtime/bay.js and assets.js: build 191 mounts only the
+  new hall's visual + collision. The old 130-waiting-hall and 146-178 airbase
+  halls live only in their own build folders and are never imported by 191;
+  runtime/bay.js has no hall geometry or colliders, only the queue walk box
+  (x -20..26, |z| < 20) and spawn (16, 1, 1.6), which the new hall fits. The
+  colliders are the new hall's 35 boxes (floor, side walls, back wall, front
+  header, jambs, glass curtains, 5 counters, belt line, 4 benches, 4 planters,
+  4 luggage piles, mezzanine, outer fence + apron corridor) plus the 2 sliding
+  door leaves = 37; audited, no old-hall coordinates.
+- **Kept behaviour** (node harness): 25 s countdown, shutters open from 24.1 s,
+  GO GO GO once at 25 s, zone trigger -> done, timeout -> YOU LOST -> brcancel,
+  HUD, door colliders slide with the leaves, dispose frees hall-owned canvases
+  (shared KTX2 tiles stay cached).
+- **Browser check:** the live-page screenshot task failed (browser unavailable
+  on Pally's end), so the hall is not eye-verified yet. Link:
+  https://leopepsi0987-hub.github.io/ironhowl-rebuilt/editor/build-191.html?test&hq
