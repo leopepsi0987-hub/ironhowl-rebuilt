@@ -1,0 +1,67 @@
+name: lobby-zoom
+on:
+  push:
+    paths:
+      - .github/workflows/lobby-zoom.yml
+permissions:
+  contents: write
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Land lobby item zoom + swap
+        run: |
+          set -e
+          git fetch origin main
+          git reset --hard origin/main
+          git config user.name "pally-bot"
+          git config user.email "pally-bot@users.noreply.github.com"
+          rm -rf /tmp/lz && mkdir -p /tmp/lz
+          curl -fsSL -o /tmp/lz/lobby-zoom.js https://github.com/leopepsi0987-hub/ironhowl-rebuilt/releases/download/temp-lobby-zoom-2812/lobby-zoom.js
+          curl -fsSL -o /tmp/lz/lobby-scene.js https://github.com/leopepsi0987-hub/ironhowl-rebuilt/releases/download/temp-lobby-zoom-2812/lobby-scene.js
+          curl -fsSL -o /tmp/lz/main.js https://github.com/leopepsi0987-hub/ironhowl-rebuilt/releases/download/temp-lobby-zoom-2812/main.js
+          curl -fsSL -o /tmp/lz/lobby-car.js https://github.com/leopepsi0987-hub/ironhowl-rebuilt/releases/download/temp-lobby-zoom-2812/lobby-car.js
+          curl -fsSL -o /tmp/lz/lobby-zoom-payload.json https://github.com/leopepsi0987-hub/ironhowl-rebuilt/releases/download/temp-lobby-zoom-2812/lobby-zoom-payload.json
+          echo "382cb8196e84c5933c8f6803c9ea8db09114a22a388e7436ede5f109cad897a9  /tmp/lz/lobby-zoom.js" | sha256sum -c -
+          echo "b8f76d7a5e3e2ec7be9e5404e530135d1c8568d816e6212842ac48a67ec3562a  /tmp/lz/lobby-scene.js" | sha256sum -c -
+          echo "0a04a91f93c0d43e20dcf881685571aef4c07f223363ae9fc2ece0f9fefe3230  /tmp/lz/main.js" | sha256sum -c -
+          echo "f72354162fb38068be885ba086595d8d0c9fff6efc11cc668758bb9ad09d475a  /tmp/lz/lobby-car.js" | sha256sum -c -
+          python3 - <<'PYEOF'
+          import json
+          p = json.load(open('/tmp/lz/lobby-zoom-payload.json', encoding='utf-8'))
+          claim = open("don't step on me .MD", encoding='utf-8').read()
+          if p['open'] not in claim:
+              claim = claim.rstrip('\n') + "\n\n### Frostline Bay lobby item zoom + swap (Build 125)\n\n| Date (Algiers) | Owner | State | Files or paths | Why and what will change | Branch / handoff |\n| --- | --- | --- | --- | --- | --- |\n" + p['open'] + "\n"
+              open("don't step on me .MD", 'w', encoding='utf-8').write(claim)
+          PYEOF
+          git add -A
+          git commit -m "Claim: Frostline Bay lobby item zoom + swap (Build 125)"
+          git push origin HEAD:main
+          cp /tmp/lz/lobby-zoom.js editor/builds/125-finished-game-v15-audio/lobby-zoom.js
+          cp /tmp/lz/lobby-scene.js editor/builds/125-finished-game-v15-audio/lobby-scene.js
+          cp /tmp/lz/main.js editor/builds/125-finished-game-v15-audio/main.js
+          cp /tmp/lz/lobby-car.js editor/builds/125-finished-game-v15-audio/lobby-car.js
+          node --input-type=module --check < editor/builds/125-finished-game-v15-audio/lobby-zoom.js
+          node --input-type=module --check < editor/builds/125-finished-game-v15-audio/lobby-scene.js
+          node --input-type=module --check < editor/builds/125-finished-game-v15-audio/main.js
+          node --input-type=module --check < editor/builds/125-finished-game-v15-audio/lobby-car.js
+          python3 - <<'PYEOF'
+          import json
+          p = json.load(open('/tmp/lz/lobby-zoom-payload.json', encoding='utf-8'))
+          claim = open("don't step on me .MD", encoding='utf-8').read()
+          assert p['open'] in claim
+          claim = claim.replace(p['open'], p['closed'], 1)
+          open("don't step on me .MD", 'w', encoding='utf-8').write(claim)
+          thoughts = open('thoughts.md', encoding='utf-8').read()
+          if 'Lobby item zoom + swap (Build 125)' not in thoughts:
+              thoughts = thoughts.rstrip('\n') + '\n\n' + p['thoughts'].strip() + '\n'
+              open('thoughts.md', 'w', encoding='utf-8').write(thoughts)
+          PYEOF
+          git add -A
+          git rm -q .github/workflows/lobby-zoom.yml
+          git commit -m "Build 125 lobby: tap items to zoom and swap weapon finish, car paint, pet"
+          git push origin HEAD:main
