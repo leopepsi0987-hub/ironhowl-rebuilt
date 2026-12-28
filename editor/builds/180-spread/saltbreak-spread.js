@@ -67,6 +67,11 @@ function makeSamplers(tiles) {
     uvU: (x, z) => at(x, z, 'u'),
     uvV: (x, z) => at(x, z, 'v'),
     kind: (x, z) => at(x, z, 'k'),
+    bakeU: (x, z) => at(x, z, 'bu'),
+    bakeV: (x, z) => at(x, z, 'bv'),
+    colR: (x, z) => at(x, z, 'cr'),
+    colG: (x, z) => at(x, z, 'cg'),
+    colB: (x, z) => at(x, z, 'cb'),
     has: (x, z) => at(x, z, 'h') !== null,
   };
 }
@@ -75,18 +80,24 @@ function readTile(mesh) {
   const p = mesh.geometry.attributes.position;
   const a = mesh.geometry.attributes;
   const n = Math.round(Math.sqrt(p.count));
-  const h = [], u = [], v = [], k = [];
+  const h = [], u = [], v = [], k = [], bu = [], bv = [], cr = [], cg = [], cb = [];
   for (let j = 0; j < n; j++) {
-    h.push([]); u.push([]); v.push([]); k.push([]);
+    h.push([]); u.push([]); v.push([]); k.push([]); bu.push([]); bv.push([]);
+    cr.push([]); cg.push([]); cb.push([]);
     for (let i = 0; i < n; i++) {
       const idx = j * n + i;
       h[j].push(p.getY(idx));
       u[j].push(a.uv ? a.uv.getX(idx) : 0);
       v[j].push(a.uv ? a.uv.getY(idx) : 0);
       k[j].push(a.terrainKind ? a.terrainKind.getX(idx) : 0);
+      bu[j].push(a.saltBakedUv ? a.saltBakedUv.getX(idx) : 0);
+      bv[j].push(a.saltBakedUv ? a.saltBakedUv.getY(idx) : 0);
+      cr[j].push(a.color ? a.color.getX(idx) : 1);
+      cg[j].push(a.color ? a.color.getY(idx) : 1);
+      cb[j].push(a.color ? a.color.getZ(idx) : 1);
     }
   }
-  return { h, u, v, k, n, x0: Math.round(p.getX(0)), z0: Math.round(p.getZ(0)) };
+  return { h, u, v, k, bu, bv, cr, cg, cb, n, x0: Math.round(p.getX(0)), z0: Math.round(p.getZ(0)) };
 }
 
 // ---------------------------------------------------------------- new relief
@@ -296,7 +307,7 @@ export async function composeSaltbreakSpread(renderer, THREE) {
       const d = Math.hypot(c.x - cl.cx, c.z - cl.cz);
       if (d < bd) { bd = d; best = cl; }
     }
-    if (!best || bd > 70) { collidersSkipped++; return; }
+    if (!best) { collidersSkipped++; return; }
     o.position.x += best.dx;
     o.position.z += best.dz;
     collidersMoved++;
@@ -319,7 +330,11 @@ export async function composeSaltbreakSpread(renderer, THREE) {
     const road = roadAt(X, Z);
     if (road && road.d < ROAD_FLAT) gapY = lerp(road.y, gapY, smooth(road.d / ROAD_FLAT));
     const gapU = X * UV_PER_M, gapV = Z * UV_PER_M;
-    if (!cl) return { y: gapY, u: gapU, v: gapV, kind: GRASS_KIND, gap: 1 };
+    const tint = (x, z) => ({
+      cr: src.colR(x, z) ?? 1, cg: src.colG(x, z) ?? 1, cb: src.colB(x, z) ?? 1,
+    });
+    const g = tint(X / k, Z / k);
+    if (!cl) return { y: gapY, u: gapU, v: gapV, kind: GRASS_KIND, gap: 1, ...g };
     // plate sample: the original terrain at the matching original position
     const lx = cl.cx + (X - cl.newX);
     const lz = cl.cz + (Z - cl.newZ);
@@ -327,7 +342,7 @@ export async function composeSaltbreakSpread(renderer, THREE) {
     const pu = src.uvU(lx, lz);
     const pv = src.uvV(lx, lz);
     const pk = src.kind(lx, lz);
-    if (py === null) return { y: gapY, u: gapU, v: gapV, kind: GRASS_KIND, gap: 1 };
+    if (py === null) return { y: gapY, u: gapU, v: gapV, kind: GRASS_KIND, gap: 1, ...g };
     const w = smooth((d - cl.r) / SPREAD.ring);   // 0 on the plate, 1 in the new land
     return {
       y: lerp(py, gapY, w),
@@ -335,6 +350,9 @@ export async function composeSaltbreakSpread(renderer, THREE) {
       v: w < 0.5 ? pv : gapV,
       kind: lerp(pk, GRASS_KIND, w),
       gap: w,
+      cr: lerp(src.colR(lx, lz) ?? 1, g.cr, w),
+      cg: lerp(src.colG(lx, lz) ?? 1, g.cg, w),
+      cb: lerp(src.colB(lx, lz) ?? 1, g.cb, w),
     };
   };
 
@@ -359,10 +377,17 @@ export async function composeSaltbreakSpread(renderer, THREE) {
         uv[q] = s.u; uv[q + 1] = s.v;
         kind[j * n + i] = s.kind;
         if (bake) {
-          const bu = src.uvU(X / k, Z / k), bv = src.uvV(X / k, Z / k);
-          bake[q] = bu === null ? 0 : bu; bake[q + 1] = bv === null ? 0 : bv;
+          // baked light coordinates come from the original map at the matching
+          // spot; the new land reuses the stretched position, which keeps the
+          // sun direction consistent if the bake is ever switched back on
+          const { cl } = nearestPlate(X, Z);
+          const inPlate = cl && Math.hypot(X - cl.newX, Z - cl.newZ) < cl.r;
+          const bx = inPlate ? cl.cx + (X - cl.newX) : X / k;
+          const bz = inPlate ? cl.cz + (Z - cl.newZ) : Z / k;
+          const u1 = src.bakeU(bx, bz), v1 = src.bakeV(bx, bz);
+          bake[q] = u1 === null ? 0 : u1; bake[q + 1] = v1 === null ? 0 : v1;
         }
-        if (col) { col[o] = 1; col[o + 1] = 1; col[o + 2] = 1; }
+        if (col) { col[o] = s.cr; col[o + 1] = s.cg; col[o + 2] = s.cb; }
       }
     }
     const geo = new THREE.BufferGeometry();
