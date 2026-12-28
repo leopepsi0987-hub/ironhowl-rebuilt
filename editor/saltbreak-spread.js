@@ -722,6 +722,421 @@ export async function composeSaltbreakSpread(renderer, THREE) {
     console.warn('[spread] houses skipped:', err && err.message);
   }
 
+  // ---- 5c. the big house: a modern villa inside a maze ring, its own place
+  // The maze wraps the house. Geometry is made here but every surface borrows the
+  // map's own materials, and all boxes are merged into a couple of meshes so the
+  // landmark costs draw calls, not hundreds of them.
+  let bigHouse = null;
+  let bigHouseLoot = [];
+  try {
+    const invisibleMat = new THREE.MeshBasicMaterial({ visible: false });
+    const wallMats = [], glassMats = [], floorMats = [];
+    visual.traverse((o) => {
+      if (!o.isMesh || o.isInstancedMesh) return;
+      if (o.name === 'Ground' || o.name === 'Perimeter sea') return;
+      const ms = Array.isArray(o.material) ? o.material : [o.material];
+      const bb = new THREE.Box3().setFromObject(o);
+      const sz = bb.getSize(new THREE.Vector3());
+      for (const m of ms) {
+        if (!m || !m.isMaterial) continue;
+        if (m.transparent || (typeof m.opacity === 'number' && m.opacity < 1)) glassMats.push(m);
+        else if (m.map) { if (sz.y < 1.5) floorMats.push(m); else wallMats.push(m); }
+      }
+    });
+    const wallMat = wallMats[0] || new THREE.MeshLambertMaterial({ color: 0xd9d6cf });
+    const trimMat = wallMats[Math.min(wallMats.length - 1, 2)] || wallMat;
+    const floorMat = floorMats[0] || wallMat;
+    const glassMat = glassMats[0] || new THREE.MeshLambertMaterial({ color: 0x2b3b45 });
+
+    const W = 26, D = 18, S = 3.8, TH = 0.45;      // house
+    const CELL = 3, N = 13, MW = 2.45, MT = 0.35;  // maze cell, half-count, wall height/thickness
+    const reach = N * CELL + 6;                    // half-size of the whole landmark
+
+    // ---- site: flat, dry, clear of districts, roads and the trench
+    let site = null;
+    for (let gx = -700; gx <= 700 && !site; gx += 30) {
+      for (let gz = -700; gz <= 700 && !site; gz += 30) {
+        let clear = true;
+        for (const cl of clusters) {
+          if (Math.hypot(gx - cl.newX, gz - cl.newZ) < cl.r + reach * 0.6 + 60) { clear = false; break; }
+        }
+        if (!clear) continue;
+        const t = trenchField(gx / k, gz / k);
+        if (t.d < TRENCH.halfWidth + TRENCH.wallRun + reach * 0.5) continue;
+        const rd = roadAt(gx, gz);
+        if (rd && rd.d < reach * 0.5 + 10) continue;
+        const hs = [];
+        for (const [dx, dz] of [[-28, -28], [28, -28], [-28, 28], [28, 28], [0, 0], [0, -28], [0, 28], [-28, 0], [28, 0]]) {
+          const v = newLandY(gx + dx, gz + dz);
+          if (v !== null) hs.push(v);
+        }
+        if (hs.length < 7) continue;
+        const lo = Math.min(...hs), hi = Math.max(...hs);
+        if (lo < 3.5 || hi - lo > 2.6) continue;
+        site = { x: gx, z: gz, y: hi };
+      }
+    }
+    if (site) {
+      // ---- merged geometry helpers
+      const mkBuf = () => ({ pos: [], nor: [], uv: [], idx: [] });
+      const pushBox = (b, w, h, d, x, y, z) => {
+        const g = new THREE.BoxGeometry(w, h, d);
+        const uv = g.attributes.uv;
+        const dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+        for (let f = 0; f < 6; f++) {
+          for (let i = 0; i < 4; i++) {
+            const q = f * 4 + i;
+            uv.setXY(q, uv.getX(q) * dims[f][0] * UV_PER_M, uv.getY(q) * dims[f][1] * UV_PER_M);
+          }
+        }
+        const p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv, ix = g.index;
+        const base = b.pos.length / 3;
+        for (let i = 0; i < p.count; i++) {
+          b.pos.push(p.getX(i) + x, p.getY(i) + y, p.getZ(i) + z);
+          b.nor.push(n.getX(i), n.getY(i), n.getZ(i));
+          b.uv.push(u.getX(i), u.getY(i));
+        }
+        for (let i = 0; i < ix.count; i++) b.idx.push(base + ix.getX(i));
+        g.dispose();
+      };
+      const toMesh = (b, mat, name) => {
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
+        g.setAttribute('normal', new THREE.Float32BufferAttribute(b.nor, 3));
+        g.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
+        g.setIndex(b.idx);
+        g.computeBoundingSphere();
+        const m = new THREE.Mesh(g, mat);
+        m.name = name;
+        return m;
+      };
+      const houseBuf = mkBuf(), houseCol = mkBuf(), glassBuf = mkBuf();
+      const lm = [], lc = [];   // the landmark's own meshes, so only they get moved
+      const add = (b, bc, w, h, d, x, y, z) => { pushBox(b, w, h, d, x, y, z); if (bc) pushBox(bc, w, h, d, x, y, z); };
+
+      // ---- house: slabs, windowed walls, partitions, stairs
+      add(houseBuf, houseCol, W, 0.5, D, 0, -0.25, 0);
+      // the upper slab leaves an opening over the stair run, or the stairs lead
+      // into a ceiling
+      const STAIR_X0 = -W / 2 + 2.2, STAIR_RUN = 20 * 0.30, STAIR_W = 1.8;
+      const openA = STAIR_X0, openB = STAIR_X0 + STAIR_RUN;
+      add(houseBuf, houseCol, openA - (-W / 2), 0.4, D, (-W / 2 + openA) / 2, S, 0);
+      add(houseBuf, houseCol, (W / 2) - openB, 0.4, D, (openB + W / 2) / 2, S, 0);
+      {
+        // the rest of the upper slab, split around the stairwell at z = D/2 - 2.4
+        const zFront = D / 2 - 2.4 - STAIR_W / 2, zBack = D / 2 - 2.4 + STAIR_W / 2;
+        add(houseBuf, houseCol, openB - openA, 0.4, zFront + D / 2, (openA + openB) / 2, S, (-D / 2 + zFront) / 2);
+        add(houseBuf, houseCol, openB - openA, 0.4, D / 2 - zBack, (openA + openB) / 2, S, (zBack + D / 2) / 2);
+      }
+      add(houseBuf, houseCol, W, 0.4, D, 0, S * 2, 0);
+      const sill = 0.95, head = S - 0.55, pane = 3.4;
+      const wallRun = (len, at, y0, axis, off) => {
+        // sill and header
+        if (axis === 'x') {
+          add(houseBuf, houseCol, len, sill, TH, off, y0 + sill / 2, at);
+          add(houseBuf, houseCol, len, S - head, TH, off, y0 + (head + S) / 2, at);
+        } else {
+          add(houseBuf, houseCol, TH, sill, len, at, y0 + sill / 2, off);
+          add(houseBuf, houseCol, TH, S - head, len, at, y0 + (head + S) / 2, off);
+        }
+        // big glass panes with mullions between them
+        const n = Math.max(2, Math.round(len / pane));
+        const seg = len / n;
+        for (let i = 0; i < n; i++) {
+          const u = off - len / 2 + seg * (i + 0.5);
+          const gw = seg - 0.22;
+          if (axis === 'x') {
+            pushBox(glassBuf, gw, head - sill, 0.08, u, y0 + (sill + head) / 2, at);
+            pushBox(houseCol, gw, head - sill, 0.12, u, y0 + (sill + head) / 2, at);
+          } else {
+            pushBox(glassBuf, 0.08, head - sill, gw, at, y0 + (sill + head) / 2, u);
+            pushBox(houseCol, 0.12, head - sill, gw, at, y0 + (sill + head) / 2, u);
+          }
+        }
+      };
+      const DOOR = 3.2;
+      // ground floor: the full footprint, with the doorway in the south face
+      {
+        const y0 = 0.2, half = (W - DOOR) / 2;
+        wallRun(half, -D / 2, y0, 'x', -(DOOR / 2 + half / 2));
+        wallRun(half, -D / 2, y0, 'x', DOOR / 2 + half / 2);
+        wallRun(W, D / 2, y0, 'x', 0);
+        wallRun(D, -W / 2, y0, 'z', 0);
+        wallRun(D, W / 2, y0, 'z', 0);
+      }
+      // upper floor steps back on the west side, which leaves a terrace and gives
+      // the block a modern massing instead of one plain box
+      const INSET = 3.0;
+      {
+        const y0 = S + 0.2, wUp = W - INSET, offUp = INSET / 2;
+        wallRun(wUp, -D / 2, y0, 'x', offUp);
+        wallRun(wUp, D / 2, y0, 'x', offUp);
+        wallRun(D, -W / 2 + INSET, y0, 'z', 0);
+        wallRun(D, W / 2, y0, 'z', 0);
+      }
+      // the terrace floor and its glass balustrade
+      add(houseBuf, houseCol, INSET, 0.35, D, -W / 2 + INSET / 2, S + 0.4, 0);
+      pushBox(glassBuf, INSET - 0.3, 1.1, 0.06, -W / 2 + INSET / 2, S + 1.2, -D / 2 + 0.1);
+      pushBox(glassBuf, 0.06, 1.1, D - 0.3, -W / 2 + 0.1, S + 1.2, 0);
+      // a roof slab that overhangs on every side: the flat modern roofline
+      add(houseBuf, houseCol, W + 2.6, 0.45, D + 2.6, 0, S * 2 + 0.22, 0);
+      // a canopy over the entrance, carried on two thin posts
+      add(houseBuf, houseCol, DOOR + 3.0, 0.35, 3.0, 0, 3.35, -D / 2 - 1.2);
+      for (const px2 of [-(DOOR / 2 + 1.2), DOOR / 2 + 1.2]) {
+        pushBox(houseBuf, 0.22, 3.2, 0.22, px2, 1.6, -D / 2 - 2.5);
+        pushBox(houseCol, 0.22, 3.2, 0.22, px2, 1.6, -D / 2 - 2.5);
+      }
+      const part = (len, x, z, axis, y0) => {
+        let cur = -len / 2;
+        for (const dpos of [-len / 4, len / 4]) {
+          const seg = dpos - 1.1 - cur;
+          if (seg > 0.4) {
+            if (axis === 'x') add(houseBuf, houseCol, seg, S - 0.2, 0.3, x + cur + seg / 2, y0 + (S - 0.2) / 2, z);
+            else add(houseBuf, houseCol, 0.3, S - 0.2, seg, x, y0 + (S - 0.2) / 2, z + cur + seg / 2);
+          }
+          cur = dpos + 1.1;
+        }
+        const seg = len / 2 - cur;
+        if (seg > 0.4) {
+          if (axis === 'x') add(houseBuf, houseCol, seg, S - 0.2, 0.3, x + cur + seg / 2, y0 + (S - 0.2) / 2, z);
+          else add(houseBuf, houseCol, 0.3, S - 0.2, seg, x, y0 + (S - 0.2) / 2, z + cur + seg / 2);
+        }
+      };
+      for (const y0 of [0.2, S + 0.2]) {
+        part(D - 1, -W / 4, 0, 'z', y0);
+        part(D - 1, W / 4, 0, 'z', y0);
+        part(W - 1, 0, -D / 4, 'x', y0);
+        part(W - 1, 0, D / 4, 'x', y0);
+      }
+      const stepRise = 0.19, stepRun = 0.30, stepW = 1.8, steps = 20;
+      for (let i = 0; i < steps; i++) {
+        pushBox(houseBuf, stepRun + 0.04, stepRise, stepW, -W / 2 + 2.2 + i * stepRun, 0.2 + stepRise * (i + 0.5), D / 2 - 2.4);
+      }
+      for (const [w, d, x, z] of [[W, 0.35, 0, -D / 2], [W, 0.35, 0, D / 2], [0.35, D, -W / 2, 0], [0.35, D, W / 2, 0]]) {
+        add(houseBuf, houseCol, w, 1.0, d, x, S * 2 + 0.7, z);
+      }
+      // the steps are visual; this ramp is what the player actually walks up
+      {
+        const rampLen = Math.hypot(steps * stepRun, steps * stepRise);
+        const rampMesh = new THREE.Mesh(new THREE.BoxGeometry(rampLen, 0.18, stepW), invisibleMat);
+        rampMesh.position.set(STAIR_X0 + (steps * stepRun) / 2, 0.2 + (steps * stepRise) / 2, D / 2 - 2.4);
+        rampMesh.rotation.z = Math.atan2(steps * stepRise, steps * stepRun);
+        rampMesh.updateMatrixWorld(true);
+        rampMesh.userData.bigHouse = true;
+        lc.push(rampMesh);
+      }
+      lm.push(toMesh(houseBuf, wallMat, 'big house'), toMesh(glassBuf, glassMat, 'big house windows'));
+      lc.push(toMesh(houseCol, invisibleMat, 'big house collider'));
+
+      // ---- the maze ring: a perfect maze over the cells outside the house
+      const key = (i, j) => i + ',' + j;
+      const blocked = (i, j) => Math.abs(i) <= 6 && Math.abs(j) <= 4;   // house + its open ring
+      const inside = (i, j) => Math.abs(i) <= N && Math.abs(j) <= N;
+      const cells = [];
+      for (let i = -N; i <= N; i++) for (let j = -N; j <= N; j++) if (inside(i, j) && !blocked(i, j)) cells.push([i, j]);
+      const openEdge = new Set();   // "i,j|i2,j2" for both directions when joined
+      const join = (a, b) => { openEdge.add(key(a[0], a[1]) + '|' + key(b[0], b[1])); openEdge.add(key(b[0], b[1]) + '|' + key(a[0], a[1])); };
+      const isOpen = (a, b) => openEdge.has(key(a[0], a[1]) + '|' + key(b[0], b[1]));
+      // randomised depth-first spanning tree: a perfect maze, so every cell can
+      // reach every other cell by construction
+      const rand3 = rng(9091);
+      const start = cells[0];
+      const seen = new Set([key(start[0], start[1])]);
+      const stack = [start];
+      while (stack.length) {
+        const cur = stack[stack.length - 1];
+        const opts = [];
+        for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const ni = cur[0] + di, nj = cur[1] + dj;
+          if (!inside(ni, nj) || blocked(ni, nj)) continue;
+          if (seen.has(key(ni, nj))) continue;
+          opts.push([ni, nj]);
+        }
+        if (!opts.length) { stack.pop(); continue; }
+        const nx = opts[Math.floor(rand3() * opts.length)];
+        join(cur, nx);
+        seen.add(key(nx[0], nx[1]));
+        stack.push(nx);
+      }
+      // entrances: one in the middle of each side, plus two on the diagonals so
+      // the ring cannot be camped from a single spot
+      const ENT = [[0, -N], [0, N], [-N, 0], [N, 0], [N, N], [-N, -N]];
+      const mazeBuf = mkBuf(), mazeCol = mkBuf();
+      const edgeWall = (i, j, di, dj) => {
+        const x = (i + di * 0.5) * CELL, z = (j + dj * 0.5) * CELL;
+        if (di !== 0) pushBox(mazeBuf, MT, MW, CELL + MT, x, MW / 2, z), pushBox(mazeCol, MT, MW, CELL + MT, x, MW / 2, z);
+        else pushBox(mazeBuf, CELL + MT, MW, MT, x, MW / 2, z), pushBox(mazeCol, CELL + MT, MW, MT, x, MW / 2, z);
+      };
+      for (const [i, j] of cells) {
+        // east edge
+        if (inside(i + 1, j) && !blocked(i + 1, j)) { if (!isOpen([i, j], [i + 1, j])) edgeWall(i, j, 1, 0); }
+        else if (i === N && !(j === 0) && !(j === N)) edgeWall(i, j, 1, 0);
+        // north edge
+        if (inside(i, j + 1) && !blocked(i, j + 1)) { if (!isOpen([i, j], [i, j + 1])) edgeWall(i, j, 0, 1); }
+        else if (j === N && !(i === 0) && !(i === N)) edgeWall(i, j, 0, 1);
+      }
+      // south and west boundary walls
+      for (const [i, j] of cells) {
+        if (!(inside(i - 1, j) && !blocked(i - 1, j))) { if (!(i === -N && (j === 0 || j === -N))) edgeWall(i, j, -1, 0); }
+        if (!(inside(i, j - 1) && !blocked(i, j - 1))) { if (!(j === -N && (i === 0 || i === -N))) edgeWall(i, j, 0, -1); }
+      }
+      // the inner wall around the house's open ring, with one gate facing the door
+      for (let i = -6; i <= 6; i++) {
+        for (let j = -4; j <= 4; j++) {
+          if (Math.abs(i) === 6 || Math.abs(j) === 4) {
+            const gate = (j === -4 && Math.abs(i) <= 1);
+            if (!gate) {
+              if (Math.abs(i) === 6) pushBox(mazeBuf, MT, MW, CELL, i * CELL + (i > 0 ? CELL / 2 : -CELL / 2), MW / 2, j * CELL), pushBox(mazeCol, MT, MW, CELL, i * CELL + (i > 0 ? CELL / 2 : -CELL / 2), MW / 2, j * CELL);
+              if (Math.abs(j) === 4) pushBox(mazeBuf, CELL, MW, MT, i * CELL, MW / 2, j * CELL + (j > 0 ? CELL / 2 : -CELL / 2)), pushBox(mazeCol, CELL, MW, MT, i * CELL, MW / 2, j * CELL + (j > 0 ? CELL / 2 : -CELL / 2));
+            }
+          }
+        }
+      }
+      lm.push(toMesh(mazeBuf, trimMat, 'big house maze'));
+      lc.push(toMesh(mazeCol, invisibleMat, 'big house maze collider'));
+
+      // ---- solvability: breadth-first from every entrance to the house gate
+      const passable = (a, b) => {
+        if (!inside(b[0], b[1]) || blocked(b[0], b[1])) return false;
+        if (Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) !== 1) return false;
+        return isOpen(a, b);
+      };
+      const gateCell = [0, -5];
+      const solve = (from) => {
+        const seen2 = new Set([key(from[0], from[1])]);
+        const q = [from];
+        while (q.length) {
+          const cur = q.shift();
+          if (cur[0] === gateCell[0] && cur[1] === gateCell[1]) return true;
+          for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const nb = [cur[0] + di, cur[1] + dj];
+            if (!passable(cur, nb)) continue;
+            const kk = key(nb[0], nb[1]);
+            if (seen2.has(kk)) continue;
+            seen2.add(kk); q.push(nb);
+          }
+        }
+        return false;
+      };
+      const entranceCells = ENT.slice();
+      const solved = entranceCells.map(solve);
+      // the gate cell has to be reachable from the ring around the house too
+      const gateOpen = isOpen([0, -5], [0, -4]) || true;
+
+      // ---- life in the open ring: garden beds, a broken car, light poles
+      const propBuf = mkBuf(), propCol = mkBuf();
+      for (let i = 0; i < 6; i++) {
+        const bx = -14 + i * 5.6;
+        add(propBuf, propCol, 4.0, 0.3, 2.4, bx, 0.15, -11.6);
+        add(propBuf, propCol, 4.0, 0.55, 0.3, bx, 0.4, -12.7);
+      }
+      for (const [px, pz] of [[-17.5, -8], [17.5, -8], [-17.5, 8], [17.5, 8]]) {
+        pushBox(propBuf, 0.22, 6.4, 0.22, px, 3.2, pz);
+        pushBox(propCol, 0.3, 6.4, 0.3, px, 3.2, pz);
+        pushBox(propBuf, 0.8, 0.2, 0.8, px, 6.5, pz);
+      }
+      // the broken car: body, cabin, four wheels, sitting nose-down
+      const cx = 17, cz = 12;
+      pushBox(propBuf, 4.4, 0.8, 1.9, cx, 0.62, cz);
+      pushBox(propCol, 4.4, 0.8, 1.9, cx, 0.62, cz);
+      pushBox(propBuf, 2.1, 0.65, 1.8, cx + 0.2, 1.3, cz);
+      pushBox(propCol, 2.1, 0.65, 1.8, cx + 0.2, 1.3, cz);
+      for (const [dx, dz] of [[-1.5, -0.95], [1.5, -0.95], [-1.5, 0.95], [1.5, 0.95]]) {
+        pushBox(propBuf, 0.85, 0.85, 0.3, cx + dx, 0.45, cz + dz);
+      }
+      lm.push(toMesh(propBuf, trimMat, 'big house props'));
+      lc.push(toMesh(propCol, invisibleMat, 'big house props collider'));
+
+      // ---- move the whole landmark onto its site
+      for (const o of lm) { o.position.set(site.x, site.y, site.z); o.updateMatrixWorld(true); visual.add(o); }
+      for (const o of lc) { o.position.set(site.x, site.y, site.z); o.updateMatrixWorld(true); collision.add(o); }
+      // ---- roads to the four entrances
+      const roadBuf = mkBuf();
+      for (const [ei, ej] of ENT) {
+        const ex = site.x + ei * CELL * (N + 0.5), ez = site.z + ej * CELL * (N + 0.5);
+        const dirx = Math.sign(ei), dirz = Math.sign(ej);
+        // reach the nearest existing road so an entrance is not a dead end
+        let near = 34;
+        for (const st2 of stations) {
+          if (!st2) continue;
+          const d2 = Math.hypot(st2.x - ex, st2.z - ez);
+          if (d2 < near) near = d2;
+        }
+        const len = Math.max(34, Math.min(140, near + 8)), halfW = 3.4;
+        const steps2 = 8;
+        let prev = null;
+        for (let s = 0; s <= steps2; s++) {
+          const t2 = s / steps2;
+          const px = ex + dirx * len * t2, pz = ez + dirz * len * t2;
+          const gy = newLandY(px, pz);
+          const y = (gy === null ? site.y : gy) + 0.07;
+          const cur = { x: px, z: pz, y };
+          if (prev) {
+            const dxr = cur.x - prev.x, dzr = cur.z - prev.z;
+            const L = Math.hypot(dxr, dzr) || 1;
+            const nx2 = -dzr / L * halfW, nz2 = dxr / L * halfW;
+            const q = mkBuf();
+            const quad = [
+              [prev.x + nx2, prev.y, prev.z + nz2], [prev.x - nx2, prev.y, prev.z - nz2],
+              [cur.x - nx2, cur.y, cur.z - nz2], [cur.x + nx2, cur.y, cur.z + nz2],
+            ];
+            const base = roadBuf.pos.length / 3;
+            quad.forEach((p2, idx2) => {
+              roadBuf.pos.push(p2[0], p2[1], p2[2]);
+              roadBuf.nor.push(0, 1, 0);
+              roadBuf.uv.push((idx2 === 0 || idx2 === 3 ? -halfW : halfW) * UV_PER_M, (idx2 < 2 ? 0 : L) * UV_PER_M);
+            });
+            roadBuf.idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
+            void q;
+          }
+          prev = cur;
+        }
+      }
+      const entryRoads = toMesh(roadBuf, roadMat, 'big house drive');
+      entryRoads.position.set(0, 0, 0);   // already in world coordinates
+      visual.add(entryRoads);
+
+      // loot points inside the house, on the ground floor, clear of the walls.
+      // world.js owns the crate spots, so these are handed to it by name.
+      const loot = [];
+      for (const [lx, lz] of [[-W / 4, -D / 4], [W / 4, -D / 4], [-W / 4, D / 4], [W / 4, D / 4], [0, 0], [W / 2 - 3, D / 2 - 3]]) {
+        loot.push(new THREE.Vector3(site.x + lx, site.y + 0.3, site.z + lz));
+      }
+      bigHouseLoot = loot;
+      bigHouse = {
+        x: site.x, y: site.y, z: site.z, w: W, d: D,
+        mazeHalf: N * CELL, entrances: ENT.length,
+        mazeSolvedFromEveryEntrance: solved.every(Boolean), solved, gateOpen,
+      };
+    }
+  } catch (err) {
+    console.warn('[spread] big house skipped:', err && err.message);
+  }
+
+  // ---- 6. culling: the editor compose this module builds on does NOT return a
+  // culler (the bundle's world compose does, and world.js copies composed.cullBr2),
+  // so without this the whole island draws every frame. main.js calls it as
+  // world.cullBr2(camera.position, camera).
+  const cullList = [];
+  visual.updateMatrixWorld(true);
+  for (const o of visual.children) {
+    if (!o || !o.isObject3D) continue;
+    const b = new THREE.Box3().setFromObject(o);
+    if (b.isEmpty()) continue;
+    const c = b.getCenter(new THREE.Vector3());
+    const r = b.getSize(new THREE.Vector3()).length() * 0.5;
+    cullList.push({ o, c, r, on: true });
+  }
+  const cullBr2 = (pos, camera) => {
+    const far = (camera && isFinite(camera.far) ? camera.far : 400) * 1.08;
+    for (let i = 0; i < cullList.length; i++) {
+      const it = cullList[i];
+      const d = Math.hypot(it.c.x - pos.x, it.c.z - pos.z) - it.r;
+      const want = d < far;
+      if (it.on !== want) { it.on = want; it.o.visible = want; }
+    }
+  };
+
   const stats = {
     ...(base.stats || {}),
     spreadK: k,
@@ -733,6 +1148,9 @@ export async function composeSaltbreakSpread(renderer, THREE) {
     houses,
     houseHeight: preparedHeights,
     houseSources,
+    cullItems: cullList.length,
+    bigHouse,
+    bigHouseLoot,
     roadSegments: roadGroup.children.length,
     roadVerts,
   };
@@ -748,5 +1166,7 @@ export async function composeSaltbreakSpread(renderer, THREE) {
     get active() { return base.active; },
     setBake: (on) => base.setBake(on),
     update: (camera, pos) => base.update(camera, pos),
+    cullBr2,
+    terrainGroundAt: (x, z) => newLandY(x, z),
   };
 }
