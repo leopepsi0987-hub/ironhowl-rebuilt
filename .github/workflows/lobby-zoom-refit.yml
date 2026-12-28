@@ -1,0 +1,49 @@
+name: lobby-zoom-refit
+on:
+  push:
+    paths:
+      - .github/workflows/lobby-zoom-refit.yml
+permissions:
+  contents: write
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Land lobby zoom refit: gun tabs, car 3/4, pet sizing
+        run: |
+          set -e
+          git fetch origin main
+          git reset --hard origin/main
+          git config user.name "pally-bot"
+          git config user.email "pally-bot@users.noreply.github.com"
+          rm -rf /tmp/zr && mkdir -p /tmp/zr
+          curl -fsSL -o /tmp/zr/lobby-zoom.js https://github.com/leopepsi0987-hub/ironhowl-rebuilt/releases/download/temp-zoom-refit-2812/lobby-zoom.js
+          curl -fsSL -o /tmp/zr/lobby-scene.js https://github.com/leopepsi0987-hub/ironhowl-rebuilt/releases/download/temp-zoom-refit-2812/lobby-scene.js
+          curl -fsSL -o /tmp/zr/main.js https://github.com/leopepsi0987-hub/ironhowl-rebuilt/releases/download/temp-zoom-refit-2812/main.js
+          echo "1d7e0eca6ce0d884f5b1d06d4424206e435c42cfc34c6bd991b67833ad6b328f  /tmp/zr/lobby-zoom.js" | sha256sum -c -
+          echo "d5b9d72a09d371d7cb394f0309469abf3a9d138a2822c6c6ecded9f08a9ca603  /tmp/zr/lobby-scene.js" | sha256sum -c -
+          echo "019fe471a6ac02d409f39a1556c9aaccbf8bf9afaa8ef6f40c418beb6e46d2ef  /tmp/zr/main.js" | sha256sum -c -
+          D=editor/builds/125-finished-game-v15-audio
+          echo "0a04a91f93c0d43e20dcf881685571aef4c07f223363ae9fc2ece0f9fefe3230  $D/main.js" | sha256sum -c -
+          echo "b8f76d7a5e3e2ec7be9e5404e530135d1c8568d816e6212842ac48a67ec3562a  $D/lobby-scene.js" | sha256sum -c -
+          echo "382cb8196e84c5933c8f6803c9ea8db09114a22a388e7436ede5f109cad897a9  $D/lobby-zoom.js" | sha256sum -c -
+          cp /tmp/zr/lobby-zoom.js $D/lobby-zoom.js
+          cp /tmp/zr/lobby-scene.js $D/lobby-scene.js
+          cp /tmp/zr/main.js $D/main.js
+          node --input-type=module --check < $D/lobby-zoom.js
+          node --input-type=module --check < $D/lobby-scene.js
+          node --input-type=module --check < $D/main.js
+          python3 - <<'PYEOF'
+          s = open("don't step on me .MD", encoding='utf-8').read()
+          assert 'Lobby zoom framing, weapon tabs, pet size fit (Build 125)' in s
+          PYEOF
+          git add -A
+          git rm -q .github/workflows/lobby-zoom-refit.yml
+          git diff --cached --stat
+          git commit -m "Build 125 lobby: gun close-up with weapon tabs, car 3/4 fit, pets sized and skinned right"
+          git push origin HEAD:main
+          rm -rf /tmp/zr
