@@ -11,7 +11,7 @@ import { BAY_DANCE_ICONS } from "./bay-dance-icons.js";
 // Ironhowl Rebuilt — main game orchestration.
 import * as THREE from 'three';
 import { buildParkedVisual, showParkedVisual, disposeParkedVisual } from './br-parked-visuals.js';
-import { gameMotion, confirmBRPlan, BAY_DANCE_IDS, loadAll, loadLobby, forceLoaded, glideWind, ensureKeys, ensureWithPrompt, ensureQuiet, dlDone, isLoaded, matchList, A, audioUnlock, playSound, musicStart, musicStop, musicSet, WEAPON_IDS , setSfxVolume, friendRainAudio, engineLoop } from './assets.js?v=126';
+import { gameMotion, confirmBRPlan, BAY_DANCE_IDS, loadAll, loadLobby, forceLoaded, glideWind, ensureKeys, ensureWithPrompt, ensureQuiet, dlDone, isLoaded, matchList, A, audioUnlock, playSound, musicStart, musicStop, musicSet, WEAPON_IDS , setSfxVolume, friendRainAudio, engineLoop } from './assets.js';
 import { makeItems, throwNade, updateItems, useMedkit, cycleNade, NADE_INFO, NADE_KINDS } from './items.js';
 import { buildWorld, cullFriendScenery, cullVerdantScenery, updateLocalColliderDebug, world, deployWall, previewWall, clearWallPreview, clearWalls, damageWall, updateWalls, zoneStart, zoneReset, updateZone, inZone, groundAt, rayHit, brSpawnPoints, placeCars, spawnClear, losClear } from './world.js';
 import { makeCharacter, obtainCharacter, releaseCharacter, playAnim, playDance, unarmedGroundGait, seatCrouchShoes, Mover } from './actors.js';
