@@ -16,9 +16,10 @@ import { world } from './world.js';
 // avatar, the door cinematic and the camera framing keep working.
 //
 // Phone cost: every static surface is merged per material into one draw call
-// and uses MeshBasicMaterial with real photo KTX2 tiles (no dynamic lights on
-// the room). Per-frame work is the two door leaves + their colliders, the
-// status lamps, the pulsing ground marker and the door gust.
+// and uses MeshBasicMaterial with hand-drawn Frostline Bay canvases (no dynamic
+// lights on the room; grime, panel seams and lamp pools are painted in).
+// Per-frame work is the two door leaves + their colliders, the status lamps,
+// the pulsing ground marker and the door gust.
 //
 // Voice credit: audio/go-go-go.mp3 is "Go Go Go - (Version 2) Northern British
 // Soldier" by theuncertainman, freesound.org/s/402643, CC BY 4.0.
@@ -97,34 +98,279 @@ export function makeLaunchBay() {
   const wordTex = new THREE.TextureLoader().load(TEX('word.webp'));
   wordTex.colorSpace = THREE.SRGBColorSpace; wordTex.anisotropy = 8;
 
-  // Airport departure-hall palette. Everything structural is mapped to a real
-  // photo tile (CC0 KTX2 already in the repo): worn concrete floor, painted
-  // plaster, blue steel panels, galvanised steel, corrugated deck, timber desk.
-  const colors = {
-    floor: basic(0xd9dee1), wall: basic(0xe9e8e3), panel: basic(0xc6d0d7), steel: basic(0xc6cbcf),
-    deep: basic(0x59666f), dark: basic(0x3d454b), deck: basic(0xd4dade), wood: basic(0xd8bd94),
-    apron: basic(0xc6cac7), field: basic(0x9eab81), dirt: basic(0xb9a98c), dock: basic(0xc9cdc4),
-    seat: basic(0x4f6b8b), brick: basic(0xc7a88f), door: basic(0xbfc8ce),
-    glass: new THREE.MeshBasicMaterial({ color: 0xa9d3e6, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }),
-    trim: basic(0xe9e6df), inlay: basic(0xe2e5e2), amber: basic(0xdca63b), light: basic(0xf7f0db),
-    crate: basic(0x7a5c33), crateTop: basic(0x5e4626), bagR: basic(0x7c322d), bagB: basic(0x2f4f7c),
-    bagG: basic(0x4a6b3c), chain: basic(0x6d747a), cyan: basic(0x1fd6c0), ring: basic(0x2c343a),
-    rock: basic(0x7f878d), leaf: basic(0x3f6b45), screen: basic(0x0f2a33),
-    lampOpen: basic(0x2bd6bf), lampShut: basic(0xe3a93c),
+  // ---- Frostline Bay palette (the same art direction as the lobby,
+  // editor/builds/125-finished-game-v15-audio/lobby-scene.js): dark steel-blue
+  // hangar, hand-drawn grime canvases, panel seams and bolts, olive/amber
+  // hazard chevrons, warm amber rim strips and painted lamp pools. The hall
+  // stays unlit MeshBasicMaterial (no per-pixel light loop on the phone), so
+  // the grime and the light pools are painted into the canvases and the floor
+  // overlay instead of coming from dynamic lights.
+  const TAU = Math.PI * 2;
+  const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return { c, x: c.getContext('2d') }; };
+  const rng = (seed) => { let a = seed; return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+  const hallTex = [];
+  const ctex = (c, rx = 1, ry = 1) => {
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(rx, ry);
+    t.anisotropy = 8;
+    hallTex.push(t);
+    return t;
   };
-  const tiled = {
-    floor: 'ff_tex_floor', wall: 'arena_tex_plaster', panel: 'arena_tex_bay-steel', steel: 'ff_tex_steel',
-    deep: 'arena_tex_bay-steel', dark: 'arena_tex_concrete', deck: 'ff_tex_deck', wood: 'arena_tex_planks',
-    apron: 'arena_tex_concrete', field: 'arena_tex_orchard', dirt: 'arena_tex_dust', dock: 'arena_tex_dock',
-    seat: 'arena_tex_bay-steel', brick: 'arena_tex_bay-brick', door: 'arena_tex_bay-steel',
-  };
-  function applyTextures() {
-    for (const [label, key] of Object.entries(tiled)) {
-      const t = A.data[key];
-      if (!t || colors[label].map === t) continue;
-      t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true;
-      colors[label].map = t; colors[label].needsUpdate = true;
+  // worn slab floor: lobby floorCanvas tone with a steel-blue cast
+  function floorCanvas() {
+    const { c, x: g } = cv(1024, 1024); const r = rng(11);
+    g.fillStyle = '#121615'; g.fillRect(0, 0, 1024, 1024);
+    for (let py = 0; py < 2; py++) for (let px = 0; px < 2; px++) {
+      const x0 = px * 512, y0 = py * 512;
+      const tone = 56 + Math.floor(r() * 14);
+      g.fillStyle = `rgb(${tone - 8},${tone - 1},${tone + 4})`;
+      g.fillRect(x0 + 5, y0 + 5, 502, 502);
+      for (let i = 0; i < 130; i++) {
+        const x = x0 + 8 + r() * 496, y = y0 + 8 + r() * 496, rad = r() * 30 + 5;
+        g.fillStyle = r() < 0.5 ? `rgba(190,205,205,${(r() * 0.045).toFixed(3)})` : `rgba(0,0,0,${(r() * 0.08).toFixed(3)})`;
+        g.beginPath(); g.arc(x, y, rad, 0, TAU); g.fill();
+      }
+      for (let ry = y0 + 30; ry < y0 + 490; ry += 34) {
+        g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(x0 + 30, ry, 452, 3);
+        g.fillStyle = 'rgba(195,210,205,.11)'; g.fillRect(x0 + 30, ry + 3, 452, 2);
+        g.fillStyle = 'rgba(185,200,195,.06)';
+        for (let dx = x0 + 44; dx < x0 + 466; dx += 40) g.fillRect(dx, ry + 10, 14, 3);
+      }
+      g.fillStyle = 'rgba(195,210,205,.20)'; g.fillRect(x0 + 4, y0 + 4, 504, 3); g.fillRect(x0 + 4, y0 + 4, 3, 504);
+      g.fillStyle = 'rgba(0,0,0,.62)'; g.fillRect(x0 + 4, y0 + 506, 504, 5); g.fillRect(x0 + 506, y0 + 4, 5, 504);
+      for (let i = 0; i < 22; i++) {
+        const side = Math.floor(r() * 4);
+        let x = x0 + r() * 512, y = y0 + r() * 512;
+        if (side === 0) y = y0 + 8 + r() * 18; else if (side === 1) y = y0 + 486 + r() * 18;
+        else if (side === 2) x = x0 + 8 + r() * 18; else x = x0 + 486 + r() * 18;
+        g.strokeStyle = `rgba(205,215,205,${(0.08 + r() * 0.16).toFixed(2)})`; g.lineWidth = 1;
+        g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() * 70 - 35), y + (r() * 10 - 5)); g.stroke();
+      }
+      for (const bx of [x0 + 22, x0 + 490]) for (const by of [y0 + 22, y0 + 490]) {
+        g.fillStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.arc(bx + 1, by + 1, 5, 0, TAU); g.fill();
+        g.fillStyle = 'rgba(180,190,185,.42)'; g.beginPath(); g.arc(bx, by, 4, 0, TAU); g.fill();
+      }
     }
+    for (let i = 0; i < 50; i++) {
+      const x = r() * 1024, y = r() * 1024, len = 30 + r() * 160, a = (r() - 0.5) * 1.2;
+      g.strokeStyle = r() < 0.5 ? `rgba(205,215,205,${(r() * 0.07).toFixed(3)})` : `rgba(0,0,0,${(r() * 0.14).toFixed(3)})`;
+      g.lineWidth = r() < 0.8 ? 1 : 2;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); g.stroke();
+    }
+    for (let i = 0; i < 14; i++) {
+      const x = r() * 1024, y = r() * 1024;
+      const rg = g.createRadialGradient(x, y, 4, x, y, 60 + r() * 90);
+      rg.addColorStop(0, `rgba(6,10,14,${(0.10 + r() * 0.14).toFixed(2)})`); rg.addColorStop(1, 'rgba(6,10,14,0)');
+      g.fillStyle = rg; g.fillRect(x - 160, y - 160, 320, 320);
+    }
+    return c;
+  }
+  // dark teal steel-panel walls (lobby wallCanvas: seams, recessed panels, bolts, stencils)
+  function wallCanvas() {
+    const { c, x: g } = cv(1024, 1024); const r = rng(21);
+    g.fillStyle = '#2d3835'; g.fillRect(0, 0, 1024, 1024);
+    for (let x = 0; x < 1024; x += 256) {
+      const lg = g.createLinearGradient(x, 0, x + 256, 0);
+      lg.addColorStop(0, 'rgba(255,255,255,.07)'); lg.addColorStop(0.1, 'rgba(255,255,255,.015)');
+      lg.addColorStop(0.85, 'rgba(0,0,0,.04)'); lg.addColorStop(1, 'rgba(0,0,0,.32)');
+      g.fillStyle = lg; g.fillRect(x, 0, 256, 1024);
+      g.fillStyle = 'rgba(0,0,0,.7)'; g.fillRect(x - 3, 0, 6, 1024);
+      g.fillStyle = 'rgba(185,200,190,.14)'; g.fillRect(x + 3, 0, 2, 1024);
+      for (let y = 36; y < 1024; y += 128) {
+        g.fillStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.arc(x + 22, y + 1, 4, 0, TAU); g.fill();
+        g.fillStyle = 'rgba(180,190,180,.32)'; g.beginPath(); g.arc(x + 22, y, 3, 0, TAU); g.fill();
+      }
+    }
+    for (const y of [0, 341, 682]) {
+      g.fillStyle = 'rgba(0,0,0,.62)'; g.fillRect(0, y, 1024, 5);
+      g.fillStyle = 'rgba(185,200,190,.12)'; g.fillRect(0, y + 5, 1024, 2);
+    }
+    for (let x = 0; x < 1024; x += 256) for (const y0 of [44, 385, 726]) {
+      const rg = g.createLinearGradient(0, y0, 0, y0 + 250);
+      rg.addColorStop(0, 'rgba(255,255,255,.055)'); rg.addColorStop(0.12, 'rgba(255,255,255,0)'); rg.addColorStop(1, 'rgba(0,0,0,.18)');
+      g.fillStyle = rg; g.fillRect(x + 28, y0, 200, 250);
+      g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 3; g.strokeRect(x + 28, y0, 200, 250);
+      g.strokeStyle = 'rgba(185,200,190,.09)'; g.lineWidth = 1; g.strokeRect(x + 31, y0 + 3, 196, 244);
+    }
+    g.font = '900 44px "Arial Narrow", Arial, sans-serif';
+    g.fillStyle = 'rgba(225,215,195,.10)';
+    g.fillText('F-02', 64, 480); g.fillText('NO STEP', 580, 812); g.fillText('GATE 01', 300, 140);
+    g.fillStyle = 'rgba(200,150,86,.24)'; g.fillRect(66, 500, 90, 10);
+    for (let i = 0; i < 70; i++) {
+      const x = r() * 1024, y = r() * 1024, len = 20 + r() * 120, a = (r() - 0.5) * 1.4;
+      g.strokeStyle = r() < 0.5 ? `rgba(215,210,195,${(r() * 0.08).toFixed(3)})` : `rgba(0,0,0,${(r() * 0.16).toFixed(3)})`;
+      g.lineWidth = r() < 0.8 ? 1 : 2;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); g.stroke();
+    }
+    for (let i = 0; i < 16; i++) {
+      const x = r() * 1024, y = r() * 1024;
+      const rg = g.createRadialGradient(x, y, 4, x, y, 50 + r() * 80);
+      rg.addColorStop(0, `rgba(5,9,14,${(0.08 + r() * 0.12).toFixed(2)})`); rg.addColorStop(1, 'rgba(5,9,14,0)');
+      g.fillStyle = rg; g.fillRect(x - 140, y - 140, 280, 280);
+    }
+    return c;
+  }
+  // brushed steel (lobby steelCanvas; tinted by each material's colour)
+  function steelCanvas() {
+    const { c, x: g } = cv(256, 256); const r = rng(41);
+    g.fillStyle = '#ced0cb'; g.fillRect(0, 0, 256, 256);
+    for (let y = 0; y < 256; y += 2) {
+      g.fillStyle = r() < 0.5 ? `rgba(255,255,255,${(r() * 0.08).toFixed(3)})` : `rgba(0,0,0,${(r() * 0.08).toFixed(3)})`;
+      g.fillRect(0, y, 256, 1);
+    }
+    for (let i = 0; i < 26; i++) {
+      const v = r() < 0.5 ? '255,255,255' : '0,0,0';
+      g.strokeStyle = `rgba(${v},${(0.05 + r() * 0.10).toFixed(2)})`; g.lineWidth = 1;
+      const x = r() * 256, y = r() * 256, len = 20 + r() * 90, a = (r() - 0.5) * 0.9;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); g.stroke();
+    }
+    for (let i = 0; i < 16; i++) {
+      const x = r() * 256, y = r() * 256, rad = 14 + r() * 40;
+      const rg = g.createRadialGradient(x, y, 1, x, y, rad);
+      rg.addColorStop(0, `rgba(26,30,28,${(0.06 + r() * 0.10).toFixed(2)})`); rg.addColorStop(1, 'rgba(26,30,28,0)');
+      g.fillStyle = rg; g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+    }
+    return c;
+  }
+  // ribbed steel deck ceiling (lobby deckCanvas: 4x4 riveted panels)
+  function deckCanvas() {
+    const { c, x: g } = cv(1024, 1024); const r = rng(61); const P = 256;
+    g.fillStyle = '#5f6660'; g.fillRect(0, 0, 1024, 1024);
+    for (let py = 0; py < 4; py++) for (let px = 0; px < 4; px++) {
+      const x0 = px * P, y0 = py * P;
+      const tone = 92 + Math.floor(r() * 18);
+      g.fillStyle = `rgb(${tone + Math.floor((r() - 0.5) * 8)},${tone + 4},${tone})`;
+      g.fillRect(x0, y0, P, P);
+      for (let i = 0; i < 110; i++) {
+        const y = y0 + r() * P, x = x0 + r() * P, len = 12 + r() * 90;
+        g.strokeStyle = r() < 0.5 ? `rgba(255,255,255,${(r() * 0.05).toFixed(3)})` : `rgba(0,0,0,${(r() * 0.07).toFixed(3)})`;
+        g.lineWidth = 1;
+        g.beginPath(); g.moveTo(x, y); g.lineTo(x + len, y + (r() - 0.5) * 3); g.stroke();
+      }
+      for (let i = 0; i < 12; i++) {
+        const side = Math.floor(r() * 4);
+        let x = x0 + 8 + r() * (P - 16), y = y0 + 8 + r() * (P - 16);
+        if (side === 0) y = y0 + 5 + r() * 12; else if (side === 1) y = y0 + P - 5 - r() * 12;
+        else if (side === 2) x = x0 + 5 + r() * 12; else x = x0 + P - 5 - r() * 12;
+        g.strokeStyle = r() < 0.5 ? `rgba(210,215,205,${(0.08 + r() * 0.10).toFixed(2)})` : `rgba(20,24,22,${(0.10 + r() * 0.12).toFixed(2)})`;
+        g.lineWidth = 1 + r();
+        g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() * 26 - 13), y + (r() * 10 - 5)); g.stroke();
+      }
+      for (let i = 0; i < 4; i++) {
+        const x = x0 + r() * P, y = y0 + r() * P, rad = 18 + r() * 44;
+        const rg = g.createRadialGradient(x, y, 2, x, y, rad);
+        rg.addColorStop(0, `rgba(18,22,20,${(0.06 + r() * 0.08).toFixed(2)})`); rg.addColorStop(1, 'rgba(18,22,20,0)');
+        g.fillStyle = rg; g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+      }
+    }
+    for (let p = 0; p < 4; p++) {
+      const q = p * P;
+      g.fillStyle = 'rgba(9,12,10,.9)'; g.fillRect(q, 0, 4, 1024); g.fillRect(0, q, 1024, 4);
+      g.fillStyle = 'rgba(214,220,212,.20)'; g.fillRect(q + 4, 0, 2, 1024); g.fillRect(0, q + 4, 1024, 2);
+      for (let i = 16; i < 1024; i += 32) {
+        for (const [x, y] of [[q + 2, i], [i, q + 2]]) {
+          g.fillStyle = 'rgba(8,10,9,.78)'; g.beginPath(); g.arc(x + 0.8, y + 0.8, 3.6, 0, TAU); g.fill();
+          g.fillStyle = '#7d857e'; g.beginPath(); g.arc(x, y, 2.9, 0, TAU); g.fill();
+          g.fillStyle = 'rgba(228,234,228,.6)'; g.beginPath(); g.arc(x - 0.9, y - 0.9, 1.0, 0, TAU); g.fill();
+        }
+      }
+    }
+    return c;
+  }
+  // dark stained timber for the counters and planters
+  function planksCanvas() {
+    const { c, x: g } = cv(512, 512); const r = rng(71);
+    g.fillStyle = '#231c15'; g.fillRect(0, 0, 512, 512);
+    for (let y = 0; y < 512; y += 64) {
+      const tone = 46 + Math.floor(r() * 16);
+      g.fillStyle = `rgb(${tone + 12},${tone},${tone - 8})`;
+      g.fillRect(0, y + 2, 512, 60);
+      for (let i = 0; i < 26; i++) {
+        const yy = y + 6 + r() * 50, len = 20 + r() * 120, xx = r() * 512;
+        g.strokeStyle = r() < 0.5 ? `rgba(255,225,180,${(r() * 0.07).toFixed(3)})` : `rgba(0,0,0,${(r() * 0.25).toFixed(3)})`;
+        g.lineWidth = 1;
+        g.beginPath(); g.moveTo(xx, yy); g.lineTo(xx + len, yy + (r() - 0.5) * 3); g.stroke();
+      }
+      g.fillStyle = 'rgba(0,0,0,.7)'; g.fillRect(0, y, 512, 3);
+      g.fillStyle = 'rgba(220,190,140,.08)'; g.fillRect(0, y + 3, 512, 1);
+    }
+    return c;
+  }
+  // exterior concrete (apron, walkway, dock): worn grey with joints and cracks
+  function concreteCanvas() {
+    const { c, x: g } = cv(512, 512); const r = rng(83);
+    g.fillStyle = '#5f6662'; g.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 26; i++) {
+      const x = r() * 512, y = r() * 512, rad = 16 + r() * 70;
+      g.fillStyle = r() < 0.5 ? `rgba(215,220,210,${(r() * 0.05).toFixed(3)})` : `rgba(0,0,0,${(r() * 0.10).toFixed(3)})`;
+      g.beginPath(); g.arc(x, y, rad, 0, TAU); g.fill();
+    }
+    g.strokeStyle = 'rgba(0,0,0,.42)'; g.lineWidth = 3;
+    g.strokeRect(0, 0, 512, 512); g.beginPath(); g.moveTo(256, 0); g.lineTo(256, 512); g.moveTo(0, 256); g.lineTo(512, 256); g.stroke();
+    g.strokeStyle = 'rgba(210,215,205,.08)'; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(259, 0); g.lineTo(259, 512); g.moveTo(0, 259); g.lineTo(512, 259); g.stroke();
+    for (let i = 0; i < 34; i++) {
+      const x = r() * 512, y = r() * 512, len = 16 + r() * 90, a = (r() - 0.5) * 1.4;
+      g.strokeStyle = r() < 0.5 ? `rgba(215,220,210,${(r() * 0.06).toFixed(3)})` : `rgba(0,0,0,${(r() * 0.16).toFixed(3)})`;
+      g.lineWidth = 1;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); g.stroke();
+    }
+    return c;
+  }
+  // lobby hazard chevron (olive/amber diagonals on near-black)
+  function chevronCanvas() {
+    const { c, x: g } = cv(256, 64);
+    g.fillStyle = '#181b19'; g.fillRect(0, 0, 256, 64);
+    g.fillStyle = '#8a7a49';
+    for (let x = -64; x < 320; x += 64) {
+      g.beginPath(); g.moveTo(x, 64); g.lineTo(x + 28, 64); g.lineTo(x + 60, 0); g.lineTo(x + 32, 0); g.closePath(); g.fill();
+    }
+    g.fillStyle = 'rgba(235,220,190,.08)';
+    for (let x = -64; x < 320; x += 64) {
+      g.beginPath(); g.moveTo(x + 2, 8); g.lineTo(x + 30, 8); g.lineTo(x + 56, 0); g.lineTo(x + 52, 0); g.lineTo(x + 28, 8); g.lineTo(x + 6, 8); g.closePath(); g.fill();
+    }
+    const r = rng(5);
+    g.strokeStyle = 'rgba(0,0,0,.4)'; g.lineWidth = 1;
+    for (let i = 0; i < 12; i++) { const x = r() * 256, y = r() * 64; g.beginPath(); g.moveTo(x, y); g.lineTo(x + r() * 26 - 13, y + r() * 8 - 4); g.stroke(); }
+    return c;
+  }
+
+  const steelMap = ctex(steelCanvas());
+  const M = (color, map) => new THREE.MeshBasicMaterial({ color, map });
+  const colors = {
+    floor: M(0xffffff, ctex(floorCanvas())),
+    wall: M(0xffffff, ctex(wallCanvas())),
+    panel: M(0x5c6862, steelMap),
+    steel: M(0x8b958d, steelMap),
+    deep: M(0x434c46, steelMap),
+    dark: basic(0x141817),
+    deck: M(0xb8c0ba, ctex(deckCanvas())),
+    wood: M(0xffffff, ctex(planksCanvas())),
+    apron: M(0xffffff, ctex(concreteCanvas())),
+    field: basic(0x77856a),
+    dirt: basic(0x9a8e76),
+    dock: M(0xdfe3df, ctex(concreteCanvas())),
+    seat: M(0x3c586c, steelMap),
+    brick: basic(0x4a423a),
+    door: M(0x68777a, steelMap),
+    glass: new THREE.MeshBasicMaterial({ color: 0x7ea7bb, transparent: true, opacity: 0.15, depthWrite: false, side: THREE.DoubleSide }),
+    trim: basic(0xb9b3a2),
+    inlay: basic(0x77807a),
+    amber: new THREE.MeshBasicMaterial({ color: 0xd08a44, toneMapped: false }),
+    light: new THREE.MeshBasicMaterial({ color: 0xffe7c2, toneMapped: false }),
+    crate: basic(0x4c3f2c), crateTop: basic(0x392f20), bagR: basic(0x5a2b28), bagB: basic(0x253a52),
+    bagG: basic(0x364a2c), chain: basic(0x5a625d),
+    cyan: new THREE.MeshBasicMaterial({ color: 0xf5dfbf, toneMapped: false }),
+    ring: basic(0x222a27), rock: basic(0x5c635f), leaf: basic(0x2f4a36), screen: basic(0x0b1c24),
+    lampOpen: new THREE.MeshBasicMaterial({ color: 0x6fe0c8, toneMapped: false }),
+    lampShut: new THREE.MeshBasicMaterial({ color: 0xe0893c, toneMapped: false }),
+  };
+  // the procedural art is the final look; applyTextures stays for main.js's
+  // existing call contract
+  function applyTextures() {
+    for (const mat of Object.values(colors)) if (mat && mat.isMeshBasicMaterial) mat.needsUpdate = true;
   }
 
   // ---- tiny canvas textures (signage, departure screen, stair steps) ----
@@ -132,7 +378,7 @@ export function makeLaunchBay() {
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     return { c, x: c.getContext('2d') };
   };
-  function signTexture(text, { w = 512, h = 128, bg = '#0f1d26', fg = '#eef5f7', accent = '#8fe9dc', size = 62 } = {}) {
+  function signTexture(text, { w = 512, h = 128, bg = '#0b1418', fg = '#e8e2d4', accent = '#c98a4e', size = 62 } = {}) {
     const { c, x } = canvas2d(w, h);
     x.fillStyle = bg; x.fillRect(0, 0, w, h);
     x.fillStyle = accent; x.fillRect(0, 0, Math.round(w * 0.022), h);
@@ -143,16 +389,15 @@ export function makeLaunchBay() {
     t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
     return t;
   }
-  // steps drawn on a flat ramp: repeating horizontal band = one stair's visible
-  // face, with a bright nosing and a dark riser line (Fares: flat, textured)
+  // steps drawn on a flat ramp: dark steel treads with a cream nosing
   const stepsTex = (() => {
     const { c, x } = canvas2d(256, 32);
     for (let i = 0; i < 4; i++) {
       const x0 = i * 64;
-      x.fillStyle = '#b8bcbb'; x.fillRect(x0, 0, 52, 32);
-      x.fillStyle = '#e7e9e6'; x.fillRect(x0, 0, 3, 32);
-      x.fillStyle = '#8e9394'; x.fillRect(x0 + 52, 0, 4, 32);
-      x.fillStyle = '#5d6266'; x.fillRect(x0 + 56, 0, 8, 32);
+      x.fillStyle = '#3d4643'; x.fillRect(x0, 0, 52, 32);
+      x.fillStyle = '#c9c2ae'; x.fillRect(x0, 0, 3, 32);
+      x.fillStyle = '#58625e'; x.fillRect(x0 + 52, 0, 4, 32);
+      x.fillStyle = '#1d2321'; x.fillRect(x0 + 56, 0, 8, 32);
     }
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
@@ -219,8 +464,7 @@ export function makeLaunchBay() {
   // painted taxi walkway from the shutter to the glowing boarding zone
   addBox('dock', 7, .04, 26, front + 12, -.02, 0, { tile: 3 });
   for (const z of [-3.7, 3.7]) addBox('inlay', 27, .012, .2, front + 11.5, .004, z);
-  // hazard chevrons at the shutter mouth
-  for (let i = 0; i < 6; i++) addBox('amber', .9, .02, 1.5, front - 1.2, .014, -5 + i * 2, { rotY: .5 });
+  // amber edge lines + hazard chevrons at the shutter mouth
   addBox('amber', .3, .02, 10.4, front - 2.6, .014, 0);
   addBox('amber', .3, .02, floorD - 8, back + 2.0, .014, 0);
   // guide lines from the standing plates to the door
@@ -237,19 +481,112 @@ export function makeLaunchBay() {
   // rubber mats inside the shutter mouth
   for (const z of [-2.8, 2.8]) addBox('dark', 3.2, .02, 5.0, front - 4.0, .022, z);
 
+  // ---- Frostline Bay floor dressing: hazard chevron strips (lobby style),
+  // a grime / wet / painted-light-pool overlay and the dark wall base. ----
+  const chevBase = chevronCanvas();
+  const chevZBase = (() => {
+    const { c, x: g } = cv(64, 256);
+    g.save(); g.translate(32, 128); g.rotate(Math.PI / 2); g.drawImage(chevBase, -128, -32); g.restore();
+    return c;
+  })();
+  function chevStrip(len, thick, x, z, alongZ = false) {
+    const t = new THREE.CanvasTexture(alongZ ? chevZBase : chevBase);
+    t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+    if (alongZ) t.repeat.set(1, Math.max(1, Math.round(len / 1.1)));
+    else t.repeat.set(Math.max(1, Math.round(len / 1.1)), 1);
+    hallTex.push(t);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(alongZ ? thick : len, alongZ ? len : thick), new THREE.MeshBasicMaterial({ map: t }));
+    m.rotation.x = -Math.PI / 2; m.position.set(x, .023, z); visual.add(m);
+    return m;
+  }
+  chevStrip(10.2, 0.8, front - 5.4, 0);                  // shutter threshold
+  for (const s of [-1, 1]) chevStrip(floorW - 3.5, 0.42, midX, s * (hw - 1.25)); // wall edge lanes
+  chevStrip(10.0, 0.36, front + 7.5, 4.15);                // apron walkway edges
+  chevStrip(10.0, 0.36, front + 7.5, -4.15);
+
+  const floorOverlay = (() => {
+    const { c, x: g } = cv(1024, 1024); const r = rng(91);
+    for (let i = 0; i < 26; i++) {
+      const x = r() * 1024, y = r() * 1024, rad = 22 + r() * 110;
+      const wet = r() < 0.4;
+      const rg = g.createRadialGradient(x, y, rad * 0.15, x, y, rad);
+      rg.addColorStop(0, wet ? 'rgba(36,50,58,0.42)' : 'rgba(8,10,9,0.5)');
+      rg.addColorStop(0.65, wet ? 'rgba(36,50,58,0.20)' : 'rgba(8,10,9,0.22)');
+      rg.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = rg; g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+    }
+    for (let i = 0; i < 70; i++) {
+      const x = r() * 1024, y = r() * 1024, len = 20 + r() * 130, a = (r() - 0.5) * 2.4;
+      g.strokeStyle = r() < 0.55 ? `rgba(10,12,11,${(0.12 + r() * 0.22).toFixed(2)})` : `rgba(210,212,200,${(0.04 + r() * 0.10).toFixed(2)})`;
+      g.lineWidth = 1 + r() * 4;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); g.stroke();
+    }
+    // dark wall base all round
+    let lg = g.createLinearGradient(0, 0, 64, 0);
+    lg.addColorStop(0, 'rgba(0,0,0,0.62)'); lg.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = lg; g.fillRect(0, 0, 64, 1024);
+    lg = g.createLinearGradient(1024, 0, 960, 0);
+    lg.addColorStop(0, 'rgba(0,0,0,0.62)'); lg.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = lg; g.fillRect(960, 0, 64, 1024);
+    lg = g.createLinearGradient(0, 0, 0, 64); lg.addColorStop(0, 'rgba(0,0,0,0.62)'); lg.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = lg; g.fillRect(0, 0, 1024, 64);
+    lg = g.createLinearGradient(0, 1024, 0, 960); lg.addColorStop(0, 'rgba(0,0,0,0.62)'); lg.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = lg; g.fillRect(0, 960, 1024, 64);
+    // painted lamp pools: warm under the ceiling strips, cool at the windows and door
+    const pool = (x, z, rad, cr, cg, cb, a) => {
+      const px = (x - back) / floorW * 1024, py = (z + hw) / floorD * 1024;
+      const rx = rad / floorW * 1024, ry = rad / floorD * 1024;
+      g.save(); g.translate(px, py); g.scale(1, ry / rx);
+      const rg = g.createRadialGradient(0, 0, 0, 0, 0, rx);
+      rg.addColorStop(0, `rgba(${cr},${cg},${cb},${a})`);
+      rg.addColorStop(0.45, `rgba(${cr},${cg},${cb},${+(a * 0.55).toFixed(3)})`);
+      rg.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
+      g.globalCompositeOperation = 'lighter';
+      g.fillStyle = rg; g.beginPath(); g.arc(0, 0, rx, 0, TAU); g.fill();
+      g.restore();
+    };
+    for (const z of [-13, -8, -3, 2, 7, 12]) for (const x of [-8, 4, 15]) pool(x, z, 6.2, 255, 188, 128, 0.075);
+    for (const x of [-12, -4, 4, 12]) for (const z of [-9, 9]) pool(x, z, 5.6, 255, 188, 128, 0.055);
+    for (const s of [-1, 1]) for (const x of [-10, 2, 14]) pool(x, s * 16.4, 5.2, 168, 204, 236, 0.075);
+    pool(front - 2.5, 0, 8.0, 188, 214, 238, 0.07);
+    pool(back + 4, 0, 9.0, 255, 165, 98, 0.05);
+    return c;
+  })();
+  {
+    const t = ctex(floorOverlay); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+    const overlay = new THREE.Mesh(new THREE.PlaneGeometry(floorW, floorD), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }));
+    overlay.rotation.x = -Math.PI / 2; overlay.position.set(midX, .006, 0); overlay.renderOrder = 0; visual.add(overlay);
+  }
+  // wall-base grime band (lobby wallBase): one gradient strip per inside wall
+  {
+    const { c, x: g } = cv(8, 64);
+    const lg = g.createLinearGradient(0, 0, 0, 64);
+    lg.addColorStop(0, 'rgba(0,0,0,0)'); lg.addColorStop(1, 'rgba(0,0,0,0.62)');
+    g.fillStyle = lg; g.fillRect(0, 0, 8, 64);
+    const gt = new THREE.CanvasTexture(c); gt.colorSpace = THREE.NoColorSpace; gt.wrapS = gt.wrapT = THREE.ClampToEdgeWrapping; hallTex.push(gt);
+    const gm = new THREE.MeshBasicMaterial({ map: gt, transparent: true, opacity: 0.8, depthWrite: false });
+    for (const s of [-1, 1]) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(floorW, 1.35), gm);
+      m.position.set(midX, .67, s * (hw - .56)); m.rotation.y = s > 0 ? Math.PI : 0; visual.add(m);
+    }
+    const backM = new THREE.Mesh(new THREE.PlaneGeometry(floorD, 1.35), gm);
+    backM.position.set(back + .31, .67, 0); backM.rotation.y = Math.PI / 2; visual.add(backM);
+  }
+
   // ============================ walls ======================================
   const wallZ = hw - .3;
   for (const side of [-1, 1]) {
     const z = side * wallZ;
     // painted dado up to the window band
-    addBox('wall', floorW, 4.5, .5, midX, 2.25, z, { tile: 3.4 });
+    addBox('wall', floorW, 4.5, .5, midX, 2.25, z, { tile: 5.2 });
     // big window band: you see the apron, trees and mountains through it
     addBox('glass', floorW - 1.2, 5.7, .12, midX, 7.55, z);
     for (let x = back + 2; x <= front - 2; x += 4) addBox('steel', .24, 6.0, .38, x, 7.55, z);
     addBox('steel', floorW, .3, .46, midX, 4.55, z);
+    addBox('amber', floorW - 6, .07, .05, midX, 4.63, z - side * .25);
     addBox('steel', floorW, .3, .46, midX, 10.55, z);
     // upper band to the roof
-    addBox('wall', floorW, ceiling - 10.7, .5, midX, 10.7 + (ceiling - 10.7) / 2, z, { tile: 3.4 });
+    addBox('wall', floorW, ceiling - 10.7, .5, midX, 10.7 + (ceiling - 10.7) / 2, z, { tile: 5.2 });
     // horizontal cladding ribs
     for (let y = .9; y < 4.3; y += 1.1) addBox('steel', floorW - .8, .1, .12, midX, y, z - side * .28);
     for (let y = 11.3; y < ceiling - .5; y += 1.1) addBox('steel', floorW - .8, .1, .12, midX, y, z - side * .28);
@@ -267,7 +604,7 @@ export function makeLaunchBay() {
     for (const [py, pr] of [[1.15, .13], [1.62, .09]]) addCyl('chain', pr, floorW - 3, midX, py, z - side * .58, 'x', 8);
   }
   // back wall: painted concrete with the big wolf mural over check-in
-  addBox('wall', .6, ceiling, floorD, back, ceiling / 2, 0, { tile: 3.4 });
+  addBox('wall', .6, ceiling, floorD, back, ceiling / 2, 0, { tile: 5.2 });
   col(.6, ceiling, floorD, back, ceiling / 2, 0);
   for (let z = -hw + 3; z <= hw - 3; z += 5) addBox('steel', .5, ceiling, .35, back + .55, ceiling / 2, z);
   const muralTex = new THREE.TextureLoader().load(TEX('wall-wolf.webp'));
@@ -298,7 +635,7 @@ export function makeLaunchBay() {
 
   // ============================ front wall + shutter =======================
   // header over the opening, and the track the leaves run on
-  addBox('wall', .7, ceiling - doorTop, floorD, front, doorTop + (ceiling - doorTop) / 2, 0, { tile: 3.4 });
+  addBox('wall', .7, ceiling - doorTop, floorD, front, doorTop + (ceiling - doorTop) / 2, 0, { tile: 5.2 });
   col(.7, ceiling - doorTop, floorD, front, doorTop + (ceiling - doorTop) / 2, 0);
   addBox('steel', .9, .5, floorD, front + .5, doorTop - .25, 0);
   addBox('steel', .35, .3, floorD, front + .5, doorTop - .75, 0);
@@ -384,8 +721,8 @@ export function makeLaunchBay() {
     disc.rotation.x = -Math.PI / 2; disc.position.y = .028; g.add(disc);
     const ringA = new THREE.Mesh(new THREE.RingGeometry(1.48, 1.58, 48), colors.cyan);
     ringA.rotation.x = -Math.PI / 2; ringA.position.y = .034; g.add(ringA);
-    const ringB = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.26, 48), colors.cyan);
-    ringB.rotation.x = -Math.PI / 2; ringB.position.y = .034; g.add(ringB);
+    const ringB = new THREE.Mesh(new THREE.RingGeometry(1.21, 1.265, 48), colors.amber);
+    ringB.rotation.x = -Math.PI / 2; ringB.position.y = .036; g.add(ringB);
     const emblem = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7),
       new THREE.MeshBasicMaterial({ map: emblemTex, transparent: true, alphaTest: .06, opacity: .95 }));
     emblem.rotation.x = -Math.PI / 2; emblem.position.y = .036; g.add(emblem);
@@ -549,41 +886,76 @@ export function makeLaunchBay() {
   }
 
   // ============================ boarding zone ==============================
-  // GTA-Vice-City-style mission marker: glowing red/blue light on the ground
-  // at the plane door, with a low light column.
+  // GTA Vice City mission marker: one crisp glowing red/blue ring flat on the
+  // apron at the plane door with a clean red/blue light column that fades out
+  // at the top, instead of a wide blurry white cone. It fades in as the
+  // shutter opens and pulses.
   const zoneGroup = new THREE.Group();
   zoneGroup.position.set(ZONE.x, -.005, ZONE.z);
   visual.add(zoneGroup);
-  const zoneTex = (() => {
-    const { c, x } = canvas2d(256, 256);
-    const g = x.createRadialGradient(128, 128, 8, 128, 128, 126);
-    g.addColorStop(0, 'rgba(130,200,255,0.95)');
-    g.addColorStop(0.42, 'rgba(40,120,255,0.62)');
-    g.addColorStop(0.72, 'rgba(255,50,80,0.5)');
-    g.addColorStop(1, 'rgba(255,40,70,0)');
+  const ztex = (c) => ctex(c);
+  // soft halo ring: thin bright band with a short falloff, for additive planes
+  const radialBand = (cr, cg, cb, r0, r1, a) => {
+    const { c, x } = cv(256, 256);
+    const g = x.createRadialGradient(128, 128, 0, 128, 128, 128);
+    g.addColorStop(0, `rgba(${cr},${cg},${cb},0)`);
+    g.addColorStop(Math.max(0, r0 - 0.1), `rgba(${cr},${cg},${cb},0)`);
+    g.addColorStop(r0, `rgba(${cr},${cg},${cb},${(a * 0.25).toFixed(3)})`);
+    g.addColorStop((r0 + r1) / 2, `rgba(${cr},${cg},${cb},${a})`);
+    g.addColorStop(r1, `rgba(${cr},${cg},${cb},${(a * 0.3).toFixed(3)})`);
+    g.addColorStop(Math.min(1, r1 + 0.1), `rgba(${cr},${cg},${cb},0)`);
+    g.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
     x.fillStyle = g; x.fillRect(0, 0, 256, 256);
-    const t = new THREE.CanvasTexture(c);
-    t.colorSpace = THREE.SRGBColorSpace;
-    return t;
+    return ztex(c);
+  };
+  const haloRedTex = radialBand(255, 62, 92, 0.73, 0.91, 0.95);
+  const haloBlueTex = radialBand(72, 150, 255, 0.44, 0.59, 0.95);
+  const haloSize = ZONE.r * 2 * 1.15;
+  const zoneHaloRedMat = new THREE.MeshBasicMaterial({ map: haloRedTex, transparent: true, opacity: .9, depthWrite: false, blending: THREE.AdditiveBlending });
+  const zoneHaloRed = new THREE.Mesh(new THREE.PlaneGeometry(haloSize, haloSize), zoneHaloRedMat);
+  zoneHaloRed.rotation.x = -Math.PI / 2; zoneHaloRed.position.y = .052; zoneGroup.add(zoneHaloRed);
+  const zoneHaloBlueMat = new THREE.MeshBasicMaterial({ map: haloBlueTex, transparent: true, opacity: .9, depthWrite: false, blending: THREE.AdditiveBlending });
+  const zoneHaloBlue = new THREE.Mesh(new THREE.PlaneGeometry(haloSize, haloSize), zoneHaloBlueMat);
+  zoneHaloBlue.rotation.x = -Math.PI / 2; zoneHaloBlue.position.y = .053; zoneGroup.add(zoneHaloBlue);
+  // crisp solid rings on top of the halos (the marker's readable edge)
+  const zoneRingRedMat = new THREE.MeshBasicMaterial({ color: 0xff3a5c, transparent: true, opacity: .95, depthWrite: false, side: THREE.DoubleSide });
+  const zoneRingRed = new THREE.Mesh(new THREE.RingGeometry(ZONE.r * .90, ZONE.r * .955, 72), zoneRingRedMat);
+  zoneRingRed.rotation.x = -Math.PI / 2; zoneRingRed.position.y = .056; zoneGroup.add(zoneRingRed);
+  const zoneRingBlueMat = new THREE.MeshBasicMaterial({ color: 0x4c9bff, transparent: true, opacity: .95, depthWrite: false, side: THREE.DoubleSide });
+  const zoneRingBlue = new THREE.Mesh(new THREE.RingGeometry(ZONE.r * .555, ZONE.r * .60, 72), zoneRingBlueMat);
+  zoneRingBlue.rotation.x = -Math.PI / 2; zoneRingBlue.position.y = .056; zoneGroup.add(zoneRingBlue);
+  // faint tinted disc inside the outer ring
+  const zoneDiscTex = (() => {
+    const { c, x } = cv(256, 256);
+    const g = x.createRadialGradient(128, 128, 0, 128, 128, 128);
+    g.addColorStop(0, 'rgba(70,130,255,0.16)');
+    g.addColorStop(0.55, 'rgba(60,110,255,0.11)');
+    g.addColorStop(0.8, 'rgba(255,60,90,0.15)');
+    g.addColorStop(1, 'rgba(255,50,80,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 256, 256);
+    return ztex(c);
   })();
-  const zoneMat = new THREE.MeshBasicMaterial({ map: zoneTex, transparent: true, opacity: .9, depthWrite: false, blending: THREE.AdditiveBlending });
-  const zoneDisc = new THREE.Mesh(new THREE.CircleGeometry(ZONE.r, 48), zoneMat);
-  zoneDisc.rotation.x = -Math.PI / 2; zoneDisc.position.y = .055; zoneGroup.add(zoneDisc);
-  const zoneRingRedMat = new THREE.MeshBasicMaterial({ color: 0xff3149, transparent: true, opacity: .95, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
-  const zoneRingA = new THREE.Mesh(new THREE.RingGeometry(ZONE.r * .93, ZONE.r * 1.0, 72), zoneRingRedMat);
-  zoneRingA.rotation.x = -Math.PI / 2; zoneRingA.position.y = .06; zoneGroup.add(zoneRingA);
-  const zoneRingBlueMat = new THREE.MeshBasicMaterial({ color: 0x2f8dff, transparent: true, opacity: .95, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
-  const zoneRingB = new THREE.Mesh(new THREE.RingGeometry(ZONE.r * .6, ZONE.r * .68, 72), zoneRingBlueMat);
-  zoneRingB.rotation.x = -Math.PI / 2; zoneRingB.position.y = .06; zoneGroup.add(zoneRingB);
-  const zoneSpin = new THREE.Group(); zoneGroup.add(zoneSpin);
-  for (let i = 0; i < 4; i++) {
-    const bar = new THREE.Mesh(new THREE.PlaneGeometry(ZONE.r * .82, .3), zoneRingBlueMat);
-    bar.rotation.x = -Math.PI / 2; bar.rotation.z = i * Math.PI / 4 + Math.PI / 8;
-    bar.position.y = .058; zoneSpin.add(bar);
-  }
-  const zoneBeam = new THREE.Mesh(new THREE.CylinderGeometry(1.1, ZONE.r * .96, 5.2, 28, 1, true),
-    new THREE.MeshBasicMaterial({ color: 0x7cbcff, transparent: true, opacity: .07, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
-  zoneBeam.position.y = 2.6; zoneGroup.add(zoneBeam);
+  const zoneDiscMat = new THREE.MeshBasicMaterial({ map: zoneDiscTex, transparent: true, opacity: .8, depthWrite: false, blending: THREE.AdditiveBlending });
+  const zoneDisc = new THREE.Mesh(new THREE.CircleGeometry(ZONE.r * .90, 56), zoneDiscMat);
+  zoneDisc.rotation.x = -Math.PI / 2; zoneDisc.position.y = .050; zoneGroup.add(zoneDisc);
+  // clean light column: vertical alpha gradient (bright at the floor, gone at
+  // the top) so it reads as a beam, not a blurry cone
+  const colGradTex = (() => {
+    const { c, x } = cv(64, 256);
+    const g = x.createLinearGradient(0, 256, 0, 0);
+    g.addColorStop(0, 'rgba(255,255,255,0.95)');
+    g.addColorStop(0.18, 'rgba(255,255,255,0.72)');
+    g.addColorStop(0.55, 'rgba(255,255,255,0.26)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 64, 256);
+    return ztex(c);
+  })();
+  const zoneColOuterMat = new THREE.MeshBasicMaterial({ map: colGradTex, color: 0xff3a5c, transparent: true, opacity: .45, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+  const zoneColOuter = new THREE.Mesh(new THREE.CylinderGeometry(ZONE.r * .80, ZONE.r * .93, 4.4, 48, 1, true), zoneColOuterMat);
+  zoneColOuter.position.y = 2.2; zoneGroup.add(zoneColOuter);
+  const zoneColInnerMat = new THREE.MeshBasicMaterial({ map: colGradTex, color: 0x3f8cff, transparent: true, opacity: .5, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+  const zoneColInner = new THREE.Mesh(new THREE.CylinderGeometry(ZONE.r * .42, ZONE.r * .56, 3.1, 40, 1, true), zoneColInnerMat);
+  zoneColInner.position.y = 1.55; zoneGroup.add(zoneColInner);
   zoneGroup.visible = false;
 
   // ============================ streamed extras ============================
@@ -661,49 +1033,49 @@ export function makeLaunchBay() {
     if (key === last) return;
     last = key;
     const launch = phase === 'launch';
-    const accent = open ? '#ffd0d6' : '#9df0e2';
-    const hot = open ? '#ff5d6d' : '#9df0e2';
-    ctx.fillStyle = '#0c1418'; ctx.fillRect(0, 0, 1024, 384);
-    ctx.fillStyle = '#16242b'; ctx.fillRect(0, 0, 1024, 60);
+    const accent = open ? '#ffb08c' : '#d9a15e';
+    const hot = open ? '#ff7a66' : '#d9a15e';
+    ctx.fillStyle = '#081116'; ctx.fillRect(0, 0, 1024, 384);
+    ctx.fillStyle = '#12212a'; ctx.fillRect(0, 0, 1024, 60);
     ctx.fillStyle = hot; ctx.fillRect(0, 0, 6, 60);
-    ctx.font = '800 26px system-ui'; ctx.fillStyle = '#eef4f2'; ctx.fillText('IRONHOWL', 26, 41);
-    ctx.font = '700 18px system-ui'; ctx.fillStyle = '#9db6ba'; ctx.fillText('INTERNATIONAL  ·  DEPARTURES', 220, 40);
+    ctx.font = '800 26px system-ui'; ctx.fillStyle = '#e8e2d4'; ctx.fillText('IRONHOWL', 26, 41);
+    ctx.font = '700 18px system-ui'; ctx.fillStyle = '#86a1a6'; ctx.fillText('INTERNATIONAL  ·  DEPARTURES', 220, 40);
     ctx.fillStyle = hot; ctx.font = '800 19px monospace'; ctx.fillText('GATE 01', 912, 40);
     // left: the live departure state
     const title = open ? 'GO GO GO' : launch ? 'DEPARTING IN' : phase === 'build' ? 'BUILDING MAP' : 'PREPARING MAP';
-    ctx.font = '800 26px system-ui'; ctx.fillStyle = open ? '#ffb3bc' : '#bcd2d3'; ctx.fillText(title, 40, 118);
-    ctx.fillStyle = open ? '#ff6d7c' : accent;
+    ctx.font = '800 26px system-ui'; ctx.fillStyle = open ? '#ffb3a8' : '#c5bcab'; ctx.fillText(title, 40, 118);
+    ctx.fillStyle = open ? '#ff7a66' : accent;
     if (open) {
       ctx.font = '900 96px monospace'; ctx.fillText('BOARD ' + String(boardLeft).padStart(2, '0'), 32, 226);
     } else {
       ctx.font = launch ? '900 116px monospace' : '900 72px monospace';
       ctx.fillText(launch ? `T-${String(left).padStart(2, '0')}` : pct !== null ? `${pct}%` : 'STANDBY', 34, 232);
     }
-    ctx.fillStyle = '#8aa8ae'; ctx.font = '700 19px system-ui';
+    ctx.fillStyle = '#86a1a6'; ctx.font = '700 19px system-ui';
     ctx.fillText(open ? 'SHUTTERS OPEN · RUN TO THE PLANE · GATE 01' : launch ? 'SHUTTERS SEALED · STAND BY' : solo ? 'SOLO TEST' : 'OFFLINE MATCH', 40, 276);
     // right: departures table
-    ctx.strokeStyle = '#28424d'; ctx.lineWidth = 2; ctx.strokeRect(610, 80, 386, 200);
+    ctx.strokeStyle = '#2c3f48'; ctx.lineWidth = 2; ctx.strokeRect(610, 80, 386, 200);
     const rows = [
       ['IH-125', 'SALTBREAK COAST', '01', open ? 'BOARDING' : 'ON TIME'],
       ['IH-207', 'FREEPORT', '02', 'DELAYED'],
       ['IH-310', 'NEW ISLAND', '04', 'BOARDING'],
       ['IH-441', 'FROSTLINE BAY', '06', 'CANCELLED'],
     ];
-    ctx.fillStyle = '#7fd8cc'; ctx.font = '700 14px monospace';
+    ctx.fillStyle = '#c98a4e'; ctx.font = '700 14px monospace';
     ctx.fillText('FLIGHT', 622, 102); ctx.fillText('DESTINATION', 700, 102); ctx.fillText('GATE', 908, 102); ctx.fillText('STATUS', 950, 102);
     rows.forEach((r, i) => {
       const y = 132 + i * 38;
-      if (i === 0 && open) { ctx.fillStyle = 'rgba(255,70,90,.28)'; ctx.fillRect(614, y - 20, 378, 30); }
-      ctx.fillStyle = i === 0 ? '#f4f8f7' : '#a9bdbf';
+      if (i === 0 && open) { ctx.fillStyle = 'rgba(255,110,90,.26)'; ctx.fillRect(614, y - 20, 378, 30); }
+      ctx.fillStyle = i === 0 ? '#f2ecde' : '#9bb0b3';
       ctx.font = '700 17px monospace';
       ctx.fillText(r[0], 620, y); ctx.fillText(r[1], 700, y); ctx.fillText(r[2], 910, y);
-      ctx.fillStyle = i === 0 && open ? '#ffd0d6' : '#8fc7c0';
+      ctx.fillStyle = i === 0 && open ? '#ffd2b8' : '#c9a36e';
       ctx.fillText(r[3], 950, y);
     });
     // bottom progress ticks
     const amount = launch ? (open ? 1 : left / 25) : (pct ?? 0) / 100;
-    for (let i = 0; i < 30; i++) { ctx.fillStyle = i < Math.ceil(amount * 30) ? hot : '#1f3540'; ctx.fillRect(40 + i * 31, 316, 26, 10); }
-    ctx.fillStyle = '#93b0b6'; ctx.font = '700 17px system-ui'; ctx.fillText('LAST HOWL   /   SALTBREAK COAST', 40, 362);
+    for (let i = 0; i < 30; i++) { ctx.fillStyle = i < Math.ceil(amount * 30) ? hot : '#1f3038'; ctx.fillRect(40 + i * 31, 316, 26, 10); }
+    ctx.fillStyle = '#86a1a6'; ctx.font = '700 17px system-ui'; ctx.fillText('LAST HOWL   /   SALTBREAK COAST', 40, 362);
     texture.needsUpdate = true;
   }
 
@@ -718,8 +1090,8 @@ export function makeLaunchBay() {
   };
   addSign('CHECK-IN 1-6', 4.4, 1.0, back + .86, 3.0, -10.5, Math.PI / 2);
   addSign('CHECK-IN 1-6', 4.4, 1.0, back + .86, 3.0, 10.5, Math.PI / 2);
-  addSign('GATE 01', 4.0, 1.0, front - .5, 4.9, 14.6, -Math.PI / 2, { accent: '#ffd479' });
-  addSign('BOARDING  >  GATE 01', 5.2, 1.25, front - 6.0, 8.3, 0, -Math.PI / 2, { accent: '#ffd479' });
+  addSign('GATE 01', 4.0, 1.0, front - .5, 4.9, 14.6, -Math.PI / 2, { accent: '#d9a15e' });
+  addSign('BOARDING  >  GATE 01', 5.2, 1.25, front - 6.0, 8.3, 0, -Math.PI / 2, { accent: '#d9a15e' });
 
   // ============================ door gust ==================================
   const streakCount = 18, gustPos = new Float32Array(streakCount * 18), gustAlpha = new Float32Array(streakCount * 6);
@@ -912,15 +1284,18 @@ export function makeLaunchBay() {
     const zt = clamp((t - (LAUNCH_SECONDS - .9)) / .7, 0, 1);
     zoneGroup.visible = zt > 0.01;
     if (zoneGroup.visible) {
-      const pulse = .5 + .5 * Math.sin(t * 6.2);
-      zoneDisc.scale.setScalar(.95 + .06 * pulse);
-      zoneRingA.scale.setScalar(.96 + .05 * pulse);
-      zoneRingB.scale.setScalar(1.03 + .08 * pulse);
-      zoneSpin.rotation.y = t * .55;
-      zoneMat.opacity = zt * (.72 + .22 * pulse);
-      zoneRingRedMat.opacity = zt * (.72 + .28 * pulse);
-      zoneRingBlueMat.opacity = zt * (.7 + .3 * (1 - pulse));
-      zoneBeam.material.opacity = zt * (.05 + .04 * pulse);
+      const pulse = .5 + .5 * Math.sin(t * 5.2);
+      zoneHaloRed.scale.setScalar(.97 + .05 * pulse);
+      zoneHaloBlue.scale.setScalar(1.02 - .05 * pulse);
+      zoneRingRed.scale.setScalar(.98 + .03 * pulse);
+      zoneRingBlue.scale.setScalar(1.01 - .03 * pulse);
+      zoneHaloRedMat.opacity = zt * (.58 + .34 * pulse);
+      zoneHaloBlueMat.opacity = zt * (.54 + .34 * (1 - pulse));
+      zoneRingRedMat.opacity = zt * (.84 + .16 * pulse);
+      zoneRingBlueMat.opacity = zt * (.84 + .16 * (1 - pulse));
+      zoneDiscMat.opacity = zt * (.74 + .16 * pulse);
+      zoneColOuterMat.opacity = zt * (.32 + .16 * pulse);
+      zoneColInnerMat.opacity = zt * (.30 + .18 * (1 - pulse));
     }
     showGust(t, timing.door, LAUNCH_SECONDS);
     // ---- queue flow ----
@@ -954,7 +1329,7 @@ export function makeLaunchBay() {
     camera.lookAt(front + 30, 4.4, 1);
   }
   function dispose() {
-    for (const t of [texture, muralTex, bannerTex, emblemTex, wordTex, stepsTex, zoneTex]) t.dispose();
+    for (const t of [texture, muralTex, bannerTex, emblemTex, wordTex, stepsTex, ...hallTex]) t.dispose();
     for (const t of signTexList) t.dispose();
     for (const e of extras) e.removeFromParent();
     const mats = new Set(), geos = new Set();
