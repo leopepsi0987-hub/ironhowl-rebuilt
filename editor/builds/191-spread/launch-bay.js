@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { A, ensureQuiet, loadBuildModel } from './assets.js';
 import { parkPlane } from './livery.js';
+import { world } from './world.js';
 
 // IRONHOWL airport departure hall: the battle-royale waiting room.
 //
@@ -21,6 +22,9 @@ import { parkPlane } from './livery.js';
 //
 // Voice credit: audio/go-go-go.mp3 is "Go Go Go - (Version 2) Northern British
 // Soldier" by theuncertainman, freesound.org/s/402643, CC BY 4.0.
+// The hall sits inside the bay runtime's own walk box (x -20..26, |z| < 20) and
+// reads the queue avatar from world.scene, so main.js and runtime/bay.js stay
+// untouched.
 
 export const LAUNCH_SECONDS = 25;
 export const BOARD_SECONDS = 15;
@@ -38,14 +42,14 @@ export function launchTiming(elapsed, seconds = LAUNCH_SECONDS, boardSeconds = B
 }
 
 export const HALL = Object.freeze({
-  back: -30, front: 30, halfWidth: 28, ceiling: 15.5,
-  doorTop: 11, doorHalf: 8.5, leafZ: 4.3,
-  spawn: Object.freeze({ x: 12, z: 0 }),
+  back: -18, front: 24, halfWidth: 18, ceiling: 13,
+  doorTop: 9.5, doorHalf: 5, leafZ: 4.1,
+  spawn: Object.freeze({ x: 10, z: 0 }),
 });
 
 // Red/blue ground marker on the apron, right where the parked plane meets the
 // building. The plane is slid out until its near side sits just past this ring.
-export const ZONE = Object.freeze({ x: 43, z: 0, r: 3.4 });
+export const ZONE = Object.freeze({ x: 25.4, z: 0, r: 2.5 });
 
 const TEX = (f) => new URL('./tex/' + f, import.meta.url).href;
 
@@ -216,8 +220,8 @@ export function makeLaunchBay() {
   addBox('dock', 7, .04, 26, front + 12, -.02, 0, { tile: 3 });
   for (const z of [-3.7, 3.7]) addBox('inlay', 27, .012, .2, front + 11.5, .004, z);
   // hazard chevrons at the shutter mouth
-  for (let i = 0; i < 9; i++) addBox('amber', .9, .02, 1.5, front - 1.2, .014, -8 + i * 2, { rotY: .5 });
-  addBox('amber', .3, .02, 17.2, front - 2.6, .014, 0);
+  for (let i = 0; i < 6; i++) addBox('amber', .9, .02, 1.5, front - 1.2, .014, -5 + i * 2, { rotY: .5 });
+  addBox('amber', .3, .02, 10.4, front - 2.6, .014, 0);
   addBox('amber', .3, .02, floorD - 8, back + 2.0, .014, 0);
   // guide lines from the standing plates to the door
   for (const z of [-6.4, -2.2, 2.2, 6.4]) addBox('inlay', 26, .012, .18, 11, .012, z);
@@ -231,7 +235,7 @@ export function makeLaunchBay() {
     }
   }
   // rubber mats inside the shutter mouth
-  for (const z of [-5.4, 5.4]) addBox('dark', 3.4, .02, 7.2, front - 4.6, .022, z);
+  for (const z of [-2.8, 2.8]) addBox('dark', 3.2, .02, 5.0, front - 4.0, .022, z);
 
   // ============================ walls ======================================
   const wallZ = hw - .3;
@@ -245,10 +249,10 @@ export function makeLaunchBay() {
     addBox('steel', floorW, .3, .46, midX, 4.55, z);
     addBox('steel', floorW, .3, .46, midX, 10.55, z);
     // upper band to the roof
-    addBox('wall', floorW, 5.1, .5, midX, 13.05, z, { tile: 3.4 });
+    addBox('wall', floorW, ceiling - 10.7, .5, midX, 10.7 + (ceiling - 10.7) / 2, z, { tile: 3.4 });
     // horizontal cladding ribs
     for (let y = .9; y < 4.3; y += 1.1) addBox('steel', floorW - .8, .1, .12, midX, y, z - side * .28);
-    for (let y = 11.4; y < 15.4; y += 1.2) addBox('steel', floorW - .8, .1, .12, midX, y, z - side * .28);
+    for (let y = 11.3; y < ceiling - .5; y += 1.1) addBox('steel', floorW - .8, .1, .12, midX, y, z - side * .28);
     // structural columns on the inside face
     for (let x = back + 2; x <= front - 1; x += 6) {
       addBox('panel', .6, ceiling, .95, x, ceiling / 2, z - side * .5, { tile: 2.4 });
@@ -257,8 +261,8 @@ export function makeLaunchBay() {
     // one solid collider for the whole side wall (glass included)
     col(floorW, ceiling, .5, midX, ceiling / 2, z);
     // wall banners carrying the plane's wolf art
-    addPlane('banner', 20, 2.2, midX, 13.1, z - side * .80, side > 0 ? Math.PI : 0);
-    addPlane('banner', 9, 1.0, back + 9, 12.9, z - side * .8, side > 0 ? Math.PI : 0);
+    addPlane('banner', 18, 2.0, midX, ceiling - 1.6, z - side * .80, side > 0 ? Math.PI : 0);
+    addPlane('banner', 8, .9, back + 8, ceiling - 1.8, z - side * .8, side > 0 ? Math.PI : 0);
     // service pipes along the dado
     for (const [py, pr] of [[1.15, .13], [1.62, .09]]) addCyl('chain', pr, floorW - 3, midX, py, z - side * .58, 'x', 8);
   }
@@ -268,9 +272,9 @@ export function makeLaunchBay() {
   for (let z = -hw + 3; z <= hw - 3; z += 5) addBox('steel', .5, ceiling, .35, back + .55, ceiling / 2, z);
   const muralTex = new THREE.TextureLoader().load(TEX('wall-wolf.webp'));
   muralTex.colorSpace = THREE.SRGBColorSpace; muralTex.anisotropy = 8;
-  const mural = new THREE.Mesh(new THREE.PlaneGeometry(16, 10.6),
+  const mural = new THREE.Mesh(new THREE.PlaneGeometry(15, 9.4),
     new THREE.MeshBasicMaterial({ map: muralTex, transparent: true, opacity: .97 }));
-  mural.position.set(back + .74, 8.0, 0); mural.rotation.y = Math.PI / 2;
+  mural.position.set(back + .74, 7.4, 0); mural.rotation.y = Math.PI / 2;
   visual.add(mural);
   const bannerTex = new THREE.TextureLoader().load(TEX('wall-banner.webp'));
   bannerTex.colorSpace = THREE.SRGBColorSpace; bannerTex.anisotropy = 8;
@@ -281,16 +285,16 @@ export function makeLaunchBay() {
   for (let x = back + 4; x <= front - 2; x += 6) {
     for (const s of [-1, 1]) addBox('deep', .45, ceiling - .4, .45, x, (ceiling - .4) / 2, s * (hw - .8));
     addBox('steel', .4, .55, floorD - 1.2, x, ceiling - .55, 0, { tile: 3 });
-    addBox('steel', .3, .4, floorD - 1.2, x, 12.3, 0, { tile: 3 });
+    addBox('steel', .3, .4, floorD - 1.2, x, ceiling - .7, 0, { tile: 3 });
     for (let z = -(hw - 2); z < hw - 2; z += 3) {
-      addBarYZ('deep', x, 12.5, z, ceiling - .85, z + 1.5, .11);
-      addBarYZ('deep', x, ceiling - .85, z + 1.5, 12.5, z + 3, .11);
+      addBarYZ('deep', x, ceiling - .5, z, ceiling - .85, z + 1.5, .11);
+      addBarYZ('deep', x, ceiling - .85, z + 1.5, ceiling - .5, z + 3, .11);
     }
   }
-  for (const z of [-24, -18, -12, -6, 0, 6, 12, 18, 24]) addBox('deep', floorW - 2, .3, .3, midX, ceiling - .2, z);
+  for (const z of [-15, -10, -5, 0, 5, 10, 15]) addBox('deep', floorW - 2, .3, .3, midX, ceiling - .2, z);
   // strip lights down the hall
-  for (const z of [-18, -10, -2, 6, 14, 22]) addBox('light', floorW - 10, .16, .85, midX, ceiling - 1.15, z);
-  for (const x of [back + 6, back + 16, back + 26, back + 40]) addBox('light', .85, .16, floorD - 10, x, ceiling - 1.15, 0);
+  for (const z of [-13, -8, -3, 2, 7, 12]) addBox('light', floorW - 10, .16, .85, midX, ceiling - 1.15, z);
+  for (const x of [back + 6, back + 14, back + 22, back + 30]) addBox('light', .85, .16, floorD - 10, x, ceiling - 1.15, 0);
 
   // ============================ front wall + shutter =======================
   // header over the opening, and the track the leaves run on
@@ -316,7 +320,7 @@ export function makeLaunchBay() {
   }
   // jet-bridge glass gate door in the right curtain (decor, "GATE 01")
   {
-    const gz = 15.2, gx = front - .32;
+    const gz = 14.6, gx = front - .32;
     for (const dz of [-1.35, 1.35, 0]) addBox('steel', .16, 3.6, .16, gx, 1.9, gz + dz);
     addBox('steel', .2, .22, 3.0, gx, 3.6, gz);
     addBox('glass', .08, 3.3, 1.2, gx, 1.8, gz - .66);
@@ -335,7 +339,7 @@ export function makeLaunchBay() {
       _m.makeTranslation(x, y, z); mergeInto(parts, g, _m);
     };
     put(.3, doorTop, leafDepth, 0, doorTop / 2, 0);
-    for (let i = 0; i < 8; i++) put(.42, .22, leafDepth, 0, .8 + i * 1.32, 0);
+    for (let i = 0; i < 7; i++) put(.42, .22, leafDepth, 0, .72 + i * 1.24, 0);
     for (const zz of [-leafDepth / 2 + .5, 0, leafDepth / 2 - .5]) put(.5, doorTop - .4, .3, 0, doorTop / 2, zz);
     for (let i = 0; i < 3; i++) put(.36, 1.4, 2.3, 0, doorTop - 2.4, -leafDepth / 2 + 1.7 + i * 3.0);
     const mesh = new THREE.Mesh(mergedGeometry(parts), colors.door);
@@ -347,7 +351,7 @@ export function makeLaunchBay() {
     const right = s > 0;
     const leafArt = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 4.4),
       new THREE.MeshBasicMaterial({ map: halfTex(emblemTex, right), transparent: true, alphaTest: .06, opacity: .96, side: THREE.DoubleSide }));
-    leafArt.position.set(-.22, 7.1, right ? -leafDepth * 0.5 : leafDepth * 0.5); leafArt.rotation.y = -Math.PI / 2; mesh.add(leafArt);
+    leafArt.position.set(-.22, 6.4, right ? -leafDepth * 0.5 : leafDepth * 0.5); leafArt.rotation.y = -Math.PI / 2; mesh.add(leafArt);
   }
   // door colliders (moved with the leaves in step() so the shut gate blocks)
   const doorCols = [];
@@ -362,15 +366,15 @@ export function makeLaunchBay() {
     new THREE.MeshBasicMaterial({ map: wordTex, transparent: true, alphaTest: .06, opacity: .97, side: THREE.DoubleSide }));
   doorWord.position.set(front + .1, 3.4, 0); doorWord.rotation.y = -Math.PI / 2;
   visual.add(doorWord);
-  const headerWord = new THREE.Mesh(new THREE.PlaneGeometry(13, 3.0),
+  const headerWord = new THREE.Mesh(new THREE.PlaneGeometry(10, 2.3),
     new THREE.MeshBasicMaterial({ map: wordTex, transparent: true, alphaTest: .06, opacity: .97, side: THREE.DoubleSide }));
-  headerWord.position.set(front - .38, 12.9, 0); headerWord.rotation.y = -Math.PI / 2;
+  headerWord.position.set(front - .38, ceiling - 1.55, 0); headerWord.rotation.y = -Math.PI / 2;
   visual.add(headerWord);
   const statusLamp = new THREE.Mesh(new THREE.BoxGeometry(.7, .3, 2.6), colors.lampShut);
   statusLamp.position.set(front - .5, doorTop - 1.1, 0);
   visual.add(statusLamp);
   const gateLamp = new THREE.Mesh(new THREE.BoxGeometry(.25, .5, 2.2), colors.lampShut);
-  gateLamp.position.set(front - .45, 4.5, 15.2);
+  gateLamp.position.set(front - .45, 4.4, 14.6);
   visual.add(gateLamp);
 
   // ============================ medallion at spawn =========================
@@ -389,7 +393,7 @@ export function makeLaunchBay() {
 
   // ============================ props ======================================
   // check-in counters along the back wall with luggage belts and screens
-  for (const cz of [-20, -10, 0, 10, 20]) {
+  for (const cz of [-13, -6.5, 0, 6.5, 13]) {
     addBox('wood', 1.5, 1.05, 7.6, back + 3.6, .525, cz, { tile: 2.2 });
     addBox('steel', 2.6, .12, 8.0, back + 3.5, 1.11, cz, { tile: 2.4 });
     addBox('deep', 1.3, .7, 6.4, back + 1.75, .68, cz, { tile: 2.2 });
@@ -402,12 +406,12 @@ export function makeLaunchBay() {
     col(2.8, 1.2, 8.0, back + 3.5, .6, cz);
   }
   // queue belt stanchions in front of the check-in line
-  for (let z = -22; z <= 22; z += 4) {
+  for (let z = -16; z <= 16; z += 4) {
     addCyl('steel', .05, .95, back + 6.6, .48, z, 'y', 8);
     addCyl('deep', .22, .05, back + 6.6, .025, z, 'y', 10);
   }
-  addBox('deep', .05, .07, 44, back + 6.6, .92, 0);
-  col(.26, .96, 44, back + 6.6, .48, 0);
+  addBox('deep', .05, .07, 32, back + 6.6, .92, 0);
+  col(.26, .96, 32, back + 6.6, .48, 0);
 
   // airport seating: rows of benches on the right, looking at the windows
   const bench = (bx, bz) => {
@@ -418,7 +422,7 @@ export function makeLaunchBay() {
     for (const dz of [-3.05, -.7, 1.4, 3.05]) addBox('steel', .78, .06, .1, bx, .78, bz + dz);
     col(.95, .6, 6.3, bx, .55, bz);
   };
-  for (const bz of [13.5, 19.5]) for (const bx of [-22, -16.5]) bench(bx, bz);
+  for (const bz of [10.8, 14.2]) for (const bx of [-15, -9.5]) bench(bx, bz);
 
   // planters with low-poly shrubs
   const planter = (px, pz) => {
@@ -429,7 +433,7 @@ export function makeLaunchBay() {
     addBall('leaf', .46, px + .1, 1.72, pz - .38, 1, 1, 1);
     col(2.5, 1.0, 2.5, px, .5, pz);
   };
-  planter(24, -10.6); planter(24, 10.6); planter(-4, 22); planter(-4, -22);
+  planter(-1, -15.2); planter(-1, 15.2); planter(13, -15.2); planter(13, 15.2);
 
   // luggage piles
   const caseAt = (x, z, ry, w, h, d, label, y = 0) => {
@@ -442,34 +446,34 @@ export function makeLaunchBay() {
     caseAt(x + .08, z + .46, .55, .58, .42, .26, 'bagG', .44);
     col(1.4, .8, 1.3, x + .25, .4, z + .22);
   };
-  pile(back + 7.8, -21.5); pile(back + 7.8, 21.5); pile(-11.5, 8.8); pile(25.5, -18);
+  pile(back + 7.2, -15.4); pile(back + 7.2, 15.4); pile(-11.5, 8.8); pile(front - 3.6, -13);
 
   // gate-lounge mezzanine in the left corner, reached by a flat stair ramp
   {
-    const px = -4, pz = -20; // platform x -10..2, z -26..-14, top 3.2
-    addBox('panel', 12, 3.04, 12, px, 1.52, pz, { tile: 3.2 });
-    addBox('floor', 12.4, .16, 12.4, px, 3.12, pz, { tile: 4 });
-    col(12.4, 3.2, 12.4, px, 1.6, pz);
-    // stair ramp (flat, steps texture): run 6.5 m, rise 3.2 m, off the +X edge
-    const ang = Math.atan2(3.2, 6.5), len = Math.hypot(6.5, 3.2);
-    addBox('steps', len, .26, 4.6, 5.25, 1.6, -20, { rotZ: -ang, tile: 1.81 });
-    for (const zz of [-22.5, -17.5]) {
-      addBox('steel', len, .08, .1, 5.25, 2.62, zz, { rotZ: -ang });
-      addCyl('steel', .05, 1.05, 2.2, 3.72, zz, 'y', 8);
-      addCyl('steel', .05, 1.05, 8.3, .55, zz, 'y', 8);
+    const px = -12.5, pz = -13.5; // platform x -16.5..-8.5, z -17.5..-9.5, top 3.0
+    addBox('panel', 8, 2.84, 8, px, 1.42, pz, { tile: 3.2 });
+    addBox('floor', 8.4, .16, 8.4, px, 2.92, pz, { tile: 4 });
+    col(8.4, 3.0, 8.4, px, 1.5, pz);
+    // stair ramp (flat, steps texture): run 5.2 m, rise 3.0 m, off the +X edge
+    const ang = Math.atan2(3.0, 5.2), len = Math.hypot(5.2, 3.0);
+    addBox('steps', len, .24, 3.6, -5.9, 1.5, -13.5, { rotZ: -ang, tile: 1.5 });
+    for (const zz of [-15.4, -11.6]) {
+      addBox('steel', len, .08, .1, -5.9, 2.5, zz, { rotZ: -ang });
+      addCyl('steel', .05, 1.05, -8.4, 3.5, zz, 'y', 8);
+      addCyl('steel', .05, 1.05, -3.4, .55, zz, 'y', 8);
     }
     // railing on the platform's open edges (gap left open for the stair)
     const posts = [];
-    for (const zz of [-25.7, -23.5]) posts.push([2.0, zz]);
-    for (const zz of [-16.8, -14.4, -13.2]) posts.push([2.0, zz]);
-    for (const xx of [-9.8, -6.2, -2.0, 1.8]) posts.push([xx, -14.0]);
-    for (const [xx, zz] of posts) addCyl('steel', .05, 1.05, xx, 3.72, zz, 'y', 8);
-    addBox('steel', .1, .09, 3.4, 2.0, 4.25, -24.5);
-    addBox('steel', .1, .09, 3.4, 2.0, 4.25, -15.6);
-    addBox('steel', 12.0, .09, .1, -4, 4.25, -14.0);
+    for (const zz of [-17.1, -15.7]) posts.push([-8.5, zz]);
+    for (const zz of [-11.3, -9.9]) posts.push([-8.5, zz]);
+    for (const xx of [-16.2, -13.4, -10.9]) posts.push([xx, -9.5]);
+    for (const [xx, zz] of posts) addCyl('steel', .05, 1.05, xx, 3.52, zz, 'y', 8);
+    addBox('steel', .1, .09, 2.0, -8.5, 4.02, -16.4);
+    addBox('steel', .1, .09, 2.0, -8.5, 4.02, -10.6);
+    addBox('steel', 8.0, .09, .1, -12.5, 4.02, -9.5);
     // departure monitor on the platform, facing the hall
-    addBox('deep', .5, 1.3, .12, -4, 4.2, -14.45);
-    addPlane('screen', 1.15, .62, -4, 4.3, -14.36, 0);
+    addBox('deep', .5, 1.3, .12, -12.5, 4.0, -9.44);
+    addPlane('screen', 1.15, .62, -12.5, 4.1, -9.36, 0);
   }
 
   // ============================ outside fence ==============================
@@ -490,12 +494,16 @@ export function makeLaunchBay() {
     col(136, 8, 2, 32, 4, 57.5);
     col(136, 8, 2, 32, 4, -57.5);
     col(2, 8, 116, back - 6, 4, 0);
+    // apron corridor: keeps runners between the shutter and the marker
+    col(4, 4, 1, front + 2, 2, 11);
+    col(4, 4, 1, front + 2, 2, -11);
+    col(1, 4, 24, front + 2.6, 2, 0);
   }
 
   // ============================ mountains ==================================
   // ridge line ringing the whole airfield so nothing beyond it is reachable
   {
-    const cx = 35, cz = 0, seg = 300, rings = 14, R0 = 128, R1 = 340;
+    const cx = 26, cz = 0, seg = 300, rings = 14, R0 = 118, R1 = 300;
     const pos = [], colr = [], idx = [];
     const rnd = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
     for (let r = 0; r <= rings; r++) {
@@ -583,7 +591,7 @@ export function makeLaunchBay() {
   // the parked transport; slid out so its near side sits right past the zone
   loadBuildModel(new URL('./plane-grey.glb', import.meta.url).href).then((g) => {
     const holder = parkPlane(THREE, g.scene, {
-      x: ZONE.x + 10, z: ZONE.z, rotY: -.32,
+      x: ZONE.x + 8, z: ZONE.z, rotY: -.32,
       side: { w: 4.4, h: 4.4, z: 6.0, y: 3.55 }, w2: { w: 6.6, z: 5.6, y: 2.15 },
       texBase: new URL('./tex/', import.meta.url).href,
     });
@@ -614,7 +622,7 @@ export function makeLaunchBay() {
     });
     holder.updateMatrixWorld(true);
     const bb = new THREE.Box3().setFromObject(holder);
-    holder.position.x += (ZONE.x + 2.6) - bb.min.x;
+    holder.position.x += (ZONE.x + 2.0) - bb.min.x;
     visual.add(holder); extras.push(holder);
   }).catch((e) => { console.warn('[hall] plane failed', e); });
   ensureQuiet(['br2_prop_tree']).then(() => {
@@ -639,11 +647,11 @@ export function makeLaunchBay() {
   texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = 8;
   const boardMat = new THREE.MeshBasicMaterial({ map: texture, transparent: true, side: THREE.DoubleSide });
   {
-    const b1 = new THREE.Mesh(new THREE.PlaneGeometry(15, 5.6), boardMat);
-    b1.position.set(front - .62, 13.15, 0); b1.rotation.y = -Math.PI / 2;
+    const b1 = new THREE.Mesh(new THREE.PlaneGeometry(10.5, 3.4), boardMat);
+    b1.position.set(front - .62, 11.2, 0); b1.rotation.y = -Math.PI / 2;
     visual.add(b1);
-    const b2 = new THREE.Mesh(new THREE.PlaneGeometry(11, 4.1), boardMat);
-    b2.position.set(-2, 13.0, -hw + .86); b2.rotation.y = 0;
+    const b2 = new THREE.Mesh(new THREE.PlaneGeometry(8.5, 2.8), boardMat);
+    b2.position.set(-2, 11.1, -hw + .86); b2.rotation.y = 0;
     visual.add(b2);
   }
   let last = '';
@@ -708,10 +716,10 @@ export function makeLaunchBay() {
     m.position.set(x, y, z); m.rotation.y = rotY; visual.add(m);
     signTexList.push(tex);
   };
-  addSign('CHECK-IN 1-6', 4.6, 1.05, back + .86, 3.0, -14, Math.PI / 2);
-  addSign('CHECK-IN 1-6', 4.6, 1.05, back + .86, 3.0, 14, Math.PI / 2);
-  addSign('GATE 01', 4.2, 1.05, front - .5, 4.95, 15.2, -Math.PI / 2, { accent: '#ffd479' });
-  addSign('BOARDING  >  GATE 01', 5.6, 1.35, front - 6.0, 8.6, 0, -Math.PI / 2, { accent: '#ffd479' });
+  addSign('CHECK-IN 1-6', 4.4, 1.0, back + .86, 3.0, -10.5, Math.PI / 2);
+  addSign('CHECK-IN 1-6', 4.4, 1.0, back + .86, 3.0, 10.5, Math.PI / 2);
+  addSign('GATE 01', 4.0, 1.0, front - .5, 4.9, 14.6, -Math.PI / 2, { accent: '#ffd479' });
+  addSign('BOARDING  >  GATE 01', 5.2, 1.25, front - 6.0, 8.3, 0, -Math.PI / 2, { accent: '#ffd479' });
 
   // ============================ door gust ==================================
   const streakCount = 18, gustPos = new Float32Array(streakCount * 18), gustAlpha = new Float32Array(streakCount * 6);
@@ -752,15 +760,19 @@ export function makeLaunchBay() {
 
   // ============================ queue wiring ==============================
   // main.js stays exactly as Build 191 shipped it: it calls bay.step(elapsed)
-  // every queue frame and already has the normal deployment path behind
-  // `timing.done` (ensureWorld + startMatch + transport drop). This module
-  // drives the 25 s gate, the GO GO GO shout, the red/blue marker, the HUD
-  // counter and the YOU LOST bounce through that contract, and reaches the
-  // local queue avatar through main's own hook (window.__entryTest.queue).
+  // every queue frame and bay.show({phase, progress, left, solo}), and the
+  // normal deployment path (ensureWorld + startMatch + transport drop) sits
+  // behind `timing.done`. This module drives the 25 s gate, the GO GO GO
+  // shout, the red/blue marker, the HUD counter and the YOU LOST bounce
+  // through that contract. The queue avatar is found in world.scene (the
+  // skinned character the bay runtime adds); the runtime's own walk box
+  // (x -20..26, |z| < 20) contains the whole hall, the shutter and the
+  // marker, so the avatar is never bounced back while boarding.
   const doc = (typeof document !== 'undefined' && document.createElement) ? document : null;
-  const win = (typeof window !== 'undefined') ? window : null;
   let hud = null, hudLab = null, hudBig = null, hudSub = null, hudKey = '';
-  let goCue = false, lost = false, lostTimer = 0, lastQ = null;
+  let goCue = false, lost = false, lostTimer = 0, lastStepAt = 0, lastT = 0;
+  let shown = { phase: 'loading', progress: null, solo: false };
+  let avatarGroup = null;
   let gogo = null;
   try {
     if (typeof Audio === 'function') {
@@ -831,8 +843,7 @@ export function makeLaunchBay() {
       if (token !== lostTimer) return;
       el.classList.remove('on');
       const btn = doc.getElementById('brcancel');
-      const cur = win && win.__entryTest && win.__entryTest.queue;
-      if (btn && cur) btn.click();   // main's own cancel -> returnToPlay() -> lobby
+      if (btn) btn.click();   // main's own cancel -> returnToPlay() -> lobby
       setTimeout(() => {
         if (token !== lostTimer) return;
         const t = ensureEl('brHallToast');
@@ -841,37 +852,25 @@ export function makeLaunchBay() {
       }, 120);
     }, 2300);
   }
-  // runtime/bay.js bounces the queue avatar back inside the old 46 m airbase box
-  // (p.copy(q.spawn) then q.m.vel.set(0,0,0)). The hall needs the whole airfield,
-  // so those two calls are swallowed and the position is clamped by hand below.
-  function guardAvatar(q, av) {
-    if (!av || !av.m || !av.m.pos) return;
-    const sp = av.spawn;
-    if (sp && typeof THREE.Vector3 === 'function') {
-      const NP = class extends THREE.Vector3 {
-        copy(v) { if (v === sp) { this._hallBlocked = true; return this; } return super.copy(v); }
-      };
-      const np = new NP(av.m.pos.x, av.m.pos.y, av.m.pos.z);
-      const NV = class extends THREE.Vector3 {
-        set(x, y, z) { if (np._hallBlocked) { np._hallBlocked = false; return this; } return super.set(x, y, z); }
-      };
-      const nv = new NV(av.m.vel.x, av.m.vel.y, av.m.vel.z);
-      if (isFinite(np.x) && isFinite(np.z)) { av.m.pos = np; av.m.vel = nv; }
-    }
-    // start on the medallion in the middle of the hall, facing the shutter
-    if (isFinite(av.m.pos.x) && isFinite(av.m.pos.z)) { av.m.pos.x = spawn.x; av.m.pos.z = spawn.z; }
-    if (sp && sp.set) sp.set(spawn.x, isFinite(av.m.pos.y) ? av.m.pos.y : (sp.y || 0), spawn.z);
+  function nowMs() { return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now(); }
+  function hasSkinned(o) {
+    let found = false;
+    if (o && o.traverse) o.traverse((c) => { if (c.isSkinnedMesh) found = true; });
+    return found;
   }
-  function readQueue() {
-    const q = (win && win.__entryTest && win.__entryTest.queue) || null;
-    if (!q) { if (lastQ) { lastQ = null; hideHud(); } return null; }
-    if (q !== lastQ) {
-      lastQ = q; goCue = false; lost = false; lostTimer++; hideHud();
-      if (q.avatar) { q.__hallGuard = true; guardAvatar(q, q.avatar); }
-      return q;
+  function findAvatar() {
+    if (avatarGroup && avatarGroup.parent) return avatarGroup;
+    avatarGroup = null;
+    const scene = world && world.scene;
+    if (!scene) return null;
+    for (const c of scene.children) {
+      if (c === visual || c === collision) continue;
+      if (!hasSkinned(c)) continue;
+      const p = c.position;
+      if (Math.abs(p.x) > 30 || Math.abs(p.z) > 24) continue;
+      avatarGroup = c; break;
     }
-    if (q.avatar && !q.__hallGuard) { q.__hallGuard = true; guardAvatar(q, q.avatar); }
-    return q;
+    return avatarGroup;
   }
   function playGogo() {
     if (!gogo) return;
@@ -881,11 +880,25 @@ export function makeLaunchBay() {
       if (pr && pr.catch) pr.catch(() => { console.warn('[hall] go-go-go playback blocked'); });
     } catch (e) { console.warn('[hall] go-go-go', e); }
   }
+  function paintHud(t, timing) {
+    if (!shown || shown.phase !== 'launch') {
+      const lab = shown && shown.phase === 'build' ? 'BUILDING MAP' : 'PREPARING MAP';
+      const pct = shown && shown.progress != null ? Math.round(clamp(shown.progress, 0, 1) * 100) + '%' : '...';
+      setHud(lab, pct, 'IRONHOWL INTERNATIONAL · DEPARTURES', '');
+    } else if (t < LAUNCH_SECONDS) {
+      setHud('DEPARTURE IN', String(timing.left), 'IRONHOWL INTERNATIONAL · DEPARTURES', timing.left <= 5 ? 'warn' : '');
+    } else if (t < LAUNCH_SECONDS + BOARD_SECONDS) {
+      setHud('GO GO GO', String(timing.boardLeft), 'BOARD THE PLANE · GATE 01', 'go');
+    }
+  }
 
   // ============================ api ========================================
   function step(elapsed = 0, seconds = LAUNCH_SECONDS, boardSeconds = BOARD_SECONDS) {
-    const q = readQueue();
+    const now = nowMs();
+    if (now - lastStepAt > 450) { goCue = false; lost = false; lostTimer++; avatarGroup = null; hideHud(); }
+    lastStepAt = now;
     const t = Math.max(0, elapsed || 0);
+    lastT = t;
     const timing = launchTiming(t, LAUNCH_SECONDS, BOARD_SECONDS);
     const slide = timing.door * (leafZ + doorHalf + 1.2);
     leafMeshes[0].position.z = -leafZ - slide;
@@ -910,49 +923,35 @@ export function makeLaunchBay() {
       zoneBeam.material.opacity = zt * (.05 + .04 * pulse);
     }
     showGust(t, timing.door, LAUNCH_SECONDS);
-    // ---- queue avatar: airfield clamp, boarding zone, timeout ----
+    // ---- queue flow ----
     let done = false;
-    const av = q && q.avatar;
-    if (av && av.m && av.m.pos) {
-      const p = av.m.pos;
-      if (!isFinite(p.x) || !isFinite(p.z) || p.y < -9) {
-        p.x = spawn.x; p.z = spawn.z;
-        if (av.spawn && isFinite(av.spawn.y)) p.y = av.spawn.y;
-        if (av.m.vel) av.m.vel.set(0, 0, 0);
-      } else if (p.x < -34 || p.x > 100 || Math.abs(p.z) > 59) {
-        p.x = clamp(p.x, -34, 100); p.z = clamp(p.z, -59, 59);
-        if (av.m.vel) { av.m.vel.x = 0; av.m.vel.z = 0; }
-      }
+    const launched = shown && shown.phase === 'launch';
+    if (launched && t >= LAUNCH_SECONDS && t < LAUNCH_SECONDS + BOARD_SECONDS && !lost) {
+      const av = findAvatar();
+      if (av && inZone(av.position.x, av.position.z)) { done = true; lost = true; hideHud(); }
     }
-    if (q) {
-      if (q.ready && timing.open && !lost && av && av.m && av.m.pos && inZone(av.m.pos.x, av.m.pos.z)) {
-        done = true; lost = true; hideHud();
-      } else if (q.ready && timing.phase === 'timeout' && !lost) {
-        lost = true; hideHud(); triggerLost();
-      } else if (!lost) {
-        if (!q.ready) {
-          setHud(q.preparing ? 'BUILDING MAP' : 'PREPARING MAP',
-            q.progress == null ? '...' : Math.round(clamp(q.progress, 0, 1) * 100) + '%',
-            'IRONHOWL INTERNATIONAL · DEPARTURES', '');
-        } else if (timing.phase === 'wait') {
-          setHud('DEPARTURE IN', String(timing.left), 'IRONHOWL INTERNATIONAL · DEPARTURES', timing.left <= 5 ? 'warn' : '');
-        } else if (timing.phase === 'board') {
-          setHud('GO GO GO', String(timing.boardLeft), 'BOARD THE PLANE · GATE 01', 'go');
-        }
-      }
-      if (q.ready && timing.open && !goCue) { goCue = true; playGogo(); }
-    } else hideHud();
-    const left = timing.phase === 'wait' ? timing.left : timing.phase === 'board' ? timing.boardLeft : 0;
+    if (launched && t >= LAUNCH_SECONDS + BOARD_SECONDS && !lost) {
+      lost = true; hideHud(); triggerLost();
+    }
+    if (!lost) paintHud(t, timing);
+    if (launched && t >= LAUNCH_SECONDS && !goCue) { goCue = true; playGogo(); }
+    const left = t < LAUNCH_SECONDS ? timing.left : timing.boardLeft;
     return { left, door: timing.door, open: timing.open, boardLeft: timing.boardLeft, phase: timing.phase, done, cinematic: false };
   }
   function inZone(x, z) {
     if (x === undefined || z === undefined) return false;
     return Math.hypot(x - ZONE.x, z - ZONE.z) <= ZONE.r;
   }
+  function show(opts) {
+    shown = opts || { phase: 'loading', progress: null, solo: false };
+    drawBoard(shown);
+    const timing = launchTiming(lastT, LAUNCH_SECONDS, BOARD_SECONDS);
+    if (!lost) paintHud(lastT, timing);
+  }
   function frameDoor(camera) {
     // stand in the shutter mouth looking out at the parked plane
     camera.position.set(front - 6.5, 1.95, 0);
-    camera.lookAt(front + 34, 4.4, 1);
+    camera.lookAt(front + 30, 4.4, 1);
   }
   function dispose() {
     for (const t of [texture, muralTex, bannerTex, emblemTex, wordTex, stepsTex, zoneTex]) t.dispose();
@@ -968,5 +967,5 @@ export function makeLaunchBay() {
   applyTextures();
   drawBoard();
   step();
-  return { visual, collision, show: drawBoard, step, frameDoor, dispose, applyTextures, inZone, launchTiming, zone: ZONE, hall: HALL };
+  return { visual, collision, show, step, frameDoor, dispose, applyTextures, inZone, launchTiming, zone: ZONE, hall: HALL };
 }
