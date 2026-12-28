@@ -1522,32 +1522,27 @@ let lobbyWheel = null;
 // icon-only wheel (max 12 slices, close button in the middle), a slice makes
 // them perform it, and the pet wheel keeps a small PETS button for swapping.
 const LOBBY_WHEEL_ICON = 'builds/125-finished-game-v15-audio/icons/wheel/';
-const LOBBY_PET_MOVES = [
-  ['hop', 'Hop'], ['spin', 'Spin'], ['shake', 'Shake'],
-  ['wiggle', 'Wiggle'], ['bow', 'Bow'], ['bounce', 'Bounce'],
-];
-const LOBBY_PET_MOVE_DUR = { hop: 1.45, spin: 1.5, shake: 1.25, wiggle: 1.35, bow: 1.5, bounce: 1.35 };
-function lobbyPetIconKey(name) {
-  const n = String(name || '').toLowerCase();
-  if (n.includes('walk')) return 'walk';
-  if (n.includes('run')) return 'run';
-  if (n.includes('sniff')) return 'sniff';
-  if (n.includes('bark')) return 'bark';
-  if (n.includes('attack') || n.includes('bite')) return 'attack';
-  if (n.includes('lay') || n.includes('lie')) return 'laydown';
-  if (n.includes('restless')) return 'restless';
-  if (n.includes('ready')) return 'ready';
-  if (n.includes('getup') || n.includes('get_up')) return 'getup';
-  if (n.includes('hit')) return 'hit';
-  if (n.includes('die') || n.includes('death')) return 'die';
-  if (n.includes('idle')) return 'idle';
-  if (n.includes('wiggle') || n.includes('dance')) return 'wiggle';
-  return 'paw';
-}
-function lobbyPetClipLabel(name) {
+// Each pet wheel lists only the clips its own GLB carries (same filter as the
+// renderer: T-pose and the redundant DieLoop skipped). Names match the rendered
+// icon files in icons/wheel/.
+const LOBBY_PET_CLIP_ICONS = {
+  pet_carrot: ['pet-carrot-1', 'pet-carrot-2'],
+  pet_leminha: ['pet-leminha-idle'],
+  pet_puppy: ['pet-puppy-walk', 'pet-puppy-run', 'pet-puppy-idle-lay-down', 'pet-puppy-idle-energetic'],
+  pet_doberman: ['pet-doberman-walk', 'pet-doberman-sniff', 'pet-doberman-run', 'pet-doberman-restless', 'pet-doberman-ready', 'pet-doberman-idle', 'pet-doberman-hit', 'pet-doberman-getup', 'pet-doberman-die', 'pet-doberman-barking', 'pet-doberman-bark', 'pet-doberman-attack'],
+};
+const LOBBY_PET_SKIP_CLIP = /tpose|t_pose|^HoundALL_DieLoop$/i;
+function lobbyPetClipLabel(name, index) {
   const raw = String(name || '').replace(/^[^|]*\|/, '').replace(/[A-Za-z0-9]+ALL_/i, '')
     .replace(/[_-]+/g, ' ').replace(/([a-z])([A-Z0-9])/g, '$1 $2').trim();
-  return raw || 'Idle';
+  if (!raw || /^armature ?action$/i.test(raw)) return 'Idle';
+  if (/^animation \d+$/i.test(raw)) return 'Animation ' + (index + 1);
+  return raw;
+}
+function lobbyPetClipIcon(modelKey, index) {
+  const names = LOBBY_PET_CLIP_ICONS[modelKey] || [];
+  const base = names[index] || `${String(modelKey || 'pet').replace(/^pet_/, 'pet-')}-${index + 1}`;
+  return `${LOBBY_WHEEL_ICON}${base}.webp`;
 }
 function lobbyDanceEntries() {
   const out = [];
@@ -1556,35 +1551,24 @@ function lobbyDanceEntries() {
     out.push({ id, kind: 'bay', name: meta ? meta[0] : id, icon: `builds/125-finished-game-v15-audio/icons/hud/emote-${id}.webp` });
   }
   for (const [id, name] of MUSE_DANCES) {
-    out.push({ id, kind: 'muse', name, icon: `${LOBBY_WHEEL_ICON}muse-${id.replace(/^muse_/, '')}.svg` });
+    out.push({ id, kind: 'muse', name, icon: `${LOBBY_WHEEL_ICON}muse-${id.replace(/^muse_/, '')}.webp` });
   }
   return out.slice(0, 12); // Fares: 12 slices at most
 }
 function lobbyPetEntries() {
   return lobby.petAnim ? lobby.petAnim.entries.slice(0, 12) : [];
 }
-function resetLobbyPetInner(pa) {
-  pa.inner.position.copy(pa.basePos);
-  pa.inner.rotation.copy(pa.baseRot);
-  pa.inner.scale.copy(pa.baseScale);
-}
-function stopLobbyPetAction(pa) {
-  if (pa.activeAction) { pa.activeAction.stop(); pa.activeAction = null; }
-  if (pa.baseAction) { pa.baseAction.enabled = true; pa.baseAction.setEffectiveWeight(1); pa.baseAction.play(); }
-}
 function setupLobbyPetAnim(pet, modelKey, inner, norm) {
   const gltf = A.gltf[modelKey];
   const rawClips = (gltf && gltf.animations) || [];
-  const byName = new Map();
+  const clips = [];
   for (const clip of rawClips) {
-    if (!clip || !(clip.duration > 0) || /tpose|t_pose/i.test(clip.name || '')) continue;
-    const key = String(clip.name || '');
-    const prev = byName.get(key);
-    if (!prev || clip.duration > prev.duration) byName.set(key, clip);
+    if (!clip || !(clip.duration > 0)) continue;
+    if (LOBBY_PET_SKIP_CLIP.test(String(clip.name || ''))) continue;
+    if (!clips.includes(clip)) clips.push(clip);
   }
-  const unique = [...byName.values()];
   let baseClip = null, baseScore = -1;
-  for (const clip of unique) {
+  for (const clip of clips) {
     const n = String(clip.name || '').toLowerCase();
     let sc = -1;
     if (n.includes('idleenergetic')) sc = 10;
@@ -1593,7 +1577,7 @@ function setupLobbyPetAnim(pet, modelKey, inner, norm) {
     else if (n.includes('idle')) sc = 3;
     if (sc > baseScore) { baseScore = sc; baseClip = clip; }
   }
-  if (!baseClip && unique.length === 1) baseClip = unique[0];
+  if (!baseClip && clips.length) baseClip = clips[0];
   const mixer = new THREE.AnimationMixer(inner);
   const actions = new Map();
   const actionFor = (clip) => {
@@ -1608,22 +1592,15 @@ function setupLobbyPetAnim(pet, modelKey, inner, norm) {
     baseAction.clampWhenFinished = false;
     baseAction.play();
   }
-  const entries = [];
-  const clipEntries = unique.filter((c) => c !== baseClip).slice(0, 12).map((clip, i) => ({
-    id: 'clip-' + i, kind: 'clip', clip, name: lobbyPetClipLabel(clip.name),
-    icon: `${LOBBY_WHEEL_ICON}${lobbyPetIconKey(clip.name)}.svg`,
+  // Only this pet's own GLB clips go in its wheel; no shared procedural moves.
+  const entries = clips.slice(0, 12).map((clip, i) => ({
+    id: 'clip-' + i, kind: 'clip', clip,
+    name: lobbyPetClipLabel(clip.name, i),
+    icon: lobbyPetClipIcon(modelKey, i),
   }));
-  for (const e of clipEntries) entries.push(e);
-  if (entries.length < 8) {
-    for (const [move, label] of LOBBY_PET_MOVES) {
-      if (entries.length >= 8) break;
-      entries.push({ id: 'move-' + move, kind: 'move', move, name: label, icon: `${LOBBY_WHEEL_ICON}${move}.svg` });
-    }
-  }
   const pa = {
-    modelKey, mixer, actions, baseAction, baseClip, activeAction: null, move: null,
-    inner, basePos: inner.position.clone(), baseRot: inner.rotation.clone(), baseScale: inner.scale.clone(),
-    height: (pet.userData.lobbyBox && pet.userData.lobbyBox.y1) || 0.45,
+    modelKey, mixer, actions, baseAction, baseClip, activeAction: null,
+    inner, height: (pet.userData.lobbyBox && pet.userData.lobbyBox.y1) || 0.45,
     entries, timer: 25 + Math.random() * 15, lastId: null,
   };
   mixer.addEventListener('finished', (e) => {
@@ -1641,7 +1618,6 @@ function setupLobbyPetAnim(pet, modelKey, inner, norm) {
   lobby.petAnim = pa;
 }
 function playLobbyPetClip(pa, entry) {
-  if (pa.move) { pa.move = null; resetLobbyPetInner(pa); }
   if (pa.activeAction) { pa.activeAction.stop(); pa.activeAction = null; }
   const a = pa.actions.get(entry.clip) || pa.mixer.clipAction(entry.clip);
   pa.actions.set(entry.clip, a);
@@ -1656,49 +1632,27 @@ function playLobbyPetClip(pa, entry) {
   pa.activeAction = a;
   pa.lastId = entry.id;
 }
-function startLobbyPetMove(pa, entry) {
-  if (pa.activeAction) stopLobbyPetAction(pa);
-  pa.move = { kind: entry.move, t: 0, dur: LOBBY_PET_MOVE_DUR[entry.move] || 1.4 };
-  pa.lastId = entry.id;
-}
-function applyLobbyPetMove(pa, kind, u) {
-  const inner = pa.inner, h = pa.height;
-  let y = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1;
-  if (kind === 'hop') {
-    y = Math.abs(Math.sin(u * Math.PI * 2)) * h * 0.55;
-    sy = 1 + Math.sin(u * Math.PI * 4) * 0.07;
-  } else if (kind === 'spin') {
-    ry = u * Math.PI * 2;
-    y = Math.sin(u * Math.PI) * h * 0.22;
-  } else if (kind === 'shake') {
-    const k = 1 - u;
-    rz = Math.sin(u * Math.PI * 8) * 0.2 * k;
-    ry = Math.sin(u * Math.PI * 12) * 0.32 * k;
-  } else if (kind === 'wiggle') {
-    const k = 1 - u * 0.45;
-    rz = Math.sin(u * Math.PI * 6) * 0.26 * k;
-    ry = Math.sin(u * Math.PI * 6) * 0.24 * k;
-  } else if (kind === 'bow') {
-    rx = Math.sin(u * Math.PI) * 0.5;
-    y = -Math.sin(u * Math.PI) * h * 0.06;
-  } else if (kind === 'bounce') {
-    sy = 1 + Math.sin(u * Math.PI * 3) * 0.18 * (1 - u * 0.35);
-    sx = sz = 1 / Math.sqrt(Math.max(0.4, sy));
-    y = Math.abs(Math.sin(u * Math.PI * 3)) * h * 0.16;
-  }
-  inner.position.set(pa.basePos.x, pa.basePos.y + y, pa.basePos.z);
-  inner.rotation.set(pa.baseRot.x + rx, pa.baseRot.y + ry, pa.baseRot.z + rz);
-  inner.scale.set(pa.baseScale.x * sx, pa.baseScale.y * sy, pa.baseScale.z * sz);
-}
 function playLobbyPetEntry(entry) {
   const pa = lobby.petAnim;
   if (!pa || !entry) return;
-  if (entry.kind === 'move') startLobbyPetMove(pa, entry);
-  else if (entry.kind === 'clip' && entry.clip) playLobbyPetClip(pa, entry);
+  if (entry.kind === 'clip' && entry.clip) {
+    if (entry.clip === pa.baseClip) {
+      if (pa.activeAction) { pa.activeAction.stop(); pa.activeAction = null; }
+      if (pa.baseAction) {
+        pa.baseAction.reset();
+        pa.baseAction.setLoop(THREE.LoopRepeat, Infinity);
+        pa.baseAction.enabled = true;
+        pa.baseAction.setEffectiveWeight(1);
+        pa.baseAction.play();
+      }
+    } else {
+      playLobbyPetClip(pa, entry);
+    }
+  }
   pa.timer = 25 + Math.random() * 15;
 }
 function triggerRandomLobbyPetAnim(pa) {
-  const pool = pa.entries.filter((e) => e.id !== pa.lastId);
+  const pool = pa.entries.filter((e) => e.clip !== pa.baseClip && e.id !== pa.lastId);
   if (!pool.length) return;
   playLobbyPetEntry(pool[Math.floor(Math.random() * pool.length)]);
 }
@@ -1706,17 +1660,7 @@ function stepLobbyPetAnim(dt) {
   const pa = lobby.petAnim;
   if (!pa) return;
   pa.mixer.update(dt);
-  if (pa.move) {
-    pa.move.t += dt;
-    const u = Math.min(1, pa.move.t / pa.move.dur);
-    applyLobbyPetMove(pa, pa.move.kind, u);
-    if (u >= 1) {
-      pa.move = null;
-      resetLobbyPetInner(pa);
-      pa.timer = 25 + Math.random() * 15;
-    }
-  }
-  if (!pa.move && !pa.activeAction) {
+  if (!pa.activeAction) {
     pa.timer -= dt;
     if (pa.timer <= 0) {
       const busy = (lobbyWheel && lobbyWheel.isOpen()) || (lobbyZoom && lobbyZoom.active);
@@ -2948,7 +2892,8 @@ const DEFS_PET_OK = (k) => PET_KEYS.has(k);
   lobbyWheel = createLobbyWheel({
     getDanceEntries: () => lobbyDanceEntries(),
     getPetEntries: () => lobbyPetEntries(),
-    pawIcon: LOBBY_WHEEL_ICON + 'paw.svg',
+    pawIcon: LOBBY_WHEEL_ICON + 'pet-leminha-idle.webp',
+    getPetIcon: () => (lobby.petAnim && lobby.petAnim.entries && lobby.petAnim.entries[0] ? lobby.petAnim.entries[0].icon : LOBBY_WHEEL_ICON + 'pet-leminha-idle.webp'),
     onDance: (entry) => { void playLobbyDanceEntry(entry); },
     onPetAnim: (entry) => { playLobbyPetEntry(entry); },
     onPetSwap: () => { if (lobbyWheel) lobbyWheel.close(); if (lobbyZoom) lobbyZoom.openPet(); },

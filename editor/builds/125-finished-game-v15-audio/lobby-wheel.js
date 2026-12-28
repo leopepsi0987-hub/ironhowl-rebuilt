@@ -117,7 +117,7 @@ export function createLobbyWheel(opts) {
       choicesEl.appendChild(b);
     });
     petsBtn.classList.toggle('on', mode === 'pet');
-    const paw = opts.pawIcon || FALLBACK_ICON;
+    const paw = (opts.getPetIcon && opts.getPetIcon()) || opts.pawIcon || FALLBACK_ICON;
     const petImg = petsBtn.querySelector('img');
     if (petImg) petImg.src = paw;
   }

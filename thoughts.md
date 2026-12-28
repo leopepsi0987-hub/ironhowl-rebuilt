@@ -408,3 +408,28 @@ What I built:
 Untouched: weapon/tab zoom, car 3/4 zoom, shield framing, badge offset 1.8 and
 height 0.95, camera numbers, baked shadow, the four perf flags, the gap-fix
 backdrop, the rack. No build number change (Build 125 folder only).
+
+## 2026-12-28 — Pally — Lobby wheel: per-pet own clips, rendered icons instead of SVG stick figures
+
+Fares on his phone after the wheels: each pet wheel showed the shared
+procedural moves (hop/spin/shake/wiggle/bow/bounce) instead of only that pet's
+own clips, and the slice icons were still the white SVG pictograms. Fixed both.
+
+- **Pet clips from the GLBs (read from editor/models/pets/*.glb):**
+  - leminha: 1 clip — Armature|ArmatureAction (2.5 s).
+  - carrot (Nibbles): 2 clips, both named Animation 1 (4.0 s, different
+    keyframes; the old by-name dedupe dropped one).
+  - puppy: PuppyALL_Walk, Run, IdleLayDown, IdleEnergetic (TPOSE filtered).
+  - doberman: WalkLoop, Sniff, RunLoop, Restless, Ready2, Idle, Hit, GetUp, Die,
+    Barking, Bark1, Attack (Tpose and redundant DieLoop filtered).
+  Each pet's wheel is built only from its own clips now; no shared moves, no
+  padding to 8 slices. The random idle timer still picks only non-base clips.
+- **Icons are rendered from the models themselves.** Generated 24 transparent
+  128x128 webp thumbnails with a three.js r160 generator page (SkeletonUtils
+  clone, AnimationMixer posed at one frame, RoomEnvironment PMREM, 4 lights):
+  19 pet-clip poses (pet-leminha-idle, pet-carrot-1/2, pet-puppy-*, 12
+  pet-doberman-*), plus the 5 muse dance poses from runtime/muse.js on
+  operative-gold-v1 (muse-step_hip_hop, chicken, twist, ymca, macarena). Bay
+  dances keep the existing icons/hud/emote-*.webp. Old icons/wheel/*.svg
+  deleted; the PETS pill uses the current pet's rendered icon instead of paw.svg.
+- The temporary generator page editor/wheel-icon-gen.html was removed on close.
