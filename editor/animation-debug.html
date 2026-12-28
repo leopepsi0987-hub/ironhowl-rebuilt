@@ -67,7 +67,8 @@ const STAGES = [
   { name: 'Lobby',  file: 'lobby.js',   keys: ['anims'] },
   { name: 'Bay',    file: 'bay.js',     keys: ['anims_bay', 'animsx'] },
   { name: 'Match',  file: 'match.js',   keys: ['anims_combat', 'idlef', 'operative_jumps', 'mixamo_1', 'mixamo_2', 'mixamo_3', 'mixamo_4', 'mixamo_5', 'mixamo_6', 'mixamo_7', 'mixamo_8'] },
-  { name: 'Dances', file: 'classic.js', keys: ['dances', 'bay_dance_bboy', 'bay_dance_breakdance_1', 'bay_dance_breakdance_3', 'bay_dance_gangnam_style', 'bay_dance_hip_hop_dancing', 'bay_dance_robot_hip_hop', 'bay_dance_thriller'] },
+  // classic.js 'dances' holds the same 7 clips as the bay_dance_* keys, so it is left out here to avoid showing them twice
+  { name: 'Dances', file: 'classic.js', keys: ['bay_dance_bboy', 'bay_dance_breakdance_1', 'bay_dance_breakdance_3', 'bay_dance_gangnam_style', 'bay_dance_hip_hop_dancing', 'bay_dance_robot_hip_hop', 'bay_dance_thriller'] },
   { name: 'Muse',   file: 'muse.js',    keys: ['bay_dance_muse_chicken', 'bay_dance_muse_house', 'bay_dance_muse_macarena', 'bay_dance_muse_northern_soul', 'bay_dance_muse_robot_hip_hop', 'bay_dance_muse_samba', 'bay_dance_muse_step_hip_hop', 'bay_dance_muse_swing', 'bay_dance_muse_twist', 'bay_dance_muse_ymca'] }
 ];
 
