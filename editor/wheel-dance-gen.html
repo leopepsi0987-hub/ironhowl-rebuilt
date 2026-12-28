@@ -1,0 +1,355 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Dance wheel icon generator — generic gold pictograms</title>
+<style>
+  html,body{margin:0;background:#0b0f14;color:#e5e7eb;font:12px/1.35 ui-monospace,Menlo,monospace}
+  #wrap{padding:12px;width:1080px}
+  #status{margin-bottom:10px;color:#9fd3ff;font-size:14px}
+  .row{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+  .row .lbl{width:150px;color:#f5d489;font-weight:700}
+  .cell canvas{width:128px;height:128px;display:block;background:radial-gradient(circle,rgba(24,34,50,1) 0 28%,rgba(14,22,34,1) 29% 50%,rgba(8,13,22,.85) 51% 100%);border:1px solid #2c3850;border-radius:8px}
+  .cell span{display:block;font-size:9px;margin-top:2px;color:#b8c4d6;text-align:center}
+  #dl{margin-top:12px;padding:8px 14px;font:700 13px monospace;background:#f5d489;color:#201400;border:0;border-radius:6px;cursor:pointer;display:none}
+</style>
+<script type="importmap">
+{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/"}}
+</script>
+</head>
+<body>
+<div id="wrap">
+<div id="status">boot</div>
+<div id="grid"></div>
+<button id="dl">DOWNLOAD SHEET</button>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+
+const statusEl = document.getElementById('status');
+function setStatus(s){ statusEl.textContent = s; window.__genStatus = s; }
+window.addEventListener('error', e => { window.__genError = String(e.message || e); setStatus('ERROR ' + window.__genError); });
+window.addEventListener('unhandledrejection', e => { const r = e.reason; window.__genError = String(r && r.stack || r); setStatus('ERROR ' + window.__genError); });
+
+const Q = new URLSearchParams(location.search);
+const MODE = (Q.get('mode') || 'final').toLowerCase();
+const timeOverrides = {};
+for (const pair of (Q.get('times') || '').split(',')) {
+  const idx = pair.lastIndexOf(':');
+  if (idx > 0) timeOverrides[pair.slice(0, idx)] = parseFloat(pair.slice(idx + 1));
+}
+const DEFAULTS = {
+  bboy: 0.4, breakdance_1: 0.4, breakdance_3: 0.4, gangnam_style: 0.4,
+  hip_hop_dancing: 0.4, robot_hip_hop: 0.4, thriller: 0.4,
+  muse_step_hip_hop: 0.4, muse_chicken: 0.4, muse_twist: 0.4, muse_ymca: 0.4, muse_macarena: 0.4,
+};
+const DANCES = [
+  ['bboy', 'bay'], ['breakdance_1', 'bay'], ['breakdance_3', 'bay'], ['gangnam_style', 'bay'],
+  ['hip_hop_dancing', 'bay'], ['robot_hip_hop', 'bay'], ['thriller', 'bay'],
+  ['muse_step_hip_hop', 'muse'], ['muse_chicken', 'muse'], ['muse_twist', 'muse'],
+  ['muse_ymca', 'muse'], ['muse_macarena', 'muse'],
+];
+const CAND_FRACS = [0.10, 0.25, 0.40, 0.55, 0.70];
+
+const loader = new GLTFLoader();
+loader.setMeshoptDecoder(MeshoptDecoder);
+
+function loadGLB(url){
+  return new Promise((res, rej) => loader.load(url, res, undefined, err => rej(new Error('load ' + url + ': ' + (err && err.message || err)))));
+}
+
+const norm = n => String(n || '').toLowerCase().replace(/^mixamorig[:_]?/, '').replace(/[^a-z0-9]/g, '');
+function resolveBones(root){
+  const map = {};
+  root.traverse(o => {
+    const k = norm(o.name);
+    if (k && !map[k] && (o.isBone || /hip|spine|arm|leg|hand|foot|head|neck|toe|shoulder/i.test(k))) map[k] = o;
+  });
+  const pick = (...cands) => {
+    for (const c of cands) if (map[c]) return map[c];
+    for (const c of cands) for (const k of Object.keys(map)) if (k === c || k.endsWith(c)) return map[k];
+    return null;
+  };
+  return {
+    hips: pick('hips', 'pelvis', 'hip', 'root'),
+    spine: pick('spine2', 'spine1', 'spine', 'chest', 'upperchest'),
+    neck: pick('neck', 'neck1', 'neck01'),
+    head: pick('head', 'head1'),
+    lSh: pick('leftarm', 'leftshoulder', 'leftclavicle', 'larm'),
+    lEl: pick('leftforearm', 'leftlowerarm', 'leftelbow', 'lforearm'),
+    lHa: pick('lefthand', 'leftwrist', 'lhand'),
+    rSh: pick('rightarm', 'rightshoulder', 'rightclavicle', 'rarm'),
+    rEl: pick('rightforearm', 'rightlowerarm', 'rightelbow', 'rforearm'),
+    rHa: pick('righthand', 'rightwrist', 'rhand'),
+    lUp: pick('leftupleg', 'leftupperleg', 'leftthigh', 'lupleg'),
+    lKn: pick('leftleg', 'leftlowerleg', 'leftshin', 'leftknee', 'lleg'),
+    lFo: pick('leftfoot', 'leftankle', 'lfoot'),
+    lTo: pick('lefttoebase', 'lefttoe', 'ltoe'),
+    rUp: pick('rightupleg', 'rightupperleg', 'rightthigh', 'rupleg'),
+    rKn: pick('rightleg', 'rightlowerleg', 'rightshin', 'rightknee', 'rleg'),
+    rFo: pick('rightfoot', 'rightankle', 'rfoot'),
+    rTo: pick('righttoebase', 'righttoe', 'rtoe'),
+  };
+}
+const JKEYS = ['hips','spine','neck','head','lSh','lEl','lHa','rSh','rEl','rHa','lUp','lKn','lFo','lTo','rUp','rKn','rFo','rTo'];
+
+function readJoints(root){
+  const B = resolveBones(root);
+  const out = {};
+  const tmp = new THREE.Vector3();
+  for (const k of JKEYS) {
+    if (B[k]) { B[k].getWorldPosition(tmp); out[k] = tmp.clone(); }
+  }
+  return { B, J: out };
+}
+
+function poseOn(scene, clip, frac){
+  const root = SkeletonUtils.clone(scene);
+  root.updateMatrixWorld(true);
+  const before = readJoints(root).J.hips;
+  const mixer = new THREE.AnimationMixer(root);
+  const action = mixer.clipAction(clip);
+  action.reset(); action.play();
+  const dur = clip.duration || 1;
+  const t = Math.max(0, Math.min(dur - 0.001, dur * frac));
+  mixer.setTime(t);
+  root.updateMatrixWorld(true);
+  const after = readJoints(root);
+  const moved = before && after.J.hips ? before.distanceTo(after.J.hips) : 0;
+  return { root, B: after.B, J: after.J, moved };
+}
+
+// Fill any missing joints from neighbours so every pose draws the same figure.
+function completedJoints(J){
+  const v = k => J[k] || null;
+  const add = (a, b, s) => a.clone().add(b.clone().sub(a).multiplyScalar(s));
+  const out = { ...J };
+  if (!out.spine && out.hips && out.neck) out.spine = add(out.hips, out.neck, 0.55);
+  if (!out.hips && out.spine) out.hips = out.spine.clone().add(new THREE.Vector3(0, -0.22, 0));
+  if (!out.spine && out.hips) out.spine = out.hips.clone().add(new THREE.Vector3(0, 0.22, 0));
+  if (!out.neck && out.spine) out.neck = out.spine.clone().add(new THREE.Vector3(0, 0.16, 0));
+  if (!out.head && out.neck) out.head = out.neck.clone().add(new THREE.Vector3(0, 0.16, 0));
+  // shoulders / hips off the spine when bones are missing
+  const side = (out.lSh && out.rSh) ? out.rSh.clone().sub(out.lSh) : new THREE.Vector3(0.34, 0, 0);
+  if (!out.lSh && out.spine) out.lSh = out.spine.clone().addScaledVector(side, -0.5);
+  if (!out.rSh && out.spine) out.rSh = out.spine.clone().addScaledVector(side, 0.5);
+  const hipSide = (out.lUp && out.rUp) ? out.rUp.clone().sub(out.lUp) : new THREE.Vector3(0.2, 0, 0);
+  if (!out.lUp && out.hips) out.lUp = out.hips.clone().addScaledVector(hipSide, -0.5);
+  if (!out.rUp && out.hips) out.rUp = out.hips.clone().addScaledVector(hipSide, 0.5);
+  const chain = (top, mid, end) => {
+    if (!out[mid] && out[top] && out[end]) out[mid] = add(out[top], out[end], 0.5);
+  };
+  chain('lSh', 'lEl', 'lHa'); chain('rSh', 'rEl', 'rHa');
+  chain('lUp', 'lKn', 'lFo'); chain('rUp', 'rKn', 'rFo');
+  return out;
+}
+
+const YAW = 18 * Math.PI / 180;
+function project(J){
+  const ca = Math.cos(YAW), sa = Math.sin(YAW);
+  const out = {};
+  for (const k of JKEYS) {
+    const p = J[k]; if (!p) continue;
+    out[k] = {
+      x: p.x * ca + p.z * sa,
+      y: p.y,
+      z: -p.x * sa + p.z * ca,
+    };
+  }
+  return out;
+}
+
+function fitToIcon(proj){
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (const k of JKEYS) {
+    const p = proj[k]; if (!p) continue;
+    minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x);
+    minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y);
+  }
+  const w = Math.max(maxX - minX, 1e-3), h = Math.max(maxY - minY, 1e-3);
+  const scale = Math.min(94 / w, 100 / h);
+  const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+  const out = {};
+  for (const k of JKEYS) {
+    const p = proj[k]; if (!p) continue;
+    out[k] = {
+      x: 64 + (p.x - cx) * scale,
+      y: 64 - (p.y - cy) * scale,
+      z: p.z,
+    };
+  }
+  return out;
+}
+
+function drawIcon(ctx, J, size){
+  const k = size / 128;
+  ctx.save();
+  ctx.scale(k, k);
+  ctx.clearRect(0, 0, 128, 128);
+
+  // soft amber halo behind the figure
+  const halo = ctx.createRadialGradient(64, 60, 6, 64, 62, 62);
+  halo.addColorStop(0, 'rgba(250,190,86,0.20)');
+  halo.addColorStop(0.55, 'rgba(246,170,62,0.08)');
+  halo.addColorStop(1, 'rgba(246,170,62,0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath(); ctx.arc(64, 62, 62, 0, Math.PI * 2); ctx.fill();
+
+  const grad = ctx.createLinearGradient(0, 8, 0, 120);
+  grad.addColorStop(0, '#ffedb4');
+  grad.addColorStop(0.42, '#f7c660');
+  grad.addColorStop(0.78, '#e19a32');
+  grad.addColorStop(1, '#b96f1c');
+  const rim = 'rgba(26,14,4,0.94)';
+
+  const P = fitToIcon(project(J));
+
+  const units = [];
+  const cap = (a, b, w, kind) => {
+    if (!P[a] || !P[b]) return;
+    units.push({ t: 'cap', a: P[a], b: P[b], w, z: (P[a].z + P[b].z) / 2, kind });
+  };
+  // legs
+  cap('lUp', 'lKn', 12.2, 'thigh'); cap('lKn', 'lFo', 10.0, 'calf');
+  cap('rUp', 'rKn', 12.2, 'thigh'); cap('rKn', 'rFo', 10.0, 'calf');
+  if (P.lTo) cap('lFo', 'lTo', 7.6, 'foot'); else if (P.lFo) units.push({ t: 'dot', a: P.lFo, r: 5.6, z: P.lFo.z, kind: 'foot' });
+  if (P.rTo) cap('rFo', 'rTo', 7.6, 'foot'); else if (P.rFo) units.push({ t: 'dot', a: P.rFo, r: 5.6, z: P.rFo.z, kind: 'foot' });
+  // torso
+  cap('spine', 'hips', 17.5, 'torso');
+  cap('lSh', 'rSh', 11.5, 'shoulders');
+  cap('neck', 'head', 8.0, 'neck');
+  // arms
+  cap('lSh', 'lEl', 10.0, 'upperarm'); cap('lEl', 'lHa', 8.6, 'forearm');
+  cap('rSh', 'rEl', 10.0, 'upperarm'); cap('rEl', 'rHa', 8.6, 'forearm');
+  if (P.lHa) units.push({ t: 'dot', a: P.lHa, r: 5.8, z: P.lHa.z, kind: 'hand' });
+  if (P.rHa) units.push({ t: 'dot', a: P.rHa, r: 5.8, z: P.rHa.z, kind: 'hand' });
+  // head on top of the neck
+  if (P.head) units.push({ t: 'head', a: P.head, r: 10.8, z: P.head.z + 0.01, kind: 'head' });
+
+  units.sort((a, b) => a.z - b.z);
+
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  const drawStroke = (a, b, w) => {
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+    ctx.strokeStyle = rim; ctx.lineWidth = w + 3.4; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+    ctx.strokeStyle = grad; ctx.lineWidth = w; ctx.stroke();
+    // tiny glossy highlight along the upper part of the limb
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+    ctx.strokeStyle = 'rgba(255,247,214,0.22)'; ctx.lineWidth = Math.max(1.2, w * 0.2); ctx.stroke();
+  };
+  const drawDot = (a, r) => {
+    ctx.beginPath(); ctx.arc(a.x, a.y, r + 1.7, 0, Math.PI * 2); ctx.fillStyle = rim; ctx.fill();
+    ctx.beginPath(); ctx.arc(a.x, a.y, r, 0, Math.PI * 2); ctx.fillStyle = grad; ctx.fill();
+  };
+
+  for (const u of units) {
+    if (u.t === 'cap') drawStroke(u.a, u.b, u.w);
+    else if (u.t === 'dot') drawDot(u.a, u.r);
+    else if (u.t === 'head') {
+      ctx.beginPath(); ctx.arc(u.a.x, u.a.y, u.r + 2.2, 0, Math.PI * 2); ctx.fillStyle = rim; ctx.fill();
+      ctx.beginPath(); ctx.arc(u.a.x, u.a.y, u.r, 0, Math.PI * 2); ctx.fillStyle = grad; ctx.fill();
+      ctx.beginPath(); ctx.ellipse(u.a.x - 3.2, u.a.y - 3.6, 4.1, 3.0, -0.5, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,250,224,0.26)'; ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+function addRow(labelText, cells){
+  const row = document.createElement('div'); row.className = 'row';
+  const lbl = document.createElement('div'); lbl.className = 'lbl'; lbl.textContent = labelText;
+  row.appendChild(lbl);
+  for (const c of cells) {
+    const cell = document.createElement('div'); cell.className = 'cell';
+    cell.appendChild(c.canvas);
+    const sp = document.createElement('span'); sp.textContent = c.caption; cell.appendChild(sp);
+    row.appendChild(cell);
+  }
+  document.getElementById('grid').appendChild(row);
+}
+
+async function main(){
+  setStatus('loading operative...');
+  const opGltf = await loadGLB('models/operative-gold-v1.glb');
+  setStatus('loading muse motion...');
+  const museMod = await import('./builds/125-finished-game-v15-audio/runtime/muse.js');
+  window.__bones = [];
+  { const r = SkeletonUtils.clone(opGltf.scene); r.updateMatrixWorld(true); const B = resolveBones(r);
+    for (const k of JKEYS) window.__bones.push(k + '=' + (B[k] ? B[k].name : 'MISSING')); }
+  window.__clips = {};
+
+  const FRACS = MODE === 'cand' ? CAND_FRACS : [null];
+  const OUT = MODE === 'cand' ? 128 : 256;
+  const icons = [];
+  for (const [id, kind] of DANCES) {
+    setStatus('posing ' + id + '...');
+    let clip = null, ownScene = null, useOwn = false, opScene = opGltf.scene;
+    if (kind === 'bay') {
+      const g = await loadGLB('models/bay-dances/' + id + '.glb');
+      clip = g.animations && g.animations[0];
+      if (!clip) throw new Error('no clip for ' + id);
+      const probe = poseOn(opScene, clip, 0.4);
+      useOwn = probe.moved < 0.005;
+      if (useOwn) ownScene = g.scene;
+      window.__clips[id] = 'dur=' + clip.duration.toFixed(2) + ' tracks=' + clip.tracks.length +
+        ' movedOp=' + probe.moved.toFixed(4) + ' own=' + useOwn + ' t0=' + clip.tracks[0].name;
+    } else {
+      const clips = await museMod.createMotion(THREE, 'bay_dance_muse_' + id.replace(/^muse_/, ''));
+      clip = clips && clips[0];
+      if (!clip) throw new Error('no muse clip for ' + id);
+      const probe = poseOn(opScene, clip, 0.4);
+      window.__clips[id] = 'dur=' + clip.duration.toFixed(2) + ' movedOp=' + probe.moved.toFixed(4) + ' tracks=' + clip.tracks.length;
+    }
+    const outCells = [];
+    for (const fr of FRACS) {
+      const frac = fr !== null ? fr : (timeOverrides[id] != null ? timeOverrides[id] : DEFAULTS[id]);
+      const posed = poseOn(useOwn ? ownScene : opScene, clip, frac);
+      const J = completedJoints(posed.J);
+      const canvas = document.createElement('canvas');
+      canvas.width = OUT; canvas.height = OUT;
+      drawIcon(canvas.getContext('2d'), J, OUT);
+      outCells.push({ canvas, caption: MODE === 'cand' ? id + ' ' + frac.toFixed(2) : id });
+      if (MODE !== 'cand') icons.push({ id, canvas });
+    }
+    addRow(id, outCells);
+  }
+  let sheet;
+  if (MODE === 'cand') {
+    const W = CAND_FRACS.length * OUT, H = DANCES.length * OUT;
+    sheet = document.createElement('canvas'); sheet.width = W; sheet.height = H;
+    const sg = sheet.getContext('2d');
+    document.querySelectorAll('.row').forEach((row, r) => {
+      const canvases = row.querySelectorAll('canvas');
+      canvases.forEach((c, i) => sg.drawImage(c, i * OUT, r * OUT));
+    });
+    window.__sheetName = 'dance-candidates.png';
+  } else {
+    sheet = document.createElement('canvas'); sheet.width = 4 * OUT; sheet.height = 3 * OUT;
+    const sg = sheet.getContext('2d');
+    icons.forEach((it, i) => sg.drawImage(it.canvas, (i % 4) * OUT, Math.floor(i / 4) * OUT));
+    window.__sheetOrder = icons.map(it => it.id);
+    window.__sheetName = 'dance-icons-sheet.png';
+  }
+  window.__danceSheet = sheet;
+  document.getElementById('dl').style.display = 'inline-block';
+  setStatus('DONE ' + DANCES.length + ' dances (' + MODE + ')');
+}
+main().catch(err => { window.__genError = String(err && err.stack || err); setStatus('ERROR ' + (err && err.message || err)); });
+
+document.getElementById('dl').onclick = () => {
+  const s = window.__danceSheet;
+  if (!s) return;
+  const a = document.createElement('a');
+  a.download = window.__sheetName || 'dance-icons-sheet.png';
+  a.href = s.toDataURL('image/png');
+  document.body.appendChild(a); a.click(); a.remove();
+  window.__downloaded = true;
+};
+</script>
+</body>
+</html>
