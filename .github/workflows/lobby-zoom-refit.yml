@@ -13,7 +13,7 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
-      - name: Land lobby zoom refit: gun tabs, car 3/4, pet sizing
+      - name: Land lobby zoom refit (gun tabs, car 3/4, pet sizing)
         run: |
           set -e
           git fetch origin main
