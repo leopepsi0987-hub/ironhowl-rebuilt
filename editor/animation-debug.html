@@ -1,1 +1,258 @@
-PLACEHOLDER
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>IRONHOWL · animation debug</title>
+<style>
+  html,body{margin:0;height:100%;background:#0b1016;color:#e7edf4;font:14px/1.3 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow:hidden}
+  #gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  #status{position:fixed;top:8px;left:10px;right:10px;font-size:12px;color:#9fb0c3;white-space:pre-line;pointer-events:none;text-shadow:0 1px 2px #000}
+  #status.err{color:#ff8080}
+  #panel{position:fixed;left:8px;right:8px;bottom:8px;background:rgba(12,18,26,.86);border:1px solid #24384d;border-radius:12px;padding:8px;display:grid;gap:6px;backdrop-filter:blur(6px)}
+  select{width:100%;background:#132131;color:#e7edf4;border:1px solid #2c4763;border-radius:8px;padding:8px;font-size:14px}
+  .row{display:flex;align-items:center;gap:8px}
+  button{flex:0 0 auto;background:#1d324a;border:1px solid #3b5a7a;color:#e7edf4;border-radius:8px;padding:8px 12px;font-size:14px;font-weight:600}
+  button:active{background:#27425d}
+  #play{flex:1;background:#22405c}
+  .row input[type=range]{flex:1;min-width:0;accent-color:#7fd0ff}
+  #time,#spd,#info{font-size:12px;color:#9fb0c3;min-width:44px;text-align:right;font-variant-numeric:tabular-nums}
+  label{display:flex;align-items:center;gap:4px;font-size:12px;color:#9fb0c3}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="status">loading model…</div>
+<div id="panel">
+  <select id="clipSel"></select>
+  <div class="row">
+    <button id="prev" aria-label="Previous clip">◀</button>
+    <button id="play">PAUSE</button>
+    <button id="next" aria-label="Next clip">▶</button>
+  </div>
+  <div class="row"><input id="scrub" type="range" min="0" max="1" step="0.001" value="0"><span id="time">0.00</span></div>
+  <div class="row"><span style="font-size:12px;color:#9fb0c3">speed</span><input id="speed" type="range" min="0.1" max="2" step="0.05" value="1"><span id="spd">1.00×</span></div>
+  <div class="row"><label><input id="loop" type="checkbox" checked> loop</label><span id="info"></span></div>
+</div>
+<script type="importmap">
+{ "imports": {
+    "three": "./vendor/three.module.js",
+    "three/addons/loaders/GLTFLoader.js": "./vendor/loaders/GLTFLoader.js",
+    "three/addons/utils/SkeletonUtils.js": "./vendor/utils/SkeletonUtils.js"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const canvas = document.getElementById('gl');
+const statusEl = document.getElementById('status');
+const sel = document.getElementById('clipSel');
+const playBtn = document.getElementById('play');
+const prevBtn = document.getElementById('prev');
+const nextBtn = document.getElementById('next');
+const scrub = document.getElementById('scrub');
+const timeEl = document.getElementById('time');
+const speedEl = document.getElementById('speed');
+const spdEl = document.getElementById('spd');
+const loopEl = document.getElementById('loop');
+const infoEl = document.getElementById('info');
+
+const BASE = './builds/138-saltbreak-skydome/runtime/';
+const STAGES = [
+  { name: 'Lobby',  file: 'lobby.js',   keys: ['anims'] },
+  { name: 'Bay',    file: 'bay.js',     keys: ['anims_bay', 'animsx'] },
+  { name: 'Match',  file: 'match.js',   keys: ['anims_combat', 'idlef', 'operative_jumps', 'mixamo_1', 'mixamo_2', 'mixamo_3', 'mixamo_4', 'mixamo_5', 'mixamo_6', 'mixamo_7', 'mixamo_8'] },
+  { name: 'Dances', file: 'classic.js', keys: ['dances', 'bay_dance_bboy', 'bay_dance_breakdance_1', 'bay_dance_breakdance_3', 'bay_dance_gangnam_style', 'bay_dance_hip_hop_dancing', 'bay_dance_robot_hip_hop', 'bay_dance_thriller'] },
+  { name: 'Muse',   file: 'muse.js',    keys: ['bay_dance_muse_chicken', 'bay_dance_muse_house', 'bay_dance_muse_macarena', 'bay_dance_muse_northern_soul', 'bay_dance_muse_robot_hip_hop', 'bay_dance_muse_samba', 'bay_dance_muse_step_hip_hop', 'bay_dance_muse_swing', 'bay_dance_muse_twist', 'bay_dance_muse_ymca'] }
+];
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0d141c);
+scene.add(new THREE.HemisphereLight(0xdce9ff, 0x2a3440, 2.2));
+const sun = new THREE.DirectionalLight(0xffffff, 2.4);
+sun.position.set(3, 6, 4);
+scene.add(sun);
+scene.add(new THREE.GridHelper(8, 16, 0x35506a, 0x1d2d3c));
+const camera = new THREE.PerspectiveCamera(40, 1, 0.01, 500);
+
+let mixer = null, model = null, action = null;
+const list = [];
+let idx = -1, playing = true, duration = 0;
+const clock = new THREE.Clock();
+
+// ---- orbit (drag = rotate, wheel / pinch = zoom) ----
+const orbit = { yaw: 0.35, pitch: 0.12, dist: 3, target: new THREE.Vector3(0, 0.95, 0) };
+function fitCamera() {
+  const box = new THREE.Box3().setFromObject(model);
+  const size = box.getSize(new THREE.Vector3());
+  const c = box.getCenter(new THREE.Vector3());
+  const h = Math.max(size.y, 0.5);
+  orbit.target.set(c.x, c.y, c.z);
+  orbit.dist = h * 2.4;
+  const grid = scene.children.find(o => o.isGridHelper);
+  if (grid) grid.position.y = box.min.y;
+}
+function applyCamera() {
+  const { yaw, pitch, dist, target } = orbit;
+  camera.position.set(
+    target.x + Math.sin(yaw) * Math.cos(pitch) * dist,
+    target.y + Math.sin(pitch) * dist,
+    target.z + Math.cos(yaw) * Math.cos(pitch) * dist
+  );
+  camera.lookAt(target);
+}
+let px = 0, py = 0, down = false, pinch = 0;
+canvas.addEventListener('pointerdown', e => { down = true; px = e.clientX; py = e.clientY; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener('pointerup', e => { down = false; });
+canvas.addEventListener('pointermove', e => {
+  if (!down) return;
+  orbit.yaw -= (e.clientX - px) * 0.007;
+  orbit.pitch = Math.max(-0.6, Math.min(1.1, orbit.pitch + (e.clientY - py) * 0.006));
+  px = e.clientX; py = e.clientY;
+  applyCamera();
+});
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  orbit.dist = Math.max(0.3, Math.min(40, orbit.dist * (1 + Math.sign(e.deltaY) * 0.09)));
+  applyCamera();
+}, { passive: false });
+canvas.addEventListener('touchmove', e => {
+  if (e.touches.length === 2) {
+    const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    if (pinch) { orbit.dist = Math.max(0.3, Math.min(40, orbit.dist * (pinch / d))); applyCamera(); }
+    pinch = d;
+  }
+}, { passive: true });
+canvas.addEventListener('touchend', () => { pinch = 0; });
+
+// ---- clips ----
+function refreshOptions() {
+  const groups = new Map();
+  for (let i = 0; i < list.length; i++) {
+    const it = list[i];
+    if (!groups.has(it.stage)) groups.set(it.stage, []);
+    groups.get(it.stage).push(i);
+  }
+  sel.innerHTML = '';
+  for (const [stage, ids] of groups) {
+    const og = document.createElement('optgroup');
+    og.label = stage + ' (' + ids.length + ')';
+    for (const i of ids) {
+      const o = document.createElement('option');
+      o.value = String(i);
+      o.textContent = list[i].label;
+      og.appendChild(o);
+    }
+    sel.appendChild(og);
+  }
+  if (idx >= 0) sel.value = String(idx);
+}
+function play(i) {
+  if (!list.length) return;
+  idx = ((i % list.length) + list.length) % list.length;
+  sel.value = String(idx);
+  if (action) { action.stop(); mixer.stopAllAction(); action = null; }
+  const item = list[idx];
+  const clip = item.clip;
+  duration = clip.duration || 0;
+  action = mixer.clipAction(clip);
+  action.reset();
+  action.setLoop(loopEl.checked || duration <= 0 ? THREE.LoopRepeat : THREE.LoopOnce, loopEl.checked ? Infinity : 1);
+  action.clampWhenFinished = !loopEl.checked;
+  action.timeScale = parseFloat(speedEl.value);
+  action.play();
+  playing = true;
+  playBtn.textContent = 'PAUSE';
+  scrub.max = String(Math.max(0.001, duration));
+  scrub.value = '0';
+  timeEl.textContent = '0.00';
+  infoEl.textContent = duration.toFixed(2) + 's · ' + clip.tracks.length + ' tracks';
+}
+sel.addEventListener('change', () => play(parseInt(sel.value, 10)));
+prevBtn.addEventListener('click', () => play(idx - 1));
+nextBtn.addEventListener('click', () => play(idx + 1));
+playBtn.addEventListener('click', () => {
+  playing = !playing;
+  playBtn.textContent = playing ? 'PAUSE' : 'PLAY';
+});
+scrub.addEventListener('input', () => {
+  if (!action) return;
+  action.time = Math.min(duration, parseFloat(scrub.value));
+  mixer.update(0);
+  timeEl.textContent = action.time.toFixed(2);
+});
+speedEl.addEventListener('input', () => {
+  const v = parseFloat(speedEl.value);
+  spdEl.textContent = v.toFixed(2) + '×';
+  if (action) action.timeScale = v;
+});
+loopEl.addEventListener('change', () => {
+  if (action) action.setLoop(loopEl.checked ? THREE.LoopRepeat : THREE.LoopOnce, loopEl.checked ? Infinity : 1);
+});
+
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+
+function tick() {
+  requestAnimationFrame(tick);
+  const dt = Math.min(clock.getDelta(), 0.1);
+  if (mixer) mixer.update(playing ? dt : 0);
+  if (action && playing) {
+    const t = action.time;
+    scrub.value = String(t);
+    timeEl.textContent = t.toFixed(2);
+  }
+  renderer.render(scene, camera);
+}
+
+(async () => {
+  try {
+    const loader = new GLTFLoader();
+    const gltf = await loader.loadAsync('./models/operative-gold-v1.glb');
+    model = gltf.scene;
+    scene.add(model);
+    fitCamera();
+    applyCamera();
+    mixer = new THREE.AnimationMixer(model);
+    let loaded = 0, failed = 0;
+    statusEl.textContent = 'model loaded · loading animations…';
+    for (const stage of STAGES) {
+      let mod;
+      try { mod = await import(BASE + stage.file); }
+      catch (e) { failed++; statusEl.textContent = 'could not load ' + stage.file + ': ' + e.message; continue; }
+      for (const key of stage.keys) {
+        try {
+          const clips = await mod.createMotion(THREE, key);
+          for (const clip of clips) list.push({ stage: stage.name, key, label: key + ' · ' + clip.name, clip });
+          loaded++;
+        } catch (e) { failed++; console.warn('clip key failed', key, e); }
+        statusEl.textContent = 'loading ' + stage.name + ' · ' + list.length + ' clips';
+      }
+      refreshOptions();
+      if (idx < 0 && list.length) play(0);
+    }
+    statusEl.textContent = list.length + ' clips loaded' + (failed ? ' · ' + failed + ' parts failed' : '');
+    refreshOptions();
+    if (idx < 0 && list.length) play(0);
+    if (!list.length) statusEl.classList.add('err');
+    tick();
+  } catch (e) {
+    statusEl.textContent = 'failed: ' + (e && e.message ? e.message : e);
+    statusEl.classList.add('err');
+    console.error(e);
+  }
+})();
+</script>
+</body>
+</html>
