@@ -136,8 +136,8 @@ function hillField(x, z) {
 // the rest of the island; the canyon is cut into the new land between cities.
 const TRENCH = {
   halfWidth: 16,
-  depth: 13,
-  wallRun: 22,
+  depth: 16,
+  wallRun: 9,   // steep walls: this has to read as a trench, not a valley
   points: [
     [-118, 258], [-96, 226], [-70, 190], [-44, 158], [-18, 128],
     [4, 96], [16, 62], [10, 26], [-6, -4],
@@ -328,6 +328,10 @@ export async function composeSaltbreakSpread(renderer, THREE) {
     }
     return { cl: best, d: bd };
   };
+  // The sea plane sits at y=0, so any inland point that dips below it shows up
+  // as a lake. Where the original map was dry land, the rebuilt ground is held
+  // just above the waterline; real coastline is left alone.
+  const SEA_GUARD = 0.8;
   const sample = (X, Z) => {
     const { cl, d } = nearestPlate(X, Z);
     let gapY = newLandY(X, Z);
@@ -340,7 +344,9 @@ export async function composeSaltbreakSpread(renderer, THREE) {
     const g = tint(X / k, Z / k);
     const gapKind = src.kind(X / k, Z / k);
     const kind0 = gapKind === null ? GRASS_KIND : gapKind;
-    if (!cl) return { y: gapY, u: gapU, v: gapV, kind: kind0, gap: 1, ...g };
+    const dryLand = (src.height(X / k, Z / k) ?? 0) > 0.5;
+    const keepDry = (y) => (dryLand ? Math.max(y, SEA_GUARD) : y);
+    if (!cl) return { y: keepDry(gapY), u: gapU, v: gapV, kind: kind0, gap: 1, ...g };
     // plate sample: the original terrain at the matching original position
     const lx = cl.cx + (X - cl.newX);
     const lz = cl.cz + (Z - cl.newZ);
@@ -348,10 +354,11 @@ export async function composeSaltbreakSpread(renderer, THREE) {
     const pu = src.uvU(lx, lz);
     const pv = src.uvV(lx, lz);
     const pk = src.kind(lx, lz);
-    if (py === null) return { y: gapY, u: gapU, v: gapV, kind: kind0, gap: 1, ...g };
+    if (py === null) return { y: keepDry(gapY), u: gapU, v: gapV, kind: kind0, gap: 1, ...g };
     const w = smooth((d - cl.r) / SPREAD.ring);   // 0 on the plate, 1 in the new land
+    const y = keepDry(lerp(py, gapY, w));
     return {
-      y: lerp(py, gapY, w),
+      y,
       u: w < 0.5 ? pu : gapU,
       v: w < 0.5 ? pv : gapV,
       kind: lerp(pk, kind0, w),
@@ -465,6 +472,7 @@ export async function composeSaltbreakSpread(renderer, THREE) {
       if (!st) { flush(); continue; }
       const t = trenchField(st.x / k, st.z / k);
       if (t.d < TRENCH.halfWidth + TRENCH.wallRun - 4) { flush(); continue; } // the canyon interrupts the road
+      if (st.y < 1.0) { flush(); continue; }                                 // never lay road over water
       run.push(st);
     }
     flush();
