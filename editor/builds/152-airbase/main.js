@@ -3319,7 +3319,7 @@ function frame(dt, doRender, rawDt) {
         else if (!un && p.weapon.melee && p.mover.grounded && hSpeed <= 1 && !p.mover.crouched && !p.mover.prone) an = p.weapon.id==='axe'&&A.clips.mx_axe_idle?'mx_axe_idle':'melee_idle';
         else if(!p.mover.grounded){
           const forward=hSpeed>2.5&&input.move.y>.20;
-          an=un?choose(p.mover.vel.y< -1?'mx_fall_unarmed':'mx_jump_unarmed','jump_unarmed'):
+          an=un?choose((p._airT||0)>1.4?'mx_fall_unarmed':'mx_jump_unarmed','jump_unarmed'):
             (p._airT||0)>1.4?'freefall':pistol?choose(forward?'mx_pistol_jump_run':'mx_pistol_jump','pistol_jump'):
             choose(forward?'mx_jump_forward':'mx_rifle_jump','rifle_jump');
         }
