@@ -38,12 +38,16 @@
 { "imports": {
     "three": "./vendor/three.module.js",
     "three/addons/loaders/GLTFLoader.js": "./vendor/loaders/GLTFLoader.js",
+    "three/addons/loaders/KTX2Loader.js": "./builds/138-saltbreak-skydome/ktx2-compatible.js",
+    "three/addons/libs/meshopt_decoder.module.js": "./vendor/libs/meshopt_decoder.module.js",
     "three/addons/utils/SkeletonUtils.js": "./vendor/utils/SkeletonUtils.js"
 } }
 </script>
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const canvas = document.getElementById('gl');
 const statusEl = document.getElementById('status');
@@ -77,7 +81,8 @@ scene.add(new THREE.HemisphereLight(0xdce9ff, 0x2a3440, 2.2));
 const sun = new THREE.DirectionalLight(0xffffff, 2.4);
 sun.position.set(3, 6, 4);
 scene.add(sun);
-scene.add(new THREE.GridHelper(8, 16, 0x35506a, 0x1d2d3c));
+const grid = new THREE.GridHelper(8, 16, 0x35506a, 0x1d2d3c);
+scene.add(grid);
 const camera = new THREE.PerspectiveCamera(40, 1, 0.01, 500);
 
 let mixer = null, model = null, action = null;
@@ -94,8 +99,11 @@ function fitCamera() {
   const h = Math.max(size.y, 0.5);
   orbit.target.set(c.x, c.y, c.z);
   orbit.dist = h * 2.4;
-  const grid = scene.children.find(o => o.isGridHelper);
-  if (grid) grid.position.y = box.min.y;
+  camera.near = Math.max(0.001, h / 500);
+  camera.far = h * 120;
+  camera.updateProjectionMatrix();
+  grid.position.y = box.min.y;
+  grid.scale.setScalar(h / 1.8);
 }
 function applyCamera() {
   const { yaw, pitch, dist, target } = orbit;
@@ -219,6 +227,8 @@ function tick() {
 (async () => {
   try {
     const loader = new GLTFLoader();
+    loader.setMeshoptDecoder(MeshoptDecoder);
+    loader.setKTX2Loader(new KTX2Loader().setTranscoderPath('./vendor/basis/').detectSupport(renderer));
     const gltf = await loader.loadAsync('./models/operative-gold-v1.glb');
     model = gltf.scene;
     scene.add(model);
