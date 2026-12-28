@@ -253,6 +253,9 @@ export async function composeSaltbreakSpread(renderer, THREE) {
   };
   const newLandY = (X, Z) => {
     const rim = naturalY(X, Z);
+    // never cut a channel through the sea: a trench over water reads as a slot
+    // in the seabed, and the route only makes sense where there is land
+    if (rim < 1.2) return rim;
     const t = trenchField(X / k, Z / k);
     if (t.wall >= 1 || t.ramp <= 0) return rim;
     // floor sits a fixed depth under the rim of this station, so the trench also
@@ -366,7 +369,9 @@ export async function composeSaltbreakSpread(renderer, THREE) {
     const { cl, d } = nearestPlate(X, Z);
     let gapY = newLandY(X, Z);
     const road = roadAt(X, Z);
-    if (road && road.d < ROAD_FLAT) gapY = lerp(road.y, gapY, smooth(road.d / ROAD_FLAT));
+    const tCut = trenchField(X / k, Z / k);
+    const inCut0 = tCut.d < TRENCH.halfWidth + TRENCH.wallRun + 1 && tCut.ramp > 0;
+    if (road && road.d < ROAD_FLAT && !inCut0) gapY = lerp(road.y, gapY, smooth(road.d / ROAD_FLAT));
     const gapU = X * UV_PER_M, gapV = Z * UV_PER_M;
     const tint = (x, z) => ({
       cr: src.colR(x, z) ?? 1, cg: src.colG(x, z) ?? 1, cb: src.colB(x, z) ?? 1,
@@ -375,7 +380,12 @@ export async function composeSaltbreakSpread(renderer, THREE) {
     const gapKind = src.kind(X / k, Z / k);
     const kind0 = gapKind === null ? GRASS_KIND : gapKind;
     const dryLand = (src.height(X / k, Z / k) ?? 0) > 0.5;
-    const keepDry = (y) => (dryLand ? Math.max(y, SEA_GUARD) : y);
+    // the sea guard used to fill the trench straight back in: on dry land every
+    // sample was clamped up to 0.8 m, so a 16 m cut came out as flat ground.
+    // Inside the cut the floor is allowed to sit far below the waterline.
+    const tHere = trenchField(X / k, Z / k);
+    const inCut = tHere.d < TRENCH.halfWidth + TRENCH.wallRun + 1 && tHere.ramp > 0;
+    const keepDry = (y) => (dryLand && !inCut ? Math.max(y, SEA_GUARD) : y);
     if (!cl) return { y: keepDry(gapY), u: gapU, v: gapV, kind: kind0, gap: 1, ...g };
     // plate sample: the original terrain at the matching original position
     const lx = cl.cx + (X - cl.newX);
