@@ -1,0 +1,123 @@
+name: lobby-zoom-pet-cap
+on:
+  push:
+    paths:
+      - .github/workflows/lobby-zoom-pet-cap.yml
+permissions:
+  contents: write
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Land Nibbles pet size cap and close the lobby zoom claim
+        run: |
+          set -e
+          git fetch origin main
+          git reset --hard origin/main
+          git config user.name "pally-bot"
+          git config user.email "pally-bot@users.noreply.github.com"
+          D=editor/builds/125-finished-game-v15-audio
+          echo "019fe471a6ac02d409f39a1556c9aaccbf8bf9afaa8ef6f40c418beb6e46d2ef  $D/main.js" | sha256sum -c -
+          python3 - <<'PYEOF'
+          import sys
+          D = "editor/builds/125-finished-game-v15-audio"
+          p = D + "/main.js"
+          s = open(p, encoding="utf-8").read()
+          old1 = """// transform. Each pet is then sized from its own bound box to a lobby
+          // envelope (<= 0.8 m tall, <= 0.9 m footprint), base on the pad, centred.
+          """
+          new1 = """// transform. Each pet is then sized from its own bound box to a lobby
+          // envelope (<= 0.8 m tall, <= 0.9 m footprint), base on the pad, centred.
+          // Nibbles (carrot) is the exception: it keeps its pre-refit size (longest
+          // side 0.42 m) and only the oversized skinned pets are pulled down.
+          """
+          old2 = """const PET_LOBBY_MAX_H = 0.8;
+          const PET_LOBBY_MAX_FOOT = 0.9;
+          const petNormCache = new Map();
+          """
+          new2 = """const PET_LOBBY_MAX_H = 0.8;
+          const PET_LOBBY_MAX_FOOT = 0.9;
+          // Nibbles (carrot) keeps its old 0.42 m size (Fares: the only pet that
+          // already looked normal). Only the oversized skinned pets (leminha, puppy,
+          // doberman) get pulled down to the lobby envelope.
+          const PET_CARROT_SIZE = 0.42;
+          const petNormCache = new Map();
+          """
+          old3 = "  const s = Math.min(PET_LOBBY_MAX_H / h, PET_LOBBY_MAX_FOOT / foot);\n"
+          new3 = """  const s = modelKey === 'pet_carrot'
+              ? PET_CARROT_SIZE / Math.max(size.x, size.y, size.z, 1e-3)
+              : Math.min(PET_LOBBY_MAX_H / h, PET_LOBBY_MAX_FOOT / foot);
+          """
+          for o in (old1, old2, old3):
+              assert s.count(o) == 1, ("main.js patch anchor count", s.count(o))
+          s = s.replace(old1, new1).replace(old2, new2).replace(old3, new3)
+          open(p, "w", encoding="utf-8").write(s)
+
+          c = "don't step on me .MD"
+          t = open(c, encoding="utf-8").read()
+          head = "### Lobby zoom framing, weapon tabs, pet size fit (Build 125)"
+          assert t.count(head) == 1
+          i = t.index(head)
+          tail = t[i:]
+          assert tail.count("| OPEN |") == 1, ("claim row OPEN count", tail.count("| OPEN |"))
+          tail = tail.replace("| OPEN |", "| CLOSED |", 1)
+          hand = "Direct to main (one-shot workflow, pally-bot); claimed before any file was written. |"
+          assert tail.count(hand) == 1, ("claim handoff count", tail.count(hand))
+          tail = tail.replace(hand, "Direct to main (one-shot workflow, pally-bot); claimed before any file was written; landed 34e04cf5, Nibbles 0.42 m cap in the follow-up commit. |", 1)
+          t = t[:i] + tail
+          open(c, "w", encoding="utf-8").write(t)
+
+          q = "thoughts.md"
+          m = open(q, encoding="utf-8").read()
+          assert "Lobby zoom refit: gun close-up with tabs" not in m
+          if not m.endswith("\n"):
+              m += "\n"
+          m += """
+          ## 2026-12-28 — Pally — Lobby zoom refit: gun close-up with tabs, car 3/4 fit, pets sized and skinned right
+
+          Fares on his phone after the zoom pass: the weapon zoom framed all three rack
+          guns from far, the car zoom cut the car off, two pets were huge (only feet in
+          frame) and the leminha snail showed only its eyes. Landed in 34e04cf5.
+
+          - **Gun close-up.** The zoom now solves the pose from the tapped gun's own part
+            boxes so the gun fills ~70% of the frame (the binding screen axis) and, on a
+            portrait phone, rolls the camera up so one rack gun stands along the tall
+            screen axis. While zoomed the panel shows AK47 / M4A1 / AWM tabs to switch
+            guns; tapping a gun on the rack still opens that gun, and the finish chips
+            follow the selected weapon.
+          - **Car 3/4.** The car zoom moved to a side-front 3/4 direction and re-solves
+            its frame every frame while the turntable turns slowly (0.02 rad/s), so the
+            whole 4.4 m body stays lengthwise in frame instead of filling the shot.
+          - **Pets.** Skinned pets are cloned with SkeletonUtils so each clone binds its
+            own cloned bones (a plain clone(true) shared the source skeleton, which is why
+            the two dogs rendered huge and the snail's body sat at the origin and only its
+            eyes showed). Each pet is sized from its own bound box to a lobby envelope
+            (<= 0.8 m tall, <= 0.9 m footprint), base on the pad, centred; the sized box
+            is also what picking and framing use (`userData.lobbyBox`).
+          - **Nibbles.** The new envelope scaled every pet up: Nibbles (carrot) went from
+            ~0.42 m to ~0.8 m, about 1.9x its old size, and Fares said it was the only pet
+            that looked normal. Follow-up: the carrot keeps the old rule (longest side
+            0.42 m) and only the three oversized skinned pets (leminha, puppy, doberman)
+            are pulled down to the envelope.
+
+          The shield zoom (badge 1.8 / 0.95), the camera numbers, baked lighting, the four
+          perf flags and the rack positions are unchanged. Static: node --check clean; the
+          browser look on the live page (zoom=car, pet=leminha, zoom=gun1 at 1280x720) is
+          the next check after this cap.
+          """
+          open(q, "w", encoding="utf-8").write(m)
+          print("patched ok")
+          PYEOF
+          node --input-type=module --check < $D/main.js
+          grep -q "PET_CARROT_SIZE" $D/main.js
+          grep -q "const s = modelKey === 'pet_carrot'" $D/main.js
+          grep -q "| CLOSED |" "don't step on me .MD"
+          git add -A
+          git rm -q .github/workflows/lobby-zoom-pet-cap.yml
+          git diff --cached --stat
+          git commit -m "Build 125 lobby: keep Nibbles at 0.42 m, normalise only the oversized pets"
+          git push origin HEAD:main
