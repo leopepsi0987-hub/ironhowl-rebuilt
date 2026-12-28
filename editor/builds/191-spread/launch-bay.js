@@ -15,11 +15,14 @@ import { world } from './world.js';
 // +X is the departure axis (door end), same as every earlier bay, so the queue
 // avatar, the door cinematic and the camera framing keep working.
 //
-// Phone cost: every static surface is merged per material into one draw call
-// and uses MeshBasicMaterial with hand-drawn Frostline Bay canvases (no dynamic
-// lights on the room; grime, panel seams and lamp pools are painted in).
-// Per-frame work is the two door leaves + their colliders, the status lamps,
-// the pulsing ground marker and the door gust.
+// Phone cost: every static surface is a real CC0 photo KTX2 tile (the repo's
+// lobby-tex + arena tiles) tinted to the Frostline Bay lobby's dark steel-blue
+// palette, merged per material into one indexed draw call and rendered with
+// unlit MeshBasicMaterial (no dynamic lights on the room; the light pools and
+// grime sit on one transparent floor overlay). Geometry is welded + indexed
+// (positions/UVs only, no normals to upload) and the hidden duplicates are
+// cut. Per-frame work is the two door leaves + their colliders, the status
+// lamps, the pulsing ground marker and the door gust.
 //
 // Voice credit: audio/go-go-go.mp3 is "Go Go Go - (Version 2) Northern British
 // Soldier" by theuncertainman, freesound.org/s/402643, CC BY 4.0.
@@ -55,27 +58,40 @@ export const ZONE = Object.freeze({ x: 25.4, z: 0, r: 2.5 });
 const TEX = (f) => new URL('./tex/' + f, import.meta.url).href;
 
 function mergeInto(target, geom, matrix) {
-  const g = geom.index ? geom.toNonIndexed() : geom;
-  if (matrix) g.applyMatrix4(matrix);
-  target.push(g);
+  if (matrix) geom.applyMatrix4(matrix);
+  target.push(geom);
 }
+// Meshopt-style geometry pass: weld every material bucket into ONE indexed
+// buffer of positions + UVs only (the whole hall is unlit MeshBasicMaterial,
+// so normals are never read and are not uploaded). Identical vertices are
+// deduped, so a box is 24 vertices instead of 36, and the index buffer keeps
+// the GPU vertex cache warm. Same triangles, fewer vertices and one draw call
+// per material.
 function mergedGeometry(list) {
+  const pos = [], uvs = [], idx = [];
+  const seen = new Map();
   let count = 0;
-  for (const g of list) count += g.attributes.position.count;
-  const pos = new Float32Array(count * 3), nor = new Float32Array(count * 3), uv = new Float32Array(count * 2);
-  let o = 0;
   for (const g of list) {
-    const n = g.attributes.position.count;
-    pos.set(g.attributes.position.array.subarray(0, n * 3), o * 3);
-    if (g.attributes.normal) nor.set(g.attributes.normal.array.subarray(0, n * 3), o * 3);
-    if (g.attributes.uv) uv.set(g.attributes.uv.array.subarray(0, n * 2), o * 2);
-    o += n;
+    const p = g.attributes.position, u = g.attributes.uv, index = g.index;
+    const n = index ? index.count : p.count;
+    for (let i = 0; i < n; i++) {
+      const k = index ? index.getX(i) : i;
+      const x = p.getX(k), y = p.getY(k), z = p.getZ(k);
+      const tu = u ? u.getX(k) : 0, tv = u ? u.getY(k) : 0;
+      const key = Math.round(x * 512) + ',' + Math.round(y * 512) + ',' + Math.round(z * 512) + ',' + Math.round(tu * 1024) + ',' + Math.round(tv * 1024);
+      let id = seen.get(key);
+      if (id === undefined) {
+        id = count++; seen.set(key, id);
+        pos.push(x, y, z); uvs.push(tu, tv);
+      }
+      idx.push(id);
+    }
     g.dispose();
   }
   const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  out.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  out.setIndex(idx);
   out.computeBoundingSphere();
   return out;
 }
@@ -98,13 +114,6 @@ export function makeLaunchBay() {
   const wordTex = new THREE.TextureLoader().load(TEX('word.webp'));
   wordTex.colorSpace = THREE.SRGBColorSpace; wordTex.anisotropy = 8;
 
-  // ---- Frostline Bay palette (the same art direction as the lobby,
-  // editor/builds/125-finished-game-v15-audio/lobby-scene.js): dark steel-blue
-  // hangar, hand-drawn grime canvases, panel seams and bolts, olive/amber
-  // hazard chevrons, warm amber rim strips and painted lamp pools. The hall
-  // stays unlit MeshBasicMaterial (no per-pixel light loop on the phone), so
-  // the grime and the light pools are painted into the canvases and the floor
-  // overlay instead of coming from dynamic lights.
   const TAU = Math.PI * 2;
   const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return { c, x: c.getContext('2d') }; };
   const rng = (seed) => { let a = seed; return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
@@ -118,207 +127,6 @@ export function makeLaunchBay() {
     hallTex.push(t);
     return t;
   };
-  // worn slab floor: lobby floorCanvas tone with a steel-blue cast
-  function floorCanvas() {
-    const { c, x: g } = cv(1024, 1024); const r = rng(11);
-    g.fillStyle = '#121615'; g.fillRect(0, 0, 1024, 1024);
-    for (let py = 0; py < 2; py++) for (let px = 0; px < 2; px++) {
-      const x0 = px * 512, y0 = py * 512;
-      const tone = 56 + Math.floor(r() * 14);
-      g.fillStyle = `rgb(${tone - 8},${tone - 1},${tone + 4})`;
-      g.fillRect(x0 + 5, y0 + 5, 502, 502);
-      for (let i = 0; i < 130; i++) {
-        const x = x0 + 8 + r() * 496, y = y0 + 8 + r() * 496, rad = r() * 30 + 5;
-        g.fillStyle = r() < 0.5 ? `rgba(190,205,205,${(r() * 0.045).toFixed(3)})` : `rgba(0,0,0,${(r() * 0.08).toFixed(3)})`;
-        g.beginPath(); g.arc(x, y, rad, 0, TAU); g.fill();
-      }
-      for (let ry = y0 + 30; ry < y0 + 490; ry += 34) {
-        g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(x0 + 30, ry, 452, 3);
-        g.fillStyle = 'rgba(195,210,205,.11)'; g.fillRect(x0 + 30, ry + 3, 452, 2);
-        g.fillStyle = 'rgba(185,200,195,.06)';
-        for (let dx = x0 + 44; dx < x0 + 466; dx += 40) g.fillRect(dx, ry + 10, 14, 3);
-      }
-      g.fillStyle = 'rgba(195,210,205,.20)'; g.fillRect(x0 + 4, y0 + 4, 504, 3); g.fillRect(x0 + 4, y0 + 4, 3, 504);
-      g.fillStyle = 'rgba(0,0,0,.62)'; g.fillRect(x0 + 4, y0 + 506, 504, 5); g.fillRect(x0 + 506, y0 + 4, 5, 504);
-      for (let i = 0; i < 22; i++) {
-        const side = Math.floor(r() * 4);
-        let x = x0 + r() * 512, y = y0 + r() * 512;
-        if (side === 0) y = y0 + 8 + r() * 18; else if (side === 1) y = y0 + 486 + r() * 18;
-        else if (side === 2) x = x0 + 8 + r() * 18; else x = x0 + 486 + r() * 18;
-        g.strokeStyle = `rgba(205,215,205,${(0.08 + r() * 0.16).toFixed(2)})`; g.lineWidth = 1;
-        g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() * 70 - 35), y + (r() * 10 - 5)); g.stroke();
-      }
-      for (const bx of [x0 + 22, x0 + 490]) for (const by of [y0 + 22, y0 + 490]) {
-        g.fillStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.arc(bx + 1, by + 1, 5, 0, TAU); g.fill();
-        g.fillStyle = 'rgba(180,190,185,.42)'; g.beginPath(); g.arc(bx, by, 4, 0, TAU); g.fill();
-      }
-    }
-    for (let i = 0; i < 50; i++) {
-      const x = r() * 1024, y = r() * 1024, len = 30 + r() * 160, a = (r() - 0.5) * 1.2;
-      g.strokeStyle = r() < 0.5 ? `rgba(205,215,205,${(r() * 0.07).toFixed(3)})` : `rgba(0,0,0,${(r() * 0.14).toFixed(3)})`;
-      g.lineWidth = r() < 0.8 ? 1 : 2;
-      g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); g.stroke();
-    }
-    for (let i = 0; i < 14; i++) {
-      const x = r() * 1024, y = r() * 1024;
-      const rg = g.createRadialGradient(x, y, 4, x, y, 60 + r() * 90);
-      rg.addColorStop(0, `rgba(6,10,14,${(0.10 + r() * 0.14).toFixed(2)})`); rg.addColorStop(1, 'rgba(6,10,14,0)');
-      g.fillStyle = rg; g.fillRect(x - 160, y - 160, 320, 320);
-    }
-    return c;
-  }
-  // dark teal steel-panel walls (lobby wallCanvas: seams, recessed panels, bolts, stencils)
-  function wallCanvas() {
-    const { c, x: g } = cv(1024, 1024); const r = rng(21);
-    g.fillStyle = '#2d3835'; g.fillRect(0, 0, 1024, 1024);
-    for (let x = 0; x < 1024; x += 256) {
-      const lg = g.createLinearGradient(x, 0, x + 256, 0);
-      lg.addColorStop(0, 'rgba(255,255,255,.07)'); lg.addColorStop(0.1, 'rgba(255,255,255,.015)');
-      lg.addColorStop(0.85, 'rgba(0,0,0,.04)'); lg.addColorStop(1, 'rgba(0,0,0,.32)');
-      g.fillStyle = lg; g.fillRect(x, 0, 256, 1024);
-      g.fillStyle = 'rgba(0,0,0,.7)'; g.fillRect(x - 3, 0, 6, 1024);
-      g.fillStyle = 'rgba(185,200,190,.14)'; g.fillRect(x + 3, 0, 2, 1024);
-      for (let y = 36; y < 1024; y += 128) {
-        g.fillStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.arc(x + 22, y + 1, 4, 0, TAU); g.fill();
-        g.fillStyle = 'rgba(180,190,180,.32)'; g.beginPath(); g.arc(x + 22, y, 3, 0, TAU); g.fill();
-      }
-    }
-    for (const y of [0, 341, 682]) {
-      g.fillStyle = 'rgba(0,0,0,.62)'; g.fillRect(0, y, 1024, 5);
-      g.fillStyle = 'rgba(185,200,190,.12)'; g.fillRect(0, y + 5, 1024, 2);
-    }
-    for (let x = 0; x < 1024; x += 256) for (const y0 of [44, 385, 726]) {
-      const rg = g.createLinearGradient(0, y0, 0, y0 + 250);
-      rg.addColorStop(0, 'rgba(255,255,255,.055)'); rg.addColorStop(0.12, 'rgba(255,255,255,0)'); rg.addColorStop(1, 'rgba(0,0,0,.18)');
-      g.fillStyle = rg; g.fillRect(x + 28, y0, 200, 250);
-      g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 3; g.strokeRect(x + 28, y0, 200, 250);
-      g.strokeStyle = 'rgba(185,200,190,.09)'; g.lineWidth = 1; g.strokeRect(x + 31, y0 + 3, 196, 244);
-    }
-    g.font = '900 44px "Arial Narrow", Arial, sans-serif';
-    g.fillStyle = 'rgba(225,215,195,.10)';
-    g.fillText('F-02', 64, 480); g.fillText('NO STEP', 580, 812); g.fillText('GATE 01', 300, 140);
-    g.fillStyle = 'rgba(200,150,86,.24)'; g.fillRect(66, 500, 90, 10);
-    for (let i = 0; i < 70; i++) {
-      const x = r() * 1024, y = r() * 1024, len = 20 + r() * 120, a = (r() - 0.5) * 1.4;
-      g.strokeStyle = r() < 0.5 ? `rgba(215,210,195,${(r() * 0.08).toFixed(3)})` : `rgba(0,0,0,${(r() * 0.16).toFixed(3)})`;
-      g.lineWidth = r() < 0.8 ? 1 : 2;
-      g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); g.stroke();
-    }
-    for (let i = 0; i < 16; i++) {
-      const x = r() * 1024, y = r() * 1024;
-      const rg = g.createRadialGradient(x, y, 4, x, y, 50 + r() * 80);
-      rg.addColorStop(0, `rgba(5,9,14,${(0.08 + r() * 0.12).toFixed(2)})`); rg.addColorStop(1, 'rgba(5,9,14,0)');
-      g.fillStyle = rg; g.fillRect(x - 140, y - 140, 280, 280);
-    }
-    return c;
-  }
-  // brushed steel (lobby steelCanvas; tinted by each material's colour)
-  function steelCanvas() {
-    const { c, x: g } = cv(256, 256); const r = rng(41);
-    g.fillStyle = '#ced0cb'; g.fillRect(0, 0, 256, 256);
-    for (let y = 0; y < 256; y += 2) {
-      g.fillStyle = r() < 0.5 ? `rgba(255,255,255,${(r() * 0.08).toFixed(3)})` : `rgba(0,0,0,${(r() * 0.08).toFixed(3)})`;
-      g.fillRect(0, y, 256, 1);
-    }
-    for (let i = 0; i < 26; i++) {
-      const v = r() < 0.5 ? '255,255,255' : '0,0,0';
-      g.strokeStyle = `rgba(${v},${(0.05 + r() * 0.10).toFixed(2)})`; g.lineWidth = 1;
-      const x = r() * 256, y = r() * 256, len = 20 + r() * 90, a = (r() - 0.5) * 0.9;
-      g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); g.stroke();
-    }
-    for (let i = 0; i < 16; i++) {
-      const x = r() * 256, y = r() * 256, rad = 14 + r() * 40;
-      const rg = g.createRadialGradient(x, y, 1, x, y, rad);
-      rg.addColorStop(0, `rgba(26,30,28,${(0.06 + r() * 0.10).toFixed(2)})`); rg.addColorStop(1, 'rgba(26,30,28,0)');
-      g.fillStyle = rg; g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
-    }
-    return c;
-  }
-  // ribbed steel deck ceiling (lobby deckCanvas: 4x4 riveted panels)
-  function deckCanvas() {
-    const { c, x: g } = cv(1024, 1024); const r = rng(61); const P = 256;
-    g.fillStyle = '#5f6660'; g.fillRect(0, 0, 1024, 1024);
-    for (let py = 0; py < 4; py++) for (let px = 0; px < 4; px++) {
-      const x0 = px * P, y0 = py * P;
-      const tone = 92 + Math.floor(r() * 18);
-      g.fillStyle = `rgb(${tone + Math.floor((r() - 0.5) * 8)},${tone + 4},${tone})`;
-      g.fillRect(x0, y0, P, P);
-      for (let i = 0; i < 110; i++) {
-        const y = y0 + r() * P, x = x0 + r() * P, len = 12 + r() * 90;
-        g.strokeStyle = r() < 0.5 ? `rgba(255,255,255,${(r() * 0.05).toFixed(3)})` : `rgba(0,0,0,${(r() * 0.07).toFixed(3)})`;
-        g.lineWidth = 1;
-        g.beginPath(); g.moveTo(x, y); g.lineTo(x + len, y + (r() - 0.5) * 3); g.stroke();
-      }
-      for (let i = 0; i < 12; i++) {
-        const side = Math.floor(r() * 4);
-        let x = x0 + 8 + r() * (P - 16), y = y0 + 8 + r() * (P - 16);
-        if (side === 0) y = y0 + 5 + r() * 12; else if (side === 1) y = y0 + P - 5 - r() * 12;
-        else if (side === 2) x = x0 + 5 + r() * 12; else x = x0 + P - 5 - r() * 12;
-        g.strokeStyle = r() < 0.5 ? `rgba(210,215,205,${(0.08 + r() * 0.10).toFixed(2)})` : `rgba(20,24,22,${(0.10 + r() * 0.12).toFixed(2)})`;
-        g.lineWidth = 1 + r();
-        g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() * 26 - 13), y + (r() * 10 - 5)); g.stroke();
-      }
-      for (let i = 0; i < 4; i++) {
-        const x = x0 + r() * P, y = y0 + r() * P, rad = 18 + r() * 44;
-        const rg = g.createRadialGradient(x, y, 2, x, y, rad);
-        rg.addColorStop(0, `rgba(18,22,20,${(0.06 + r() * 0.08).toFixed(2)})`); rg.addColorStop(1, 'rgba(18,22,20,0)');
-        g.fillStyle = rg; g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
-      }
-    }
-    for (let p = 0; p < 4; p++) {
-      const q = p * P;
-      g.fillStyle = 'rgba(9,12,10,.9)'; g.fillRect(q, 0, 4, 1024); g.fillRect(0, q, 1024, 4);
-      g.fillStyle = 'rgba(214,220,212,.20)'; g.fillRect(q + 4, 0, 2, 1024); g.fillRect(0, q + 4, 1024, 2);
-      for (let i = 16; i < 1024; i += 32) {
-        for (const [x, y] of [[q + 2, i], [i, q + 2]]) {
-          g.fillStyle = 'rgba(8,10,9,.78)'; g.beginPath(); g.arc(x + 0.8, y + 0.8, 3.6, 0, TAU); g.fill();
-          g.fillStyle = '#7d857e'; g.beginPath(); g.arc(x, y, 2.9, 0, TAU); g.fill();
-          g.fillStyle = 'rgba(228,234,228,.6)'; g.beginPath(); g.arc(x - 0.9, y - 0.9, 1.0, 0, TAU); g.fill();
-        }
-      }
-    }
-    return c;
-  }
-  // dark stained timber for the counters and planters
-  function planksCanvas() {
-    const { c, x: g } = cv(512, 512); const r = rng(71);
-    g.fillStyle = '#231c15'; g.fillRect(0, 0, 512, 512);
-    for (let y = 0; y < 512; y += 64) {
-      const tone = 46 + Math.floor(r() * 16);
-      g.fillStyle = `rgb(${tone + 12},${tone},${tone - 8})`;
-      g.fillRect(0, y + 2, 512, 60);
-      for (let i = 0; i < 26; i++) {
-        const yy = y + 6 + r() * 50, len = 20 + r() * 120, xx = r() * 512;
-        g.strokeStyle = r() < 0.5 ? `rgba(255,225,180,${(r() * 0.07).toFixed(3)})` : `rgba(0,0,0,${(r() * 0.25).toFixed(3)})`;
-        g.lineWidth = 1;
-        g.beginPath(); g.moveTo(xx, yy); g.lineTo(xx + len, yy + (r() - 0.5) * 3); g.stroke();
-      }
-      g.fillStyle = 'rgba(0,0,0,.7)'; g.fillRect(0, y, 512, 3);
-      g.fillStyle = 'rgba(220,190,140,.08)'; g.fillRect(0, y + 3, 512, 1);
-    }
-    return c;
-  }
-  // exterior concrete (apron, walkway, dock): worn grey with joints and cracks
-  function concreteCanvas() {
-    const { c, x: g } = cv(512, 512); const r = rng(83);
-    g.fillStyle = '#5f6662'; g.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 26; i++) {
-      const x = r() * 512, y = r() * 512, rad = 16 + r() * 70;
-      g.fillStyle = r() < 0.5 ? `rgba(215,220,210,${(r() * 0.05).toFixed(3)})` : `rgba(0,0,0,${(r() * 0.10).toFixed(3)})`;
-      g.beginPath(); g.arc(x, y, rad, 0, TAU); g.fill();
-    }
-    g.strokeStyle = 'rgba(0,0,0,.42)'; g.lineWidth = 3;
-    g.strokeRect(0, 0, 512, 512); g.beginPath(); g.moveTo(256, 0); g.lineTo(256, 512); g.moveTo(0, 256); g.lineTo(512, 256); g.stroke();
-    g.strokeStyle = 'rgba(210,215,205,.08)'; g.lineWidth = 1;
-    g.beginPath(); g.moveTo(259, 0); g.lineTo(259, 512); g.moveTo(0, 259); g.lineTo(512, 259); g.stroke();
-    for (let i = 0; i < 34; i++) {
-      const x = r() * 512, y = r() * 512, len = 16 + r() * 90, a = (r() - 0.5) * 1.4;
-      g.strokeStyle = r() < 0.5 ? `rgba(215,220,210,${(r() * 0.06).toFixed(3)})` : `rgba(0,0,0,${(r() * 0.16).toFixed(3)})`;
-      g.lineWidth = 1;
-      g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); g.stroke();
-    }
-    return c;
-  }
   // lobby hazard chevron (olive/amber diagonals on near-black)
   function chevronCanvas() {
     const { c, x: g } = cv(256, 64);
@@ -337,40 +145,79 @@ export function makeLaunchBay() {
     return c;
   }
 
-  const steelMap = ctex(steelCanvas());
-  const M = (color, map) => new THREE.MeshBasicMaterial({ color, map });
-  const colors = {
-    floor: M(0xffffff, ctex(floorCanvas())),
-    wall: M(0xffffff, ctex(wallCanvas())),
-    panel: M(0x5c6862, steelMap),
-    steel: M(0x8b958d, steelMap),
-    deep: M(0x434c46, steelMap),
-    dark: basic(0x141817),
-    deck: M(0xb8c0ba, ctex(deckCanvas())),
-    wood: M(0xffffff, ctex(planksCanvas())),
-    apron: M(0xffffff, ctex(concreteCanvas())),
-    field: basic(0x77856a),
-    dirt: basic(0x9a8e76),
-    dock: M(0xdfe3df, ctex(concreteCanvas())),
-    seat: M(0x3c586c, steelMap),
-    brick: basic(0x4a423a),
-    door: M(0x68777a, steelMap),
-    glass: new THREE.MeshBasicMaterial({ color: 0x7ea7bb, transparent: true, opacity: 0.15, depthWrite: false, side: THREE.DoubleSide }),
-    trim: basic(0xb9b3a2),
-    inlay: basic(0x77807a),
-    amber: new THREE.MeshBasicMaterial({ color: 0xd08a44, toneMapped: false }),
-    light: new THREE.MeshBasicMaterial({ color: 0xffe7c2, toneMapped: false }),
-    crate: basic(0x4c3f2c), crateTop: basic(0x392f20), bagR: basic(0x5a2b28), bagB: basic(0x253a52),
-    bagG: basic(0x364a2c), chain: basic(0x5a625d),
-    cyan: new THREE.MeshBasicMaterial({ color: 0xf5dfbf, toneMapped: false }),
-    ring: basic(0x222a27), rock: basic(0x5c635f), leaf: basic(0x2f4a36), screen: basic(0x0b1c24),
-    lampOpen: new THREE.MeshBasicMaterial({ color: 0x6fe0c8, toneMapped: false }),
-    lampShut: new THREE.MeshBasicMaterial({ color: 0xe0893c, toneMapped: false }),
+  // ---- real CC0 photo KTX2 tile materials, tinted to the lobby's dark
+  // steel-blue palette (editor/lobby-tex/*.ktx2 + models/arenas/tex/*.ktx2).
+  // key: the assets.js KTX2 key; tint: multiplied over the photo; fallback:
+  // a bay tile already loaded in bayKeys so the first frames are textured
+  // while the extra tiles stream in.
+  const TILE = {
+    floor:  ['ff_tex_floor', 0x768481, 'arena_tex_bay-floor'],
+    wall:   ['ff_tex_wall',  0x5f776f, 'arena_tex_bay-steel'],
+    panel:  ['ff_tex_plate', 0x6a7871, 'arena_tex_bay-steel'],
+    steel:  ['ff_tex_steel', 0x9aa39b, 'arena_tex_bay-steel'],
+    deep:   ['ff_tex_steel', 0x4d5752, 'arena_tex_bay-steel'],
+    dark:   ['arena_tex_concrete', 0x232927, null],
+    deck:   ['ff_tex_deck',  0xa9b2ab, 'arena_tex_bay-steel'],
+    wood:   ['arena_tex_planks', 0x9a7c58, 'arena_tex_bay-floor'],
+    apron:  ['arena_tex_concrete', 0xa4aba6, null],
+    field:  ['arena_tex_orchard', 0x93a878, null],
+    dirt:   ['arena_tex_dust', 0xb0a184, null],
+    dock:   ['arena_tex_dock', 0xb8bfba, null],
+    seat:   ['ff_tex_steel', 0x3f5f75, 'arena_tex_bay-steel'],
+    brick:  ['arena_tex_bay-brick', 0x8a7666, null],
+    door:   ['arena_tex_bay-steel', 0x74827f, 'arena_tex_bay-steel'],
+    trim:   ['ff_tex_plate', 0xb9b3a2, 'arena_tex_concrete'],
+    inlay:  ['ff_tex_steel', 0x88908a, 'arena_tex_bay-steel'],
+    bagR:   ['arena_tex_burlap', 0xb04a42, null],
+    bagB:   ['arena_tex_burlap', 0x43689e, null],
+    bagG:   ['arena_tex_burlap', 0x63864e, null],
+    chain:  ['ff_tex_steel', 0x6b746e, 'arena_tex_bay-steel'],
+    ring:   ['ff_tex_steel', 0x2c3531, 'arena_tex_bay-steel'],
+    rock:   ['arena_tex_concrete', 0x7f8782, null],
+    leaf:   ['arena_tex_orchard', 0x4f7a52, null],
+    screen: ['arena_tex_bay-steel', 0x24444f, 'arena_tex_bay-steel'],
   };
-  // the procedural art is the final look; applyTextures stays for main.js's
-  // existing call contract
+  const TILE_SIZE = {
+    floor: 6, wall: 5.4, panel: 2.4, steel: 2.4, deep: 2.4, dark: 1.6,
+    deck: 4.5, wood: 2.0, apron: 9, field: 16, dirt: 5, dock: 3,
+    seat: 1.2, brick: 3, door: 2.2, trim: 1.2, inlay: 1.4,
+    bagR: 0.7, bagB: 0.7, bagG: 0.7, chain: 0.8, ring: 1.5,
+    rock: 1.5, leaf: 0.9, screen: 0.7,
+  };
+  const tileMats = [];
+  const colors = {};
+  for (const [label, [key, tint, fallback]] of Object.entries(TILE)) {
+    const mat = new THREE.MeshBasicMaterial({ color: tint });
+    colors[label] = mat;
+    tileMats.push({ mat, key, fallback });
+  }
+  colors.glass = new THREE.MeshBasicMaterial({ color: 0x7ea7bb, transparent: true, opacity: 0.15, depthWrite: false, side: THREE.DoubleSide });
+  colors.amber = new THREE.MeshBasicMaterial({ color: 0xd08a44, toneMapped: false });
+  colors.light = new THREE.MeshBasicMaterial({ color: 0xffe7c2, toneMapped: false });
+  colors.cyan = new THREE.MeshBasicMaterial({ color: 0xf5dfbf, toneMapped: false });
+  colors.lampOpen = new THREE.MeshBasicMaterial({ color: 0x6fe0c8, toneMapped: false });
+  colors.lampShut = new THREE.MeshBasicMaterial({ color: 0xe0893c, toneMapped: false });
+  const tilePrepared = new Set();
   function applyTextures() {
-    for (const mat of Object.values(colors)) if (mat && mat.isMeshBasicMaterial) mat.needsUpdate = true;
+    for (const { mat, key, fallback } of tileMats) {
+      const t = A.data[key] || (fallback ? A.data[fallback] : null) || null;
+      if (!t) continue;
+      if (!tilePrepared.has(t)) {
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        if (t.repeat && t.repeat.set) t.repeat.set(1, 1);
+        t.needsUpdate = true;
+        tilePrepared.add(t);
+      }
+      if (mat.map !== t) { mat.map = t; mat.needsUpdate = true; }
+    }
+  }
+  // main.js's bayKeys only guarantee the four arena bay tiles; quietly pull
+  // the rest of the CC0 photo tiles and swap each one in as it lands.
+  const BAY_KEYS = ['arena_tex_concrete', 'arena_tex_bay-brick', 'arena_tex_bay-floor', 'arena_tex_bay-steel'];
+  const EXTRA_TILES = [...new Set(Object.values(TILE).map((r) => r[0]))].filter((k) => !BAY_KEYS.includes(k));
+  let tileChain = Promise.resolve();
+  for (const key of EXTRA_TILES) {
+    tileChain = tileChain.then(() => ensureQuiet([key])).then(() => applyTextures()).catch(() => {});
   }
 
   // ---- tiny canvas textures (signage, departure screen, stair steps) ----
@@ -409,6 +256,7 @@ export function makeLaunchBay() {
   const buckets = new Map();
   const bucket = (label) => { if (!buckets.has(label)) buckets.set(label, []); return buckets.get(label); };
   const _m = new THREE.Matrix4(), _e = new THREE.Euler();
+  const tileOf = (label, tile) => (tile ?? TILE_SIZE[label] ?? 1);
   function tileUV(g, w, h, d, tile, tileV) {
     const uv = g.attributes.uv, dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
     for (let f = 0; f < 6; f++) for (let v = 0; v < 4; v++) {
@@ -418,26 +266,36 @@ export function makeLaunchBay() {
   }
   function addBox(label, w, h, d, x, y, z, { tile = null, tileV = null, rotY = 0, rotX = 0, rotZ = 0 } = {}) {
     const g = new THREE.BoxGeometry(w, h, d);
-    if (tile) tileUV(g, w, h, d, tile, tileV);
+    const tt = tileOf(label, tile);
+    tileUV(g, w, h, d, tt, tileV);
     _e.set(rotX, rotY, rotZ);
     _m.makeRotationFromEuler(_e); _m.setPosition(x, y, z);
     mergeInto(bucket(label), g, _m);
   }
-  function addCyl(label, r, len, x, y, z, axis = 'y', seg = 10) {
+  function addCyl(label, r, len, x, y, z, axis = 'y', seg = 8, tile = null) {
     const g = new THREE.CylinderGeometry(r, r, len, seg, 1, false);
+    const tt = tileOf(label, tile), uv = g.attributes.uv;
+    const ru = Math.max(0.25, (2 * Math.PI * r) / tt), rv = Math.max(0.25, len / tt);
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * ru, uv.getY(i) * rv);
     if (axis === 'x') g.rotateZ(Math.PI / 2);
     else if (axis === 'z') g.rotateX(Math.PI / 2);
     _m.identity(); _m.setPosition(x, y, z);
     mergeInto(bucket(label), g, _m);
   }
-  const addPlane = (label, w, h, x, y, z, rotY = 0, rotX = 0, rotZ = 0) => {
+  const addPlane = (label, w, h, x, y, z, rotY = 0, rotX = 0, rotZ = 0, tile = null) => {
     const g = new THREE.PlaneGeometry(w, h);
+    if (label !== 'banner') {
+      const tt = tileOf(label, tile), uv = g.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / tt, uv.getY(i) * h / tt);
+    }
     _e.set(rotX, rotY, rotZ);
     _m.makeRotationFromEuler(_e); _m.setPosition(x, y, z);
     mergeInto(bucket(label), g, _m);
   };
-  const addBall = (label, r, x, y, z, sx = 1, sy = 1, sz = 1) => {
-    const g = new THREE.IcosahedronGeometry(r, 1);
+  const addBall = (label, r, x, y, z, sx = 1, sy = 1, sz = 1, detail = 1, tile = null) => {
+    const g = new THREE.IcosahedronGeometry(r, detail);
+    const uv = g.attributes.uv, tt = tileOf(label, tile), sc = Math.max(0.5, (2 * r) / tt);
+    if (uv) for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * sc, uv.getY(i) * sc);
     g.scale(sx, sy, sz);
     _m.identity(); _m.setPosition(x, y, z);
     mergeInto(bucket(label), g, _m);
@@ -619,13 +477,13 @@ export function makeLaunchBay() {
 
   // ============================ roof =======================================
   addBox('deck', floorW, .5, floorD, midX, ceiling + .25, 0, { tile: 4.5 });
-  for (let x = back + 4; x <= front - 2; x += 6) {
+  for (let x = back + 4; x <= front - 2; x += 7) {
     for (const s of [-1, 1]) addBox('deep', .45, ceiling - .4, .45, x, (ceiling - .4) / 2, s * (hw - .8));
     addBox('steel', .4, .55, floorD - 1.2, x, ceiling - .55, 0, { tile: 3 });
     addBox('steel', .3, .4, floorD - 1.2, x, ceiling - .7, 0, { tile: 3 });
-    for (let z = -(hw - 2); z < hw - 2; z += 3) {
-      addBarYZ('deep', x, ceiling - .5, z, ceiling - .85, z + 1.5, .11);
-      addBarYZ('deep', x, ceiling - .85, z + 1.5, ceiling - .5, z + 3, .11);
+    for (let z = -(hw - 2); z < hw - 2; z += 4.2) {
+      addBarYZ('deep', x, ceiling - .5, z, ceiling - .85, z + 2.1, .11);
+      addBarYZ('deep', x, ceiling - .85, z + 2.1, ceiling - .5, z + 4.2, .11);
     }
   }
   for (const z of [-15, -10, -5, 0, 5, 10, 15]) addBox('deep', floorW - 2, .3, .3, midX, ceiling - .2, z);
@@ -733,6 +591,8 @@ export function makeLaunchBay() {
   for (const cz of [-13, -6.5, 0, 6.5, 13]) {
     addBox('wood', 1.5, 1.05, 7.6, back + 3.6, .525, cz, { tile: 2.2 });
     addBox('steel', 2.6, .12, 8.0, back + 3.5, 1.11, cz, { tile: 2.4 });
+    addBox('trim', .12, .16, 7.8, back + 4.66, 1.0, cz, { tile: 1.2 });
+    addBox('steel', .08, .22, 7.5, back + 4.36, .16, cz, { tile: 1.2 });
     addBox('deep', 1.3, .7, 6.4, back + 1.75, .68, cz, { tile: 2.2 });
     addBox('dark', 1.1, .07, 6.0, back + 1.75, 1.05, cz, { tile: 1.4 });
     addBox('deep', .12, .5, .8, back + 4.05, 1.55, cz - 1.3);
@@ -767,7 +627,11 @@ export function makeLaunchBay() {
     addBox('dirt', 2.1, .1, 2.1, px, .88, pz, { tile: 1.6 });
     addBall('leaf', .62, px - .35, 1.45, pz - .2, 1, 1.1, 1);
     addBall('leaf', .52, px + .42, 1.35, pz + .3, 1, 1.05, 1);
-    addBall('leaf', .46, px + .1, 1.72, pz - .38, 1, 1, 1);
+    addBall('leaf', .46, px + .1, 1.72, pz - .38, 1, 1, 1, 0);
+    addBox('steel', 2.5, .09, .18, px, .9, pz - 1.13, { tile: 1.2 });
+    addBox('steel', 2.5, .09, .18, px, .9, pz + 1.13, { tile: 1.2 });
+    addBox('steel', .18, .09, 2.5, px - 1.13, .9, pz, { tile: 1.2 });
+    addBox('steel', .18, .09, 2.5, px + 1.13, .9, pz, { tile: 1.2 });
     col(2.5, 1.0, 2.5, px, .5, pz);
   };
   planter(-1, -15.2); planter(-1, 15.2); planter(13, -15.2); planter(13, 15.2);
@@ -790,6 +654,7 @@ export function makeLaunchBay() {
     const px = -12.5, pz = -13.5; // platform x -16.5..-8.5, z -17.5..-9.5, top 3.0
     addBox('panel', 8, 2.84, 8, px, 1.42, pz, { tile: 3.2 });
     addBox('floor', 8.4, .16, 8.4, px, 2.92, pz, { tile: 4 });
+    addBox('amber', 8.2, .06, .08, px, 3.05, pz + 4.12);
     col(8.4, 3.0, 8.4, px, 1.5, pz);
     // stair ramp (flat, steps texture): run 5.2 m, rise 3.0 m, off the +X edge
     const ang = Math.atan2(3.0, 5.2), len = Math.hypot(5.2, 3.0);
@@ -817,7 +682,7 @@ export function makeLaunchBay() {
   // low steel perimeter barrier marking where the invisible walls start
   {
     const outerX = front + 68;
-    for (let z = -56; z <= 56; z += 7) addBox('steel', .14, 1.25, .14, outerX, .62, z);
+    for (let z = -56; z <= 56; z += 9) addBox('steel', .14, 1.25, .14, outerX, .62, z);
     addBox('steel', .1, .12, 112, outerX, 1.15, 0);
     addBox('steel', .1, .1, 112, outerX, .62, 0);
     for (const s of [-1, 1]) {
@@ -840,7 +705,7 @@ export function makeLaunchBay() {
   // ============================ mountains ==================================
   // ridge line ringing the whole airfield so nothing beyond it is reachable
   {
-    const cx = 26, cz = 0, seg = 300, rings = 14, R0 = 118, R1 = 300;
+    const cx = 26, cz = 0, seg = 220, rings = 10, R0 = 118, R1 = 300;
     const pos = [], colr = [], idx = [];
     const rnd = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
     for (let r = 0; r <= rings; r++) {
