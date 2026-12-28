@@ -1556,7 +1556,7 @@ function lobbyDanceEntries() {
     out.push({ id, kind: 'bay', name: meta ? meta[0] : id, icon: `builds/125-finished-game-v15-audio/icons/hud/emote-${id}.webp` });
   }
   for (const [id, name] of MUSE_DANCES) {
-    out.push({ id, kind: 'muse', name, icon: `${LOBBY_WHEEL_ICON}muse-${id}.svg` });
+    out.push({ id, kind: 'muse', name, icon: `${LOBBY_WHEEL_ICON}muse-${id.replace(/^muse_/, '')}.svg` });
   }
   return out.slice(0, 12); // Fares: 12 slices at most
 }
