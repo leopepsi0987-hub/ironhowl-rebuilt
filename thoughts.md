@@ -300,3 +300,35 @@ Four decisions worth flagging:
 4. **Test flags:** `?zoom=car|pet|badge|gun1|gun2|gun3|ak47|m4a1|awm` opens a view at boot. `?car=`, `?carmodel=`, `?rank=`, `?mode=` and the four perf flags, the badge 1.8 / 0.95, camera numbers, baked lighting, pad spin and rack positions are unchanged. The zoom's per-frame path is numeric interpolation into one reused override object: no allocations, no model rebuilds.
 
 Static: node --check clean on all four files; a stubbed-THREE Node harness exercised car/gun/badge/pet raycast picks, the 0.5 s fly-in to hold, car spin 0.02, fly-back to the base pose and tap-outside close. Browser and phone look, real-model framing and touch feel on the rack boxes are still to check.
+
+## 2026-12-28 — Pally — Lobby zoom refit: gun close-up with tabs, car 3/4 fit, pets sized and skinned right
+
+Fares on his phone after the zoom pass: the weapon zoom framed all three rack
+guns from far, the car zoom cut the car off, two pets were huge (only feet in
+frame) and the leminha snail showed only its eyes. Landed in 34e04cf5.
+
+- **Gun close-up.** The zoom now solves the pose from the tapped gun's own part
+  boxes so the gun fills ~70% of the frame (the binding screen axis) and, on a
+  portrait phone, rolls the camera up so one rack gun stands along the tall
+  screen axis. While zoomed the panel shows AK47 / M4A1 / AWM tabs to switch
+  guns; tapping a gun on the rack still opens that gun, and the finish chips
+  follow the selected weapon.
+- **Car 3/4.** The car zoom moved to a side-front 3/4 direction and re-solves
+  its frame every frame while the turntable turns slowly (0.02 rad/s), so the
+  whole 4.4 m body stays lengthwise in frame instead of filling the shot.
+- **Pets.** Skinned pets are cloned with SkeletonUtils so each clone binds its
+  own cloned bones (a plain clone(true) shared the source skeleton, which is why
+  the two dogs rendered huge and the snail's body sat at the origin and only its
+  eyes showed). Each pet is sized from its own bound box to a lobby envelope
+  (<= 0.8 m tall, <= 0.9 m footprint), base on the pad, centred; the sized box
+  is also what picking and framing use (`userData.lobbyBox`).
+- **Nibbles.** The new envelope scaled every pet up: Nibbles (carrot) went from
+  ~0.42 m to ~0.8 m, about 1.9x its old size, and Fares said it was the only pet
+  that looked normal. Follow-up: the carrot keeps the old rule (longest side
+  0.42 m) and only the three oversized skinned pets (leminha, puppy, doberman)
+  are pulled down to the envelope.
+
+The shield zoom (badge 1.8 / 0.95), the camera numbers, baked lighting, the four
+perf flags and the rack positions are unchanged. Static: node --check clean; the
+browser look on the live page (zoom=car, pet=leminha, zoom=gun1 at 1280x720) is
+the next check after this cap.

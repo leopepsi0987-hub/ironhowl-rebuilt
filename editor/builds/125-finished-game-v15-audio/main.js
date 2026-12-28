@@ -1708,8 +1708,14 @@ function refreshRackGun(id) {
 // (huge for the two dogs, body missing on the snail) and ignored the pet
 // transform. Each pet is then sized from its own bound box to a lobby
 // envelope (<= 0.8 m tall, <= 0.9 m footprint), base on the pad, centred.
+// Nibbles (carrot) is the exception: it keeps its pre-refit size (longest
+// side 0.42 m) and only the oversized skinned pets are pulled down.
 const PET_LOBBY_MAX_H = 0.8;
 const PET_LOBBY_MAX_FOOT = 0.9;
+// Nibbles (carrot) keeps its old 0.42 m size (Fares: the only pet that
+// already looked normal). Only the oversized skinned pets (leminha, puppy,
+// doberman) get pulled down to the lobby envelope.
+const PET_CARROT_SIZE = 0.42;
 const petNormCache = new Map();
 function petLobbyNorm(modelKey) {
   if (petNormCache.has(modelKey)) return petNormCache.get(modelKey);
@@ -1728,7 +1734,9 @@ function petLobbyNorm(modelKey) {
   const center = box.getCenter(new THREE.Vector3());
   const h = Math.max(size.y, 1e-3);
   const foot = Math.max(size.x, size.z, 1e-3);
-  const s = Math.min(PET_LOBBY_MAX_H / h, PET_LOBBY_MAX_FOOT / foot);
+  const s = modelKey === 'pet_carrot'
+    ? PET_CARROT_SIZE / Math.max(size.x, size.y, size.z, 1e-3)
+    : Math.min(PET_LOBBY_MAX_H / h, PET_LOBBY_MAX_FOOT / foot);
   const norm = { s, cx: center.x, minY: box.min.y, cz: center.z, h: size.y, w: size.x, d: size.z };
   petNormCache.set(modelKey, norm);
   return norm;
