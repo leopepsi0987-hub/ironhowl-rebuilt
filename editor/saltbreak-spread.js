@@ -257,8 +257,10 @@ export async function composeSaltbreakSpread(renderer, THREE) {
     if (t.wall >= 1 || t.ramp <= 0) return rim;
     // floor sits a fixed depth under the rim of this station, so the trench also
     // cuts through hills instead of being filled in by them
-    const rimAtCentre = naturalY(t.px * k, t.pz * k);
-    const floor = rimAtCentre - TRENCH.depth;
+    // the floor follows the BASE terrain, not the hills: that is what lets the
+    // trench cut through a ridge instead of climbing over it
+    const baseAtCentre = src.height(t.px, t.pz);
+    const floor = (baseAtCentre === null ? rim - TRENCH.depth : baseAtCentre - TRENCH.depth);
     const cut = lerp(rim, lerp(floor, rim, t.wall), t.ramp);
     return cut;
   };
@@ -635,6 +637,7 @@ export async function composeSaltbreakSpread(renderer, THREE) {
           if (slope > 1.6) continue;
           const pick = prepared[Math.floor(rand2() * prepared.length)];
           const m = pick.root.clone(true);
+          m.name = 'gap house';
           m.position.set(X, Y, Z);
           m.rotation.y = rand2() * Math.PI * 2;
           m.updateMatrixWorld(true);
