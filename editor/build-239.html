@@ -268,7 +268,7 @@
     "three": "./vendor/three.module.js",
     "three-mesh-bvh": "./vendor/three-mesh-bvh.module.js",
     "three/addons/loaders/GLTFLoader.js": "./vendor/loaders/GLTFLoader.js",
-    "three/addons/loaders/KTX2Loader.js": "./builds/239-spread/ktx2-compatible.js",
+    "three/addons/loaders/KTX2Loader.js": "./builds/240-spread/ktx2-compatible.js",
     "three/addons/utils/SkeletonUtils.js": "./vendor/utils/SkeletonUtils.js",
     "three/addons/environments/RoomEnvironment.js": "./vendor/environments/RoomEnvironment.js",
     "three/addons/libs/meshopt_decoder.module.js": "./vendor/libs/meshopt_decoder.module.js"
@@ -283,9 +283,9 @@
   document.currentScript.after(script);
 })();
 </script>
-<link rel="stylesheet" href="./builds/239-spread/armoury.css">
-<link rel="stylesheet" href="./builds/239-spread/mode-picker.css">
-<link rel="stylesheet" href="builds/239-spread/last-howl-hud.css">
+<link rel="stylesheet" href="./builds/240-spread/armoury.css">
+<link rel="stylesheet" href="./builds/240-spread/mode-picker.css">
+<link rel="stylesheet" href="builds/240-spread/last-howl-hud.css">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -303,22 +303,22 @@
   <div class="lgo">IRON<span>HOWL</span><small>SEASON 01</small></div>
   <div class="prof">
     <button type="button" id="profilebtn" aria-label="Edit profile pictures"><span class="avatar"><img id="profile-avatar" src="art/icons/wolf.png" alt=""></span><span><b>HOWL</b><small>LVL 1</small></span></button>
-    <div class="cur"><img class="generated-icon" src="builds/239-spread/icons/coin.webp" alt=""> <span id="coins">0</span></div>
+    <div class="cur"><img class="generated-icon" src="builds/240-spread/icons/coin.webp" alt=""> <span id="coins">0</span></div>
   </div>
   </div>
   <div class="sidecol left" aria-label="Lobby shortcuts">
-    <button type="button" class="lbtn" data-panel="shop" aria-label="Shop" title="Shop" ><img class="generated-icon" src="builds/239-spread/icons/shop.webp" alt=""></button>
-    <button type="button" class="lbtn" data-panel="events" aria-label="Events" title="Events" ><img class="generated-icon" src="builds/239-spread/icons/events.webp" alt=""></button>
-    <button type="button" class="lbtn" data-panel="mail" aria-label="Mail" title="Mail" ><img class="generated-icon" src="builds/239-spread/icons/mail.webp" alt=""></button>
+    <button type="button" class="lbtn" data-panel="shop" aria-label="Shop" title="Shop" ><img class="generated-icon" src="builds/240-spread/icons/shop.webp" alt=""></button>
+    <button type="button" class="lbtn" data-panel="events" aria-label="Events" title="Events" ><img class="generated-icon" src="builds/240-spread/icons/events.webp" alt=""></button>
+    <button type="button" class="lbtn" data-panel="mail" aria-label="Mail" title="Mail" ><img class="generated-icon" src="builds/240-spread/icons/mail.webp" alt=""></button>
   </div>
   <div id="party-stage-names" aria-hidden="true"></div>
   <div class="opname"><b id="opname">GOLD</b><small id="oprole">DEFAULT CHARACTER</small></div>
     <div class="lobby-social">
-    <button class="lbtn" type="button" data-panel="friends"><img class="generated-icon" src="builds/239-spread/icons/friends.webp" alt=""><span>FRIENDS</span></button>
+    <button class="lbtn" type="button" data-panel="friends"><img class="generated-icon" src="builds/240-spread/icons/friends.webp" alt=""><span>FRIENDS</span></button>
       <div id="partyline" hidden aria-label="Party slots"></div>
     </div>
   <div class="launchbox">
-    <button id="modecard"><img id="modeimg" src="art/card-4v4-rotation-v58.webp" alt=""><span><b>CASUAL</b><small id="modename">PACKFRONT · 4v4</small></span><span class="chev"><img class="generated-icon" src="builds/239-spread/icons/chevron.webp" alt=""></span></button>
+    <button id="modecard"><img id="modeimg" src="art/card-4v4-rotation-v58.webp" alt=""><span><b>CASUAL</b><small id="modename">PACKFRONT · 4v4</small></span><span class="chev"><img class="generated-icon" src="builds/240-spread/icons/chevron.webp" alt=""></span></button>
     <div id="teamsizes" aria-label="Team size"></div>
     <div class="lobby-foot">
     <button id="playbtn">START</button>
@@ -326,11 +326,11 @@
     </div>
   </div>
   <nav class="lobby-shortcuts" aria-label="Player shortcuts">
-    <button type="button" class="lbtn" data-panel="backpack" aria-label="Backpack" title="Backpack" ><img class="generated-icon" src="builds/239-spread/icons/backpack.webp" alt=""></button>
-    <button type="button" class="lbtn" data-panel="armoury" aria-label="Armoury" title="Armoury" ><img class="generated-icon" src="builds/239-spread/icons/armoury.webp" alt=""></button>
-    <button type="button" class="lbtn" data-panel="top" aria-label="Leaderboard" title="Leaderboard" ><img class="generated-icon" src="builds/239-spread/icons/trophy.webp" alt=""></button>
-    <button type="button" class="lbtn" data-panel="chat" aria-label="Chat" title="Chat" ><img class="generated-icon" src="builds/239-spread/icons/chat.webp" alt=""></button>
-    <button type="button" id="gearbtn" aria-label="Settings" title="Settings"><img class="generated-icon" src="builds/239-spread/icons/settings.webp" alt=""></button>
+    <button type="button" class="lbtn" data-panel="backpack" aria-label="Backpack" title="Backpack" ><img class="generated-icon" src="builds/240-spread/icons/backpack.webp" alt=""></button>
+    <button type="button" class="lbtn" data-panel="armoury" aria-label="Armoury" title="Armoury" ><img class="generated-icon" src="builds/240-spread/icons/armoury.webp" alt=""></button>
+    <button type="button" class="lbtn" data-panel="top" aria-label="Leaderboard" title="Leaderboard" ><img class="generated-icon" src="builds/240-spread/icons/trophy.webp" alt=""></button>
+    <button type="button" class="lbtn" data-panel="chat" aria-label="Chat" title="Chat" ><img class="generated-icon" src="builds/240-spread/icons/chat.webp" alt=""></button>
+    <button type="button" id="gearbtn" aria-label="Settings" title="Settings"><img class="generated-icon" src="builds/240-spread/icons/settings.webp" alt=""></button>
   </nav>
 </div>
 
@@ -351,12 +351,12 @@
     <div id="matchdebug"><div id="fps">-- FPS</div><div id="hudbuild"></div></div>
   <canvas id="minimap" width="104" height="104"></canvas>
   <div id="last-howl-tools" aria-label="Last Howl controls" hidden>
-    <button type="button" id="lh-pause" aria-label="Pause" title="Pause"><img src="builds/239-spread/icons/hud/pause.webp" alt=""></button>
-    <button type="button" id="lh-settings" aria-label="Settings" title="Settings"><img src="builds/239-spread/icons/hud/settings.webp" alt=""></button>
-    <button type="button" id="lh-car" aria-label="Call your owned car" title="Call your owned car" aria-controls="lh-car-choices" aria-expanded="false"><img src="builds/239-spread/icons/hud/drive.webp" alt=""></button>
-    <button type="button" id="lh-dance" aria-label="Dance" title="Dance" aria-controls="brdancewheel" aria-expanded="false"><img src="builds/239-spread/icons/hud/dance.webp" alt=""></button>
+    <button type="button" id="lh-pause" aria-label="Pause" title="Pause"><img src="builds/240-spread/icons/hud/pause.webp" alt=""></button>
+    <button type="button" id="lh-settings" aria-label="Settings" title="Settings"><img src="builds/240-spread/icons/hud/settings.webp" alt=""></button>
+    <button type="button" id="lh-car" aria-label="Call your owned car" title="Call your owned car" aria-controls="lh-car-choices" aria-expanded="false"><img src="builds/240-spread/icons/hud/drive.webp" alt=""></button>
+    <button type="button" id="lh-dance" aria-label="Dance" title="Dance" aria-controls="brdancewheel" aria-expanded="false"><img src="builds/240-spread/icons/hud/dance.webp" alt=""></button>
     <button type="button" id="lh-pin" aria-label="Drag or tap to place a squad pin" title="Place a squad pin" aria-pressed="false"></button>
-    <button type="button" id="lh-comms" aria-label="Squad chat; hold for quick messages" title="Squad chat" aria-expanded="false" aria-controls="lh-chat" aria-describedby="lh-chat-hint"><img src="builds/239-spread/icons/chat.webp" alt=""></button>
+    <button type="button" id="lh-comms" aria-label="Squad chat; hold for quick messages" title="Squad chat" aria-expanded="false" aria-controls="lh-chat" aria-describedby="lh-chat-hint"><img src="builds/240-spread/icons/chat.webp" alt=""></button>
   </div>
   <div id="lh-car-choices" role="group" aria-label="Choose an owned car" hidden></div>
   <div id="lh-stats" aria-label="Last Howl match stats" hidden><div><b id="lh-kills">0</b><span>KILLS</span></div><div><b id="lh-alive">0</b><span>ALIVE</span></div></div>
@@ -395,16 +395,16 @@
 
 <div id="touch">
   <div id="joy"><div id="joyknob"></div></div>
-  <div class="tbtn" id="btnFire" aria-label="Fire"><img class="hud-art" src="builds/239-spread/icons/hud/fire.webp" alt="" draggable="false"><span class="cecap">FIRE</span></div>
-  <div class="tbtn" id="btnAds" hidden role="button" aria-pressed="false" aria-label="Aim down sights"><img class="hud-art" src="builds/239-spread/icons/hud/ads.webp" alt="" draggable="false"><span class="cecap">ADS</span></div>
-  <div class="tbtn" id="btnJump" aria-label="Jump"><img class="hud-art" src="builds/239-spread/icons/hud/jump.webp" alt="" draggable="false"><span class="cecap">JUMP</span></div>
-  <div class="tbtn" id="btnProne" aria-label="Prone"><img class="hud-art" src="builds/239-spread/icons/hud/prone.webp" alt="" draggable="false"><span class="cecap">PRONE</span></div>
-  <div class="tbtn" id="btnCrouch" aria-label="Crouch"><img class="hud-art" src="builds/239-spread/icons/hud/crouch.webp" alt="" draggable="false"><span class="cecap">CRCH</span></div>
-  <div class="tbtn" id="btnReload" aria-label="Reload"><img class="hud-art" src="builds/239-spread/icons/hud/reload.webp" alt="" draggable="false"><span class="cecap">RLD</span></div>
-  <button type="button" class="tbtn" id="btnWall" aria-label="Select frost wall" aria-pressed="false"><img class="hud-art" src="builds/239-spread/icons/hud/wall.webp" alt="" draggable="false"><span class="cecap">WALL</span></button>
-  <div class="tbtn" id="btnNade" aria-label="Throw grenade"><img class="hud-art" src="builds/239-spread/icons/hud/nade.webp" alt="" draggable="false"><span class="cecap">NADE</span><span class="next" aria-label="Cycle throwables"><img class="hud-art" src="builds/239-spread/icons/hud/cycle.webp" alt="" draggable="false"></span><span class="cnt">2</span></div>
-  <div class="tbtn" id="btnMedkit" aria-label="Use medkit"><img class="hud-art" src="builds/239-spread/icons/hud/medkit.webp" alt="" draggable="false"><span class="cecap">KIT</span><span class="cnt">2</span></div>
-  <div class="tbtn" id="btnPack" aria-label="Backpack"><img class="hud-art" src="builds/239-spread/icons/hud/pack.webp" alt="" draggable="false"><span class="cecap">PACK</span></div>
+  <div class="tbtn" id="btnFire" aria-label="Fire"><img class="hud-art" src="builds/240-spread/icons/hud/fire.webp" alt="" draggable="false"><span class="cecap">FIRE</span></div>
+  <div class="tbtn" id="btnAds" hidden role="button" aria-pressed="false" aria-label="Aim down sights"><img class="hud-art" src="builds/240-spread/icons/hud/ads.webp" alt="" draggable="false"><span class="cecap">ADS</span></div>
+  <div class="tbtn" id="btnJump" aria-label="Jump"><img class="hud-art" src="builds/240-spread/icons/hud/jump.webp" alt="" draggable="false"><span class="cecap">JUMP</span></div>
+  <div class="tbtn" id="btnProne" aria-label="Prone"><img class="hud-art" src="builds/240-spread/icons/hud/prone.webp" alt="" draggable="false"><span class="cecap">PRONE</span></div>
+  <div class="tbtn" id="btnCrouch" aria-label="Crouch"><img class="hud-art" src="builds/240-spread/icons/hud/crouch.webp" alt="" draggable="false"><span class="cecap">CRCH</span></div>
+  <div class="tbtn" id="btnReload" aria-label="Reload"><img class="hud-art" src="builds/240-spread/icons/hud/reload.webp" alt="" draggable="false"><span class="cecap">RLD</span></div>
+  <button type="button" class="tbtn" id="btnWall" aria-label="Select frost wall" aria-pressed="false"><img class="hud-art" src="builds/240-spread/icons/hud/wall.webp" alt="" draggable="false"><span class="cecap">WALL</span></button>
+  <div class="tbtn" id="btnNade" aria-label="Throw grenade"><img class="hud-art" src="builds/240-spread/icons/hud/nade.webp" alt="" draggable="false"><span class="cecap">NADE</span><span class="next" aria-label="Cycle throwables"><img class="hud-art" src="builds/240-spread/icons/hud/cycle.webp" alt="" draggable="false"></span><span class="cnt">2</span></div>
+  <div class="tbtn" id="btnMedkit" aria-label="Use medkit"><img class="hud-art" src="builds/240-spread/icons/hud/medkit.webp" alt="" draggable="false"><span class="cecap">KIT</span><span class="cnt">2</span></div>
+  <div class="tbtn" id="btnPack" aria-label="Backpack"><img class="hud-art" src="builds/240-spread/icons/hud/pack.webp" alt="" draggable="false"><span class="cecap">PACK</span></div>
   <style>
     #brdance[hidden],#brdancewheel[hidden]{display:none!important}
     #brdance{pointer-events:auto;position:fixed;z-index:36;left:calc(50% + 122px);top:8px;width:38px;height:38px;display:grid;place-items:center;border:1px solid #649fa6;border-radius:10px;background:#122633;color:#b6f1dc;cursor:pointer;touch-action:manipulation}
@@ -424,18 +424,18 @@
     #brdanceclose small{font:750 clamp(8px,2.65vh,10px)/1 system-ui;letter-spacing:.04em}
     #brdanceclose:focus-visible,#brdanceclose:active{background:#37634e;outline:2px solid #c6e2b9}
   </style>
-  <button id="brdance" aria-label="Open dances" aria-controls="brdancewheel" aria-expanded="false" hidden><img class="hud-art" src="builds/239-spread/icons/hud/dance.webp" alt="" draggable="false"></button>
+  <button id="brdance" aria-label="Open dances" aria-controls="brdancewheel" aria-expanded="false" hidden><img class="hud-art" src="builds/240-spread/icons/hud/dance.webp" alt="" draggable="false"></button>
   <div id="brdancewheel" role="dialog" aria-label="Waiting room dances" hidden><div id="brdancedial"><div id="brdancechoices"></div><button type="button" id="brdanceclose" aria-label="Close dances">×<small>DANCE</small></button></div></div>
-  <div id="glidewind" aria-hidden="true"></div><div id="brstage" hidden></div><button id="brjump" type="button" hidden><img class="hud-art" src="builds/239-spread/icons/hud/parachute.webp" alt="" draggable="false"><span>JUMP</span></button><button id="brcancel" type="button" hidden><img class="hud-art" src="builds/239-spread/icons/hud/back.webp" alt="" draggable="false"><span>BACK</span></button>
-  <button id="brcar" type="button" hidden><img class="hud-art" src="builds/239-spread/icons/hud/drive.webp" alt="" draggable="false"><span>DRIVE</span></button>
+  <div id="glidewind" aria-hidden="true"></div><div id="brstage" hidden></div><button id="brjump" type="button" hidden><img class="hud-art" src="builds/240-spread/icons/hud/parachute.webp" alt="" draggable="false"><span>JUMP</span></button><button id="brcancel" type="button" hidden><img class="hud-art" src="builds/240-spread/icons/hud/back.webp" alt="" draggable="false"><span>BACK</span></button>
+  <button id="brcar" type="button" hidden><img class="hud-art" src="builds/240-spread/icons/hud/drive.webp" alt="" draggable="false"><span>DRIVE</span></button>
   <div id="nearloot" hidden aria-label="Nearby loot"></div>
-  <div id="packui"><div class="pk-card"><div class="pk-head"><b>BACKPACK <span id="carrycap"></span></b><span id="pk-close" role="button" aria-label="Close backpack"><img class="hud-art" src="builds/239-spread/icons/hud/close.webp" alt="" draggable="false"></span></div><div id="pk-list"></div><div id="pk-drop"></div></div></div>
-  <button type="button" class="tbtn" id="btnWallCancel" aria-label="Cancel frost wall"><img class="hud-art" src="builds/239-spread/icons/hud/cancel-wall.webp" alt="" draggable="false"></button>
+  <div id="packui"><div class="pk-card"><div class="pk-head"><b>BACKPACK <span id="carrycap"></span></b><span id="pk-close" role="button" aria-label="Close backpack"><img class="hud-art" src="builds/240-spread/icons/hud/close.webp" alt="" draggable="false"></span></div><div id="pk-list"></div><div id="pk-drop"></div></div></div>
+  <button type="button" class="tbtn" id="btnWallCancel" aria-label="Cancel frost wall"><img class="hud-art" src="builds/240-spread/icons/hud/cancel-wall.webp" alt="" draggable="false"></button>
   <div id="wallprompt" role="status"></div>
-  <button type="button" class="tbtn" id="btnRun" aria-pressed="false" aria-label="Toggle auto-run"><img class="hud-art" src="builds/239-spread/icons/hud/run.webp" alt="" draggable="false"><span class="cecap">RUN</span></button>
+  <button type="button" class="tbtn" id="btnRun" aria-pressed="false" aria-label="Toggle auto-run"><img class="hud-art" src="builds/240-spread/icons/hud/run.webp" alt="" draggable="false"><span class="cecap">RUN</span></button>
   <div class="tbtn" id="btnSwap" role="group" aria-label="Weapon slots"><button type="button" class="wrow" data-slot="primary1"><img alt="" hidden><span class="wstate" hidden></span><small class="wlabel"></small><b class="wcount" hidden></b></button><button type="button" class="wrow" data-slot="primary2"><img alt="" hidden><span class="wstate" hidden></span><small class="wlabel"></small><b class="wcount" hidden></b></button><button type="button" class="wrow" data-slot="sidearm"><img alt="" hidden><span class="wstate" hidden></span><small class="wlabel"></small><b class="wcount" hidden></b></button><button type="button" class="wrow" data-slot="melee"><img alt="" hidden><span class="wstate" hidden></span><small class="wlabel"></small><b class="wcount" hidden></b></button></div>
-  <div class="tbtn" id="btnMenu" aria-label="Pause"><img class="hud-art" src="builds/239-spread/icons/hud/pause.webp" alt="" draggable="false"><span class="cecap">| |</span></div>
-  <div class="tbtn" id="btnSettings" aria-label="Settings"><img class="hud-art" src="builds/239-spread/icons/hud/settings.webp" alt="" draggable="false"><span class="cecap">SET</span></div>
+  <div class="tbtn" id="btnMenu" aria-label="Pause"><img class="hud-art" src="builds/240-spread/icons/hud/pause.webp" alt="" draggable="false"><span class="cecap">| |</span></div>
+  <div class="tbtn" id="btnSettings" aria-label="Settings"><img class="hud-art" src="builds/240-spread/icons/hud/settings.webp" alt="" draggable="false"><span class="cecap">SET</span></div>
 </div>
 
 <div id="ctlui" style="display:none">
@@ -486,6 +486,6 @@
   </svg>
   <span class="sniper-target-dot"></span>
 </div>
-<script type="module" src="./builds/239-spread/main.js?v=2390"></script>
+<script type="module" src="./builds/240-spread/main.js?v=2390"></script>
 </body>
 </html>
