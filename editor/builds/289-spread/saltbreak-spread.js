@@ -1751,6 +1751,10 @@ export async function composeSaltbreakSpread(renderer, THREE) {
   let routeScan = null;
   const walkDbg = [];
   try {
+    const clearOfDistricts = (x, z, pad) => {
+      for (const cl of clusters) if (Math.hypot(x - cl.newX, z - cl.newZ) < cl.r + pad) return false;
+      return true;
+    };
     // the plate edge is the island's edge: the original terrain returns null
     // off it, so eight probes at the margin say whether a point is well inland
     const inland = (X, Z, m) => {
@@ -1780,14 +1784,12 @@ export async function composeSaltbreakSpread(renderer, THREE) {
         const midU = (u0 + u1) / 2;
         const hubY = drawY(lerp(A.newX, B.newX, midU), lerp(A.newZ, B.newZ, midU));
         if (hubY < 15) continue;                        // a buried hub needs ground above it
-        if (!inland(hub.x, hub.z, 60)) continue;        // and it has to be inland
+        // the hub itself is not built yet at this point: test the candidate
+        const candX = lerp(A.newX, B.newX, midU), candZ = lerp(A.newZ, B.newZ, midU);
+        if (!inland(candX, candZ, 60)) continue;        // and it has to be inland
         if (!best || score > best.score) best = { A, B, u0, u1, score };
       }
     }
-    const clearOfDistricts = (x, z, pad) => {
-      for (const cl of clusters) if (Math.hypot(x - cl.newX, z - cl.newZ) < cl.r + pad) return false;
-      return true;
-    };
     let hub = best
       ? { x: lerp(best.A.newX, best.B.newX, (best.u0 + best.u1) / 2), z: lerp(best.A.newZ, best.B.newZ, (best.u0 + best.u1) / 2) }
       : null;
