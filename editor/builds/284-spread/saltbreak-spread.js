@@ -1738,6 +1738,12 @@ export async function composeSaltbreakSpread(renderer, THREE) {
   // portal, plus two chambers big enough to put props in. The hub sits on the
   // best stretch of high ground between districts; arms stop before districts,
   // water or anything too low.
+  // the route is planned against the DRAWN ground, not the land function: the
+  // tiles and the patch are drawn from sample(), and near the tunnel the hill
+  // noise is faded out there, so naturalY can sit metres above the surface the
+  // player actually sees. Planning on naturalY put the bore's roof above the
+  // ground at k = 1, which is why the portals had nothing standing above them.
+  const drawY = (X, Z) => sample(X, Z).y;
   let routeErr = null;
   let routeDbg = null;
   let hubOpen = null;
@@ -1754,11 +1760,11 @@ export async function composeSaltbreakSpread(renderer, THREE) {
         let bestRim = 0;
         for (let i = 0; i <= N3; i++) {
           const u = u0 + (u1 - u0) * (i / N3);
-          bestRim += naturalY(lerp(A.newX, B.newX, u), lerp(A.newZ, B.newZ, u));
+          bestRim += drawY(lerp(A.newX, B.newX, u), lerp(A.newZ, B.newZ, u));
         }
         const score = bestRim / (N3 + 1);
         const midU = (u0 + u1) / 2;
-        const hubY = naturalY(lerp(A.newX, B.newX, midU), lerp(A.newZ, B.newZ, midU));
+        const hubY = drawY(lerp(A.newX, B.newX, midU), lerp(A.newZ, B.newZ, midU));
         if (hubY < 15) continue;                        // a buried hub needs ground above it
         if (!best || score > best.score) best = { A, B, u0, u1, score };
       }
@@ -1782,7 +1788,7 @@ export async function composeSaltbreakSpread(renderer, THREE) {
           const dd = Math.hypot(gx, gz);
           if (dd > RMAX) continue;
           if (!clearOfDistricts(gx, gz, 2)) continue;
-          const g = naturalY(gx, gz);
+          const g = drawY(gx, gz);
           if (g < 12) continue;
           // how many of eight directions stay at or above the hub's own ground:
           // each one is a direction an arm can leave in with its roof buried
@@ -1791,7 +1797,7 @@ export async function composeSaltbreakSpread(renderer, THREE) {
             const ax8 = Math.cos((a8 * Math.PI) / 4), az8 = Math.sin((a8 * Math.PI) / 4);
             let ok = true;
             for (const rr of [30, 60, 90]) {
-              if (naturalY(gx + ax8 * rr, gz + az8 * rr) < g - 0.6) { ok = false; break; }
+              if (drawY(gx + ax8 * rr, gz + az8 * rr) < g - 0.6) { ok = false; break; }
             }
             if (ok) open++;
           }
@@ -1805,8 +1811,8 @@ export async function composeSaltbreakSpread(renderer, THREE) {
     // the floor is fixed by the hub's own ground and has to exist BEFORE the arms
     // are walked: the walk refuses ground that would let the roof break the
     // surface, and that test needs the floor it is being measured against
-    HUB_FLOOR = Math.max(1.0, naturalY(hub.x, hub.z) - 9.6);
-    routeDbg = { hub: [Math.round(hub.x), Math.round(hub.z)], hubGround: Math.round(naturalY(hub.x, hub.z) * 10) / 10, fromPair: !!best, hubFloor: Math.round(HUB_FLOOR * 10) / 10, open: hubOpen };
+    HUB_FLOOR = Math.max(1.0, drawY(hub.x, hub.z) - 9.6);
+    routeDbg = { hub: [Math.round(hub.x), Math.round(hub.z)], hubGround: Math.round(drawY(hub.x, hub.z) * 10) / 10, fromPair: !!best, hubFloor: Math.round(HUB_FLOOR * 10) / 10, open: hubOpen };
     const arms = [];
     const exits = [];
     const DIRS = [0.3, 1.35, 2.4, 3.45, 4.5, 5.55];   // six spread directions: four or more exits
@@ -1815,7 +1821,7 @@ export async function composeSaltbreakSpread(renderer, THREE) {
       let last = { x: hub.x, z: hub.z }, reach = 0;
       for (let d = 12; d <= 300; d += 12) {
         const x = hub.x + dx * d, z = hub.z + dz * d;
-        const rim = naturalY(x, z);
+        const rim = drawY(x, z);
         if (rim < HUB_FLOOR + 9) break;                      // low ground: the roof would break the surface here
         if (!clearOfDistricts(x, z, 18)) break;              // do not run under a city
         last = { x, z };
@@ -1838,7 +1844,7 @@ export async function composeSaltbreakSpread(renderer, THREE) {
           // thresholds that also work on the small map: at k = 1 the ground is
           // lower and the districts are closer, and the old fixed 13 m / 8 m
           // pair stopped the walk before it had gone far enough to make an arm
-          if (naturalY(x, z) < HUB_FLOOR + 9) break;
+          if (drawY(x, z) < HUB_FLOOR + 9) break;
           if (!clearOfDistricts(x, z, 3)) break;
           last = { x, z }; reach = d;
         }
@@ -1878,7 +1884,7 @@ export async function composeSaltbreakSpread(renderer, THREE) {
             // has to be low enough for that to hold at every station.
             const nxx = -(bz - az) / L, nzz = (bx - ax) / L;
             for (const off of [-16, -10, 0, 10, 16]) {
-              lvl = Math.min(lvl, naturalY(px + nxx * off, pz + nzz * off) - 10.6);
+              lvl = Math.min(lvl, drawY(px + nxx * off, pz + nzz * off) - 10.6);
             }
           }
         }
@@ -1896,7 +1902,7 @@ export async function composeSaltbreakSpread(renderer, THREE) {
     let armNo = -1;
     for (const a of arms) {
       armNo++;
-      const drop = Math.max(2, naturalY(a.to.x, a.to.z) - TUNNEL_FLOOR);
+      const drop = Math.max(2, drawY(a.to.x, a.to.z) - TUNNEL_FLOOR);
       // long enough that the slope never exceeds 0.5, short enough to stay an
       // entrance: the ramp is the only way in, so it has to be walkable
       const rampLen = Math.max(26, Math.min(drop / 0.5, Math.min(a.len * 0.45, 60)));
@@ -1913,9 +1919,9 @@ export async function composeSaltbreakSpread(renderer, THREE) {
           arm: armNo,
           ax: bx + (ax - bx) * t, az: bz + (az - bz) * t, bx, bz,
           w: TRENCH.halfWidth * k + 2.4, wEdge: 0.25,
-          grade: naturalY(a.to.x, a.to.z),          // ground at the mouth
+          grade: drawY(a.to.x, a.to.z),          // ground at the mouth
           floor: TUNNEL_FLOOR,
-          mouthLevel: naturalY(bx, bz),
+          mouthLevel: drawY(bx, bz),
           t0: 1 - (usedFromMouth + use) / rampLen,    // fraction of the ramp at the inner end
           t1: 1 - usedFromMouth / rampLen,            // fraction at the mouth end of this piece
         });
@@ -2979,6 +2985,40 @@ export async function composeSaltbreakSpread(renderer, THREE) {
         return out;
       }),
       rampLens: (TRENCH.rampLens || []).map((v) => Math.round(v)),
+      // is the roof under the DRAWN ground? naturalY is the module's own land
+      // function; the tiles and the patch are drawn from sample(), and at k = 1
+      // the two disagreed enough to leave the bore lying on the surface
+      coverCheck: (() => {
+        const out = [];
+        const paths = (TRENCH.paths && TRENCH.paths.length) ? TRENCH.paths : [TRENCH.points];
+        const ceil = (TUNNEL_FLOOR === null ? 0 : TUNNEL_FLOOR) + 7.2;
+        for (let pi = 0; pi < paths.length; pi++) {
+          const P = paths[pi].map((q) => [q[0] * k, q[1] * k]);
+          let mn = Infinity, bad = 0, n = 0, worstAt = null;
+          // the ramp is cut down to the floor on purpose, so cover there is
+          // meaningless: measure only the buried part, past the ramp's length
+          const ramp = (TRENCH.rampLens && TRENCH.rampLens[pi]) || 26;
+          let fromMouth = 0;
+          for (let i = P.length - 1; i > 0; i--) {
+            const L = Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]) || 1;
+            for (let d = 0; d < L; d += 4) {
+              const t = d / L;                              // 0 at this segment's mouth end
+              const X = P[i][0] + (P[i - 1][0] - P[i][0]) * t, Z = P[i][1] + (P[i - 1][1] - P[i][1]) * t;
+              fromMouth += 4;
+              // skip the ramp AND the portal's throat: both are carved to the
+              // floor on purpose, so cover there is meant to be negative
+              if (fromMouth < ramp + 26) continue;
+              const sy = sample(X, Z).y;
+              const c = sy - ceil;
+              if (c < mn) { mn = c; worstAt = [Math.round(X), Math.round(Z), Math.round(sy * 10) / 10, Math.round(naturalY(X, Z) * 10) / 10, Math.round(c * 10) / 10]; }
+              if (c < 0.5) bad++;
+              n++;
+            }
+          }
+          out.push({ arm: pi, min: n ? Math.round(mn * 10) / 10 : null, thin: bad, stations: n, worst: worstAt });
+        }
+        return out;
+      })(),
       hub: TRENCH.autoRoute ? TRENCH.autoRoute.hub : null,
       routeDbg,
       pathsLen: (TRENCH.paths || []).length,
