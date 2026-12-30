@@ -295,7 +295,7 @@ export const ui = {
       </button>`;
     };
     const utilCard = (kind, icon, name, stat, count, max, price) => `<button class="sqcard" data-kind="${kind}">
-      <img src="art/icons/${icon}.png" alt="">
+      <img src="art/icons/${icon}.webp" alt="">
       <div class="sqname">${name}</div>
       <div class="sqstats">${stat} · ${count}/${max}</div>
       <div class="sqprice">${count >= max ? 'MAX' : '$' + price}</div>
@@ -417,7 +417,7 @@ export const ui = {
         })));
       } else if (sec === 'WEAPONS') {
         cardGrid(box, Object.entries(WEAPONS).filter(([id]) => id !== 'fists').map(([id, w]) => ({
-          img: `art/weapons/${id}.png`, title: w.name, sub: w.mag ? `${w.cls} · MAG ${w.mag}` : w.cls, sel: sel.wep === id,
+          img: `art/weapons/${id}.webp`, title: w.name, sub: w.mag ? `${w.cls} · MAG ${w.mag}` : w.cls, sel: sel.wep === id,
           onPick: () => { sel.wep = id; actions.onWep(); this.openPanel('backpack', sel, actions, sec); },
         })));
       } else if (sec === 'DANCES') {
@@ -429,7 +429,7 @@ export const ui = {
       } else if (sec === 'PETS') {
         const pets = PETS.filter(pt => pt.id === 'none' || pt.id === 'carrot' || owns('pet', pt.id));
         cardGrid(box, pets.map(pt => ({
-          img: pt.id === 'none' ? '' : `art/pets/${pt.id}.png`, title: pt.name, sub: pt.id === 'none' ? 'Go alone' : 'Lobby companion', sel: sel.pet === pt.id,
+          img: pt.id === 'none' ? '' : `art/pets/${pt.id}.webp`, title: pt.name, sub: pt.id === 'none' ? 'Go alone' : 'Lobby companion', sel: sel.pet === pt.id,
           onPick: () => { sel.pet = pt.id; actions.onPet(); this.openPanel('backpack', sel, actions, sec); },
         })));
       } else if (sec === 'BACKPACKS') {
@@ -460,7 +460,7 @@ export const ui = {
       if (!items.length) { box.insertAdjacentHTML('beforeend', '<p style="color:#9ca3af;font-size:13px">You own everything here. Nice.</p>'); return; }
       cardGrid(box, items.map(it => ({
         img: it.img, title: it.name, sub: it.sub,
-        tag: `<span class="buyprice"><img class="coinic" src="art/icons/coin.png" alt=""> ${it.price}</span>`,
+        tag: `<span class="buyprice"><img class="coinic" src="art/icons/coin.webp" alt=""> ${it.price}</span>`,
         onPick: () => buyItem(kind, it, sel, actions, () => this.openPanel('shop', sel, actions, sec)),
       })));
     };
@@ -468,7 +468,7 @@ export const ui = {
     if (key === 'backpack' || key === 'shop') {
       const secs = sections[key];
       const sec = section && secs.includes(section) ? section : secs[0];
-      const coinsHtml = `<img class="coinic" src="art/icons/coin.png" alt=""> ${wallet.coins} COINS`;
+      const coinsHtml = `<img class="coinic" src="art/icons/coin.webp" alt=""> ${wallet.coins} COINS`;
       invSheet(key === 'backpack' ? 'BACKPACK — YOUR STUFF' : 'SHOP — SPEND COINS', coinsHtml, secs, sec,
         (n) => this.openPanel(key, sel, actions, n), (box) => {
         if (sec === 'DANCES' && !actions.dances.length && actions.ensureDances) {
