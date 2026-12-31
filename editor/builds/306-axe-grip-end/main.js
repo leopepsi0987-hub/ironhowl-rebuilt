@@ -395,7 +395,7 @@ const WEAPON_FIT = {
   // fist closes near the bottom and the head rides high (Fares: he was holding it
   // from the very top). heldLength doubled: at the old size it read as a knife.
   axe:    { p: [0, 0, 0], q: [-.6286, -.1959, -.5243, .54], s: 1, palmAlign: true,
-            grip: [0, 0, 1.5], shaftLength: 4.76, heldLength: 1.9 },
+            grip: [.02, -.85, 1.5], shaftLength: 4.76, heldLength: 1.9 },
   katana: { p: [0, 0, 0], q: [.0179, .2162, -.7527, .6216], s: 47.5, grip: [.746, .009, .006], heldLength: 1.08 },
   knife:  { p: [6.013, 25, 10.458],  q: [-.4767, -.2818, -.5451, .6294], s: 44.6, palmAlign: true },
 };
